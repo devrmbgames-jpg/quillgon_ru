@@ -60,7 +60,13 @@ export class CodexBackend implements Backend {
         false,
       );
     } finally {
-      await fs.rm(workingDirectory, { recursive: true, force: true });
+      // Windows may keep a handle to the working directory briefly after Codex exits.
+      // Cleanup must never discard a successful response or hide the original model error.
+      try {
+        await fs.rm(workingDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch (error) {
+        console.warn('[Quillgon] Не удалось удалить временную папку Codex:', workingDirectory, error);
+      }
     }
   }
 }
