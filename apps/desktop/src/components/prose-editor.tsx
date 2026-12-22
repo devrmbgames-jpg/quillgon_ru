@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { EditorSelection, EditorState, StateEffect, StateField } from '@codemirror/state';
+import { Annotation, EditorSelection, EditorState, StateEffect, StateField, Transaction } from '@codemirror/state';
 import { Decoration, EditorView, MatchDecorator, ViewPlugin, keymap, placeholder as ph, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 
 export interface StyleMark {
@@ -13,6 +13,8 @@ const MARK_CLASS: Record<StyleMark['kind'], string> = { enforced: 'cm-style-enfo
 
 /** Style-sheet marks from the server's checker, mapped through edits until the next check. */
 const setMarks = StateEffect.define<StyleMark[]>();
+// Loading a saved/generated value is not a user edit and must not trigger autosave.
+const externalValue = Annotation.define<boolean>();
 const marksField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(deco, tr) {
@@ -104,7 +106,7 @@ export function ProseEditor({
           bannedPlugin,
           marksField,
           EditorView.contentAttributes.of({ 'aria-label': 'Scene text', spellcheck: 'true' }),
-          EditorView.updateListener.of((u) => u.docChanged && onChangeRef.current(u.state.doc.toString())),
+          EditorView.updateListener.of((u) => u.docChanged && u.transactions.some((tr) => tr.docChanged && !tr.annotation(externalValue)) && onChangeRef.current(u.state.doc.toString())),
         ],
       }),
     });
@@ -119,7 +121,10 @@ export function ProseEditor({
 
   useEffect(() => {
     const v = view.current;
-    if (v && v.state.doc.toString() !== value) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } });
+    if (v && v.state.doc.toString() !== value) v.dispatch({
+      changes: { from: 0, to: v.state.doc.length, insert: value },
+      annotations: [externalValue.of(true), Transaction.addToHistory.of(false)],
+    });
   }, [value]);
 
   useEffect(() => {

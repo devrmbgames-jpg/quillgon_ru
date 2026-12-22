@@ -623,7 +623,7 @@ export function SceneEditor({ id }: { id: string }) {
               </div>
             ) : null}
 
-            {!detail.prose && !prose.text && !(busy && liveDraft) ? (
+            {!detail.prose && !prose.text && !busy ? (
               <Empty
                 icon={<PenLine />}
                 title="Эта сцена ещё не написана"
@@ -653,7 +653,7 @@ export function SceneEditor({ id }: { id: string }) {
               </div>
             )}
             {styleOpen && styleReport && <StylePanel report={styleReport} onJump={(v) => setJump({ from: v.start, to: v.end })} onClose={() => setStyleOpen(false)} onSettings={() => go('settings', 'style')} />}
-            <ProseEditor value={prose.text} onChange={prose.edit} banned={banned} readOnly={proseLocked} marks={marks} jump={jump} onReady={(api) => (editorApi.current = api)} placeholder={detail.prose ? undefined : `Or start writing, or hold ${isMac ? '⌥D' : 'Alt+D'} and talk…`} />
+            <ProseEditor value={prose.text} onChange={prose.edit} banned={banned} readOnly={proseLocked} marks={marks} jump={jump} onReady={(api) => (editorApi.current = api)} placeholder={busy && !prose.text ? 'Подготовка текста…' : detail.prose ? undefined : `Начните писать или удерживайте ${isMac ? '⌥D' : 'Alt+D'} для диктовки…`} />
           </div>
         </div>
       </section>
@@ -791,13 +791,13 @@ function SyncBanner({ state, busy, onReadBack, onRevise, onFresh, onKeep, cardDi
         <AlertTriangle />
         <div className="banner-body">
           <span className="banner-title">Изменены и план, и текст</span>
-          <span>Написание сцены приостановлено до выбора правильной версии.</span>
+          <span>{busy ? 'Сейчас выполняется задача. После её завершения можно будет выбрать верную версию.' : 'Перед следующим написанием выберите верную версию сцены.'}</span>
           <div className="btn-row">
             <Button size="sm" onClick={onReadBack} disabled={busy}>
-              The text is right
+              Верен текст
             </Button>
             <Button size="sm" onClick={onRevise} disabled={busy}>
-              The plan is right
+              Верен план
             </Button>
           </div>
         </div>

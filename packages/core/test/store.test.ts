@@ -116,3 +116,56 @@ describe('phase 1: schemas and store', () => {
     idx.close();
   });
 });
+
+
+describe('first novel draft and empty editor', () => {
+  it('ignores a legacy empty placeholder on load and does not recreate it on autosave', () => {
+    const dir = copyFixture();
+    const file = path.join(dir, 'scenes', 's03', 'prose.md');
+    const placeholder = '---\nword_count: 0\ngenerated_from: null\nlast_extracted: null\nstatus: draft\n---\n\n';
+    fs.writeFileSync(file, placeholder);
+    fs.rmSync(path.join(dir, 'scenes', 's03', 'facts.yaml'), { force: true });
+    const store = GraphStore.open(dir, { memoryIndex: true });
+    try {
+      expect(store.scene('s03').prose).toBeNull();
+      expect(store.sceneSync('s03').state).toBe('unwritten');
+      store.saveProse('s03', ' \n', 'author');
+      expect(store.scene('s03').prose).toBeNull();
+      expect(fs.readFileSync(file, 'utf8')).toBe(placeholder);
+      store.saveProse('s03', 'Первый черновик.', 'generated');
+      expect(store.sceneSync('s03').state).toBe('prose_ahead');
+      expect(store.scene('s03').prose?.body).toBe('Первый черновик.');
+    } finally { store.close(); }
+  });
+
+  it('records a baseline for the first manual draft but keeps a real later conflict', () => {
+    const dir = copyFixture();
+    fs.rmSync(path.join(dir, 'scenes', 's03', 'prose.md'), { force: true });
+    fs.rmSync(path.join(dir, 'scenes', 's03', 'facts.yaml'), { force: true });
+    const store = GraphStore.open(dir, { memoryIndex: true });
+    try {
+      store.saveProse('s03', '', 'author');
+      expect(fs.existsSync(path.join(dir, 'scenes', 's03', 'prose.md'))).toBe(false);
+      store.saveProse('s03', 'Авторский текст.', 'author');
+      expect(store.sceneSync('s03').state).toBe('prose_ahead');
+      store.saveCard({ ...store.scene('s03').card, outcome: 'Новый исход.' });
+      expect(store.sceneSync('s03').state).toBe('conflict');
+    } finally { store.close(); }
+  });
+
+  it('preserves the history of a genuinely written scene that the author clears', () => {
+    const dir = copyFixture();
+    const store = GraphStore.open(dir, { memoryIndex: true });
+    try {
+      const previous = store.scene('s03').prose!.meta.generated_from;
+      store.saveProse('s03', '', 'author');
+      expect(store.scene('s03').prose?.meta.generated_from).toBe(previous);
+      expect(store.sceneSync('s03').state).toBe('prose_ahead');
+    } finally { store.close(); }
+    const reopened = GraphStore.open(dir, { memoryIndex: true });
+    try {
+      expect(reopened.scene('s03').prose).not.toBeNull();
+      expect(reopened.sceneSync('s03').state).toBe('prose_ahead');
+    } finally { reopened.close(); }
+  });
+});

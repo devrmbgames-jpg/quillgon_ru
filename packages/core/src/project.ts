@@ -35,6 +35,14 @@ export interface ProseFile {
   body: string;
 }
 
+/** An empty, never-written draft file is not a manuscript version. A cleared
+ * previously generated/extracted scene is different and retains its history. */
+export function isEmptyProsePlaceholder(prose: ProseFile | null, facts: SceneFacts | null): boolean {
+  return !!prose && !prose.body.trim() && prose.meta.status === 'draft'
+    && prose.meta.generated_from === null && prose.meta.last_extracted === null
+    && !facts?.extracted_from && !(facts?.facts.length) && !(facts?.events?.length);
+}
+
 export interface SceneEntry {
   id: string;
   card: SceneCard;
@@ -336,6 +344,9 @@ export function loadProject(dir: string): LoadResult {
       if (r.value) prose = { meta: r.value, body: parsed.body };
     }
     const facts = readIf(root, paths.facts(id)) !== null ? yamlFile(SceneFacts, paths.facts(id), {}) : null;
+    // Older versions could autosave an empty editor before its first generation.
+    // Ignore only a pristine placeholder, without deleting or rewriting any files.
+    if (book.kind === 'novel' && isEmptyProsePlaceholder(prose, facts)) prose = null;
     const notes = readIf(root, paths.notes(id)) !== null ? yamlFile(SceneNotes, paths.notes(id), {}) : null;
     scenes.set(id, { id, card, prose, facts, ...(notes ? { notes } : {}) });
   }

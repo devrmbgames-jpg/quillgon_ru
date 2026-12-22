@@ -28,6 +28,7 @@ import {
 } from './schemas/index.js';
 import {
   loadProject,
+  isEmptyProsePlaceholder,
   parseOrThrow,
   paths,
   sceneOrder,
@@ -377,12 +378,19 @@ export class GraphStore {
    */
   saveProse(id: string, body: string, source: 'generated' | 'author', meta: Partial<ProseMeta> = {}) {
     const entry = this.scene(id);
+    const firstDraft = this.project.book.kind === 'novel' &&
+      (!entry.prose || isEmptyProsePlaceholder(entry.prose, entry.facts)) &&
+      !entry.facts?.extracted_from && !entry.facts?.facts.length && !entry.facts?.events?.length;
+    // An empty autosave before writing is not a second version of the scene.
+    // Preserve real existing prose/history, including intentional deletions.
+    if (source === 'author' && firstDraft && !body.trim()) return entry;
     const prev = entry.prose?.meta ?? ProseMeta.parse({});
     const next: ProseFile = {
       meta: parseOrThrow(ProseMeta, { ...prev, ...meta, word_count: wordCount(body) }, paths.prose(id)),
       body: body.trim(),
     };
-    if (source === 'generated') next.meta.generated_from = cardHash(entry.card);
+    if (source === 'generated' || (source === 'author' && firstDraft))
+      next.meta.generated_from = cardHash(entry.card);
     entry.prose = next;
     this.write(paths.prose(id), serialise.prose(next));
     this.after(`scene:${id}`);
