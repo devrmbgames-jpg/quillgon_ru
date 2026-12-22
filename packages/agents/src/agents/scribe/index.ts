@@ -9,13 +9,13 @@ export const scribe = defineAgent({
   maxTokens: 4000,
   render: (i) =>
     [
-      `# Clean up dictation (${i.level})`,
-      i.before ? `## Text before the cursor\n${i.before.slice(-600)}` : '## Text before the cursor\n(the start of the text)',
-      i.after ? `## Text after the cursor\n${i.after.slice(0, 200)}` : '',
-      i.dictionary.length ? json('Dictionary (spell these exactly)', i.dictionary.slice(0, 150)) : '',
-      `House style: spelling ${i.style.spelling}, quotes ${i.style.quotes}.`,
-      `## What the author said\n${i.raw}`,
-      'Return `text`: the dictation as it should be inserted at the cursor, starting with a space if one is needed to join the text before it.',
+      `# Обработка диктовки (${i.level})`,
+      i.before ? `## Текст перед курсором\n${i.before.slice(-600)}` : '## Текст перед курсором\n(начало текста)',
+      i.after ? `## Текст после курсора\n${i.after.slice(0, 200)}` : '',
+      i.dictionary.length ? json('Словарь: точное написание', i.dictionary.slice(0, 150)) : '',
+      `Оформление: орфография ${i.style.spelling}, кавычки ${i.style.quotes}.`,
+      `## Диктовка автора\n${i.raw}`,
+      'В поле `text` верни готовый фрагмент для вставки; добавь начальный пробел, если он необходим для соединения с предыдущим текстом.',
     ]
       .filter(Boolean)
       .join('\n\n'),

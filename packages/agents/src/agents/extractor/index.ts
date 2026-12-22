@@ -8,14 +8,14 @@ export const extractor = defineAgent({
   output: ExtractOutput,
   render: (i) =>
     [
-      `# Extract scene ${i.card.id}`,
-      json('Characters', i.characters),
-      json('Fact glossary', i.facts),
-      json('Locations', i.locations),
-      json('State of each character as the scene opens', i.states_before),
-      json('Scene card (report any disagreement with the prose)', i.card),
-      i.obligations.length ? json('Obligations (setups and payoffs) in play', i.obligations.map((o) => ({ id: o.id, kind: o.kind, description: o.description }))) : '',
-      `## Prose\n${i.prose}`,
+      `# Извлечение фактов сцены ${i.card.id}`,
+      json('Персонажи', i.characters),
+      json('Канон', i.facts),
+      json('Локации', i.locations),
+      json('Состояния персонажей к началу сцены', i.states_before),
+      json('Карточка сцены: основание для проверки расхождений', i.card),
+      i.obligations.length ? json('Завязки и обещания сцены', i.obligations.map((o) => ({ id: o.id, kind: o.kind, description: o.description }))) : '',
+      `## Проза\n${i.prose}`,
     ]
       .filter(Boolean)
       .join('\n\n'),

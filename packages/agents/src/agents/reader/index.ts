@@ -12,23 +12,23 @@ export const reader = defineAgent({
     const e = i.earlier;
     return [
       e
-        ? `## What you remember from the first ${e.scenes_read} scenes\n${[
-            e.predictions.length ? `Predictions you made: ${e.predictions.join(' | ')}` : 'No predictions yet.',
-            e.open_confusions.length ? `Still unclear: ${e.open_confusions.map((c) => `[${c.id}] ${c.text}`).join(' ')}` : '',
+        ? `## Что осталось в памяти после первых ${e.scenes_read} сцен\n${[
+            e.predictions.length ? `Прежние предположения: ${e.predictions.join(' | ')}` : 'Предположений пока нет.',
+            e.open_confusions.length ? `Ещё неясно: ${e.open_confusions.map((c) => `[${c.id}] ${c.text}`).join(' ')}` : '',
           ]
             .filter(Boolean)
             .join('\n')}`
         : '',
       i.log.length
-        ? `## Your reading log${e ? ', latest scenes' : ' so far'}\n${i.log
+        ? `## Журнал чтения${e ? ', последние сцены' : ''}\n${i.log
             .map(
               (e, n) =>
-                `Scene ${first + n}: believed: ${e.believes} Expected: ${e.expects} Engagement ${e.engagement}/5.${e.confusions.length ? ` Confused by: ${e.confusions.map((c) => `[${c.id}] ${c.text}`).join(' ')}` : ''}${e.predictions.length ? ` Predicted: ${e.predictions.join(' | ')}` : ''}`,
+                `Сцена ${first + n}: понимание: ${e.believes} Ожидания: ${e.expects} Интерес ${e.engagement}/5.${e.confusions.length ? ` Неясно: ${e.confusions.map((c) => `[${c.id}] ${c.text}`).join(' ')}` : ''}${e.predictions.length ? ` Предположения: ${e.predictions.join(' | ')}` : ''}`,
             )
             .join('\n')}`
-        : '## Your reading log so far\n(This is the first scene.)',
-      `## Scene ${i.scene_number}${i.mode === 'outline' ? ' (summary)' : ''}\n${i.prose}`,
-      i.fairness_question ? `## One question\n${i.fairness_question}` : '',
+        : '## Журнал чтения\n(первая сцена)',
+      `## Сцена ${i.scene_number}${i.mode === 'outline' ? ' (краткое содержание)' : ''}\n${i.prose}`,
+      i.fairness_question ? `## Вопрос\n${i.fairness_question}` : '',
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -44,8 +44,8 @@ export const readerVerdict = defineAgent({
   maxTokens: 6000,
   render: (i) =>
     [
-      `## The whole book
-You have now finished “${i.title}” (${i.words.toLocaleString('en')} words). The complete text follows. Give your verdict on the whole book, as your instructions describe.`,
+      `## Вся книга
+Ты прочитал «${i.title}» (${i.words.toLocaleString('ru-RU')} слов). Ниже полный текст. Укажи только конкретные недостатки и числовую оценку.`,
       i.manuscript,
     ].join('\n\n'),
 });

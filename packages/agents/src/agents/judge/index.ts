@@ -10,8 +10,8 @@ export const judge = defineAgent({
   render: (i) =>
     [
       `# ${i.task}`,
-      `## Criteria\n${i.criteria.map((c) => `- ${c}`).join('\n')}`,
-      i.reference ? `## Reference\n${i.reference}` : '',
+      `## Критерии\n${i.criteria.map((c) => `- ${c}`).join('\n')}`,
+      i.reference ? `## Образец\n${i.reference}` : '',
       `## A\n${i.a}`,
       `## B\n${i.b}`,
     ]

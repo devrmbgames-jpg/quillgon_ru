@@ -8,13 +8,13 @@ export const reviseCard = defineAgent({
   output: ReviseCardOutput,
   render: (i) =>
     [
-      '# Job: revise a scene card after an upstream change',
-      `## The change\n${i.change}`,
-      `## Why this scene was flagged\n${i.reasons.map((r) => `- ${r}`).join('\n')}`,
-      json('Current card', i.card),
-      json('What each character present knows as the scene opens', i.states_before),
-      json('Fact glossary', i.facts),
-      json('Characters', i.characters),
+      '# Задача: согласовать карточку сцены с изменением',
+      `## Изменение\n${i.change}`,
+      `## Причины проверки\n${i.reasons.map((r) => `- ${r}`).join('\n')}`,
+      json('Текущая карточка', i.card),
+      json('Знания каждого участника к началу сцены', i.states_before),
+      json('Канон', i.facts),
+      json('Персонажи', i.characters),
     ].join('\n\n'),
 });
 
@@ -28,11 +28,11 @@ export const reviseProse = defineAgent({
   maxTokens: 32000,
   render: (i) =>
     [
-      '# Job: revise prose to a new card, minimum change',
-      `## The upstream change\n${i.change}`,
-      json('Old card', i.old_card),
-      json('New card', i.new_card),
-      `## Voices\n${i.voices.map((v) => `- ${v.name}: ${v.voice.speech_patterns.join('; ')}`).join('\n')}`,
-      `## Old prose\n${i.old_prose}`,
+      '# Задача: минимально достаточная правка прозы по новой карточке',
+      `## Изменение\n${i.change}`,
+      json('Прежняя карточка', i.old_card),
+      json('Новая карточка', i.new_card),
+      `## Голоса\n${i.voices.map((v) => `- ${v.name}: ${v.voice.speech_patterns.join('; ')}`).join('\n')}`,
+      `## Прежняя проза\n${i.old_prose}`,
     ].join('\n\n'),
 });

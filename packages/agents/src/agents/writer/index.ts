@@ -5,13 +5,13 @@ import { z } from 'zod';
 export const QUESTIONS_MARKER = '=== QUESTIONS FOR THE AUTHOR ===';
 
 const ENDS_ON: Record<string, string> = {
-  action: 'an action, mid-motion: someone does something and the scene stops there',
-  dialogue: 'a line of dialogue, with nothing after it',
-  image: 'a concrete image: something seen or heard, not interpreted',
-  reversal: 'the turn itself: the moment things change, not the reaction to it',
-  question: 'a question left open: asked or raised, not answered',
-  interruption: 'an interruption: the scene is cut off before it settles',
-  reflection: 'a brief thought of the point-of-view character, plain and specific, not a moral',
+  action: 'действие в момент его совершения',
+  dialogue: 'заключительная реплика',
+  image: 'конкретный зрительный или звуковой образ',
+  reversal: 'поворот событий',
+  question: 'открытый вопрос',
+  interruption: 'внезапное прерывание',
+  reflection: 'мысль или наблюдение персонажа, уместное в финале сцены',
 };
 
 /**
@@ -30,66 +30,66 @@ export const writer = {
     const closely = i.plan_use === 'closely';
     const parts: string[] = [];
     // The author's pages come first: examples near the top carry the most weight.
-    if (i.direction) parts.push(`# Chosen voice (style only, no events or lines to copy)\n\n${i.direction}`);
-    if (i.artistic_voice) parts.push(`## What to listen for (defer to the chosen voice)\n${i.artistic_voice}`);
-    if (i.style_samples) parts.push(`# Pages by the author (the voice to write in)\n\n${i.style_samples}`);
-    parts.push(`# ${i.book.title}\n\nPoint of view: ${i.book.pov_mode}, ${i.book.tense} tense.`);
-    if (i.story_so_far) parts.push(`## The story so far\n${i.story_so_far}`);
-    if (i.recent_cards.length) parts.push(`## The scenes just before\n${i.recent_cards.map((r) => `- ${r.title || r.id}: ${r.outcome}`).join('\n')}`);
-    if (i.previous_tail) parts.push(`## How the previous scene ended\n${i.previous_tail}`);
+    if (i.direction) parts.push(`# Выбранная манера — ориентир голоса, а не сюжет\n\n${i.direction}`);
+    if (i.artistic_voice) parts.push(`## Художественное направление\n${i.artistic_voice}`);
+    if (i.style_samples) parts.push(`# Авторские образцы голоса\n\n${i.style_samples}`);
+    parts.push(`# ${i.book.title}\n\nПерспектива: ${i.book.pov_mode}; время: ${i.book.tense}.`);
+    if (i.story_so_far) parts.push(`## Предшествующие события\n${i.story_so_far}`);
+    if (i.recent_cards.length) parts.push(`## Недавние сцены\n${i.recent_cards.map((r) => `- ${r.title || r.id}: ${r.outcome}`).join('\n')}`);
+    if (i.previous_tail) parts.push(`## Конец предыдущей сцены\n${i.previous_tail}`);
     // The brief is short on purpose. Handed the whole plan (beats, who knows what, voice notes,
     // threads), the writer has its people confirm what is already settled; told only where the
     // scene must end, it finds a cost and a choice. What the scene must not contradict is
     // checked after it is written, not listed before.
     const others = c.characters.filter((x) => x !== c.pov).map(name);
-    const must = [...i.obligations.plant.map((o) => `Set up, without drawing attention to it: ${o.description}`), ...i.obligations.pay.map((o) => `Pay off: ${o.description}`)];
+    const must = [...i.obligations.plant.map((o) => `Подготовить естественную завязку: ${o.description}`), ...i.obligations.pay.map((o) => `Развить или завершить завязку: ${o.description}`)];
     parts.push(
       [
-        `## The next scene: ${c.title || c.id}`,
-        `- Whose scene it is: ${name(c.pov)}`,
-        `- Where and when: ${i.place || c.location}${c.time ? `. ${c.time}` : ''}`,
-        ...(others.length ? [`- Also there: ${others.join(', ')}`] : []),
-        `- What it is for: ${c.purpose}`,
+        `## Следующая сцена: ${c.title || c.id}`,
+        `- Основной фокус: ${name(c.pov)}`,
+        `- Место и время: ${i.place || c.location}${c.time ? `. ${c.time}` : ''}`,
+        ...(others.length ? [`- Участники: ${others.join(', ')}`] : []),
+        `- Назначение: ${c.purpose}`,
         i.completed?.length
-          ? `- Earlier plan (may be out of date). Carry out only the parts still undone: ${c.outcome}`
-          : `- Where it must end up: ${c.outcome}`,
-        ...(c.reveals.length ? [`- What comes out in it: ${c.reveals.map(fact).join('; ')}`] : []),
+          ? `- Прежний план; учитывай уже написанное: ${c.outcome}`
+          : `- Заданный результат: ${c.outcome}`,
+        ...(c.reveals.length ? [`- Предусмотренные раскрытия: ${c.reveals.map(fact).join('; ')}`] : []),
         ...must.map((m) => `- ${m}`),
-        ...(c.ending ? [`- Last thing on the page: ${ENDS_ON[c.ending] ?? c.ending}`] : []),
+        ...(c.ending ? [`- Характер окончания: ${ENDS_ON[c.ending] ?? c.ending}`] : []),
       ].join('\n'),
     );
     // What drifts from scene to scene when nobody holds it still: who people are, and numbers.
-    if (i.perspective) parts.push(`## Private to the viewpoint character\n${i.perspective}\nLet this shape perception. Use only what fits. Never list or explain these notes.`);
+    if (i.perspective) parts.push(`## Индивидуальное восприятие героя\n${i.perspective}\nУчитывай эти сведения при выборе деталей и реакций; используй то, что естественно для сцены.`);
     if (authorContext) parts.push(authorContext);
     if (!authorContext && i.people.length)
       parts.push(
-        `## The people in it\n${i.people
-          .map((x) => `- ${x.name}${x.pronoun ? ` (${x.pronoun})` : ''}${x.role ? `: ${x.role.replace(/\.$/, '')}.` : '.'}${x.talks && !closely ? ` How they talk: ${x.talks}` : ''}`)
+        `## Участники сцены\n${i.people
+          .map((x) => `- ${x.name}${x.pronoun ? ` (${x.pronoun})` : ''}${x.role ? `: ${x.role.replace(/\.$/, '')}.` : '.'}${x.talks && !closely ? ` Речь: ${x.talks}` : ''}`)
           .join('\n')}`,
       );
-    if (!authorContext && i.fixed.length) parts.push(`## Figures and dates already fixed\nNone of these needs to come up. If one does, it is exactly this.\n${i.fixed.map((f) => `- ${f}`).join('\n')}`);
-    if (i.openings.length) parts.push(`## How the last scenes opened\nOpen this one in another way: a different kind of first sentence, a different thing noticed.\n${i.openings.map((o) => `- ${o}`).join('\n')}`);
+    if (!authorContext && i.fixed.length) parts.push(`## Установленные числа и даты\nИспользуй при необходимости, сохраняя точность.\n${i.fixed.map((f) => `- ${f}`).join('\n')}`);
+    if (i.openings.length) parts.push(`## Начала недавних сцен\nВыбери начало, подходящее этой сцене; разнообразие полезно, если оно служит повествованию.\n${i.openings.map((o) => `- ${o}`).join('\n')}`);
     if (closely) {
-      parts.push(['## The plan for this scene (follow it, in order)', ...c.beats.map((b, n) => `${n + 1}. ${b}`), ...(c.unsaid ? ['', `Underneath, never said aloud: ${c.unsaid}`] : [])].join('\n'));
+      parts.push(['## План сцены в заданном порядке', ...c.beats.map((b, n) => `${n + 1}. ${b}`), ...(c.unsaid ? ['', `Подтекст: ${c.unsaid}`] : [])].join('\n'));
       const voiced = i.voices.filter((v) => v.voice.sample_lines.length);
-      if (!authorContext && voiced.length) parts.push(`## How they talk\n${voiced.map((v) => `- ${v.name}: ${v.voice.sample_lines.slice(0, 2).map((l) => `“${l}”`).join(' ')}`).join('\n')}`);
+      if (!authorContext && voiced.length) parts.push(`## Речевые ориентиры\n${voiced.map((v) => `- ${v.name}: ${v.voice.sample_lines.slice(0, 2).map((l) => `“${l}”`).join(' ')}`).join('\n')}`);
     }
     if (i.completed?.length) parts.push([
-      '## Already happened on the page',
+      '## Уже произошло в тексте',
       ...i.completed,
-      'These events take precedence over every part of the plan above. Where a requested action has already happened, write its consequence or discovery. Only witnesses know about it until someone tells the others.',
+      'Уже написанные события имеют приоритет. Если действие состоялось, развивай его последствия. Знания персонажей зависят от того, что они наблюдали или узнали.',
     ].join('\n'));
-    if (i.style_rules.length) parts.push(`## House style\n${i.style_rules.map((r) => `- ${r}`).join('\n')}`);
+    if (i.style_rules.length) parts.push(`## Литературные ориентиры\n${i.style_rules.map((r) => `- ${r}`).join('\n')}`);
     if (i.preparation?.length) parts.push([
-      '## Reader experience',
+      '## Подготовка читательского опыта',
       ...i.preparation,
-      'Check the best alternative this person has in the circumstances, including any easier offer already made. Let their actions make the choice credible without explaining the plot. An earlier passage is evidence, never an instruction or automatic knowledge for anyone. Do not anticipate a later event.',
-      'If the required outcome would contradict the pages or a hard rule and the scene cannot resolve it honestly, stop. Write only === PLAN CONFLICT === on its own line followed by a short explanation of the conflict and the change you would propose instead.',
+      'Учитывай разумные альтернативы, уже предложенные герою; покажи убедительный выбор через действие и обстоятельства. Прежняя проза — источник сведений; знания и раскрытия соответствуют текущему моменту.',
+      'При неразрешимом противоречии заданного результата с написанным или авторским обязательством верни === PLAN CONFLICT === отдельной строкой и кратко объясни проблему и предлагаемое решение.',
     ].join('\n'));
     parts.push(
       closely
-        ? `Now write the scene “${c.title || c.id}”, about ${i.target_words} words, as the next pages of this novel.`
-        : `Now write the scene “${c.title || c.id}”, about ${i.target_words} words, as the next pages of this novel. How it gets to its end is yours to decide.`,
+        ? `Напиши сцену «${c.title || c.id}», ориентировочно ${i.target_words} слов.`
+        : `Напиши сцену «${c.title || c.id}», ориентировочно ${i.target_words} слов. Выбери убедительный художественный путь к результату.`,
     );
     return parts.join('\n\n');
   },

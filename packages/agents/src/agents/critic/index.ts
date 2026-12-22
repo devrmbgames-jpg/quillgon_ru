@@ -6,7 +6,7 @@ export const critic = defineAgent({
   task: 'critique',
   input: CritiqueInput,
   output: CritiqueOutput,
-  render: (i) => [`# Critique the ${i.level} plan`, i.characters.length ? json('Characters', i.characters) : '', `## Plan\n${i.plan}`].filter(Boolean).join('\n\n'),
+  render: (i) => [`# Проверка плана (${i.level}): только обоснованные замечания`, i.characters.length ? json('Персонажи', i.characters) : '', `## План\n${i.plan}`].filter(Boolean).join('\n\n'),
 });
 
 export const sampler = defineAgent({
@@ -14,5 +14,5 @@ export const sampler = defineAgent({
   task: 'sample-turns',
   input: SampleTurnsInput,
   output: SampleTurnsOutput,
-  render: (i) => [`# Sample ${i.k} turns`, `## The story so far\n${i.context || '(this is the opening)'}`, `## The scene\n${i.setup}`].join('\n\n'),
+  render: (i) => [`# Предложи ${i.k} продолжений`, `## Предшествующие события\n${i.context || '(начало истории)'}`, `## Сцена\n${i.setup}`].join('\n\n'),
 });

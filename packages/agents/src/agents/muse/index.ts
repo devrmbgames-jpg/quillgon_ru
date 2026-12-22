@@ -8,13 +8,13 @@ export const museDiverge = defineAgent({
   output: DivergeOutput,
   render: (i) =>
     [
-      `# Diverge: think as ${i.persona}`,
-      `## Seed\n${i.seed}`,
-      i.genre ? `Genre: ${i.genre}` : '',
-      `Kinds wanted: ${i.kinds.join(', ')}. Give ${i.k} candidates.`,
-      i.kept.length ? json('Kept so far (build on these)', i.kept) : '',
-      i.discarded.length ? json('Discarded (never repeat or rephrase)', i.discarded) : '',
-      i.avoid.length ? json('Clichés to avoid', i.avoid) : '',
+      `# Предложи идеи с позиции ${i.persona}`,
+      `## Исходный замысел\n${i.seed}`,
+      i.genre ? `Жанр: ${i.genre}` : '',
+      `Виды идей: ${i.kinds.join(', ')}. Предложи ${i.k} вариантов.`,
+      i.kept.length ? json('Принятые идеи — основа развития', i.kept) : '',
+      i.discarded.length ? json('Отвергнутые направления', i.discarded) : '',
+      i.avoid.length ? json('Известные клише', i.avoid) : '',
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -28,29 +28,29 @@ export const museExpand = defineAgent({
   maxTokens: 16000,
   render: (i) =>
     [
-      `# Expand, step: ${i.step}`,
-      `## Seed\n${i.seed}`,
-      i.kept.length ? json('Kept ideas', i.kept) : '',
-      i.logline ? `## Chosen logline\n${i.logline}` : '',
-      i.paragraph ? `## Chosen paragraph\n${i.paragraph}` : '',
-      i.synopsis ? `## Synopsis\n${i.synopsis}` : '',
-      i.avoid.length ? json('Avoid', i.avoid) : '',
+      `# Развитие замысла, этап: ${i.step}`,
+      `## Исходный замысел\n${i.seed}`,
+      i.kept.length ? json('Принятые идеи', i.kept) : '',
+      i.logline ? `## Выбранный логлайн\n${i.logline}` : '',
+      i.paragraph ? `## Выбранный абзац\n${i.paragraph}` : '',
+      i.synopsis ? `## Синопсис\n${i.synopsis}` : '',
+      i.avoid.length ? json('Нежелательные направления', i.avoid) : '',
     ]
       .filter(Boolean)
       .join('\n\n'),
 });
 
 const FOCUS: Record<string, string> = {
-  seed: 'the seed',
-  genre: 'the genre',
-  logline: 'the one-sentence version',
-  paragraph: 'the one-paragraph version',
-  synopsis: 'the one-page synopsis',
-  tone: 'the tone',
-  ending: 'the ending',
-  themes: 'the themes',
-  never: 'what the book must never do',
-  open: 'the open questions',
+  seed: 'исходный замысел',
+  genre: 'жанр',
+  logline: 'логлайн',
+  paragraph: 'краткое описание',
+  synopsis: 'синопсис',
+  tone: 'тон',
+  ending: 'финал',
+  themes: 'темы',
+  never: 'авторские ограничения',
+  open: 'открытые вопросы',
 };
 
 export const museTalk = defineAgent({
@@ -64,31 +64,31 @@ export const museTalk = defineAgent({
   effort: 'medium',
   render: (i) => {
     const b = i.board;
-    const line = (label: string, v: string) => `${label}: ${v || '(not yet)'}`;
-    const list = (label: string, v: string[]) => `${label}: ${v.length ? v.map((x) => `\n- ${x}`).join('') : '(none yet)'}`;
+    const line = (label: string, v: string) => `${label}: ${v || '(пока не определено)'}`;
+    const list = (label: string, v: string[]) => `${label}: ${v.length ? v.map((x) => `\n- ${x}`).join('') : '(пока нет)'}`;
     const ideas = b.pile
       .filter((x) => x.status !== 'discarded')
-      .map((x) => `- ${x.id} [${x.mine ? 'yours' : x.status === 'kept' ? 'kept' : 'to sort'}] (${x.kind}) ${x.text}`);
+      .map((x) => `- ${x.id} [${x.mine ? 'авторская' : x.status === 'kept' ? 'принята' : 'на рассмотрении'}] (${x.kind}) ${x.text}`);
     const binned = b.pile.filter((x) => x.status === 'discarded').map((x) => `- ${x.text}`);
     let focus = '';
     if (i.focus) {
       const [kind, id] = i.focus.split(/:(.*)/s);
-      if (kind === 'cast') focus = `the character ${b.cast.find((c) => c.id === id)?.name ?? id} (id ${id})`;
-      else if (kind === 'idea') focus = `the idea ${id}: “${b.pile.find((x) => x.id === id)?.text ?? ''}”`;
+      if (kind === 'cast') focus = `персонаж ${b.cast.find((c) => c.id === id)?.name ?? id} (id ${id})`;
+      else if (kind === 'idea') focus = `идея ${id}: “${b.pile.find((x) => x.id === id)?.text ?? ''}”`;
       else focus = FOCUS[i.focus] ?? i.focus;
     }
     return [
-      '# Talk it through',
-      '## The board',
-      [line('Seed', b.seed), line('Genre', b.genre), line('One sentence', b.logline), line('One paragraph', b.paragraph), line('One page', b.synopsis), line('Tone', b.tone), line('Ending', b.ending), list('Themes', b.themes), list('Never', b.never), list('Still open', b.open)].join('\n'),
-      ideas.length ? `## Ideas on the board (id [status] (kind) text)\n${ideas.join('\n')}` : '## Ideas on the board\n(none yet)',
-      binned.length ? `## Binned (never suggest again, or anything like them)\n${binned.join('\n')}` : '',
-      b.cast.length ? json('Cast', b.cast) : '## Cast\n(nobody yet)',
-      b.cliches.length ? json('Clichés to steer away from', b.cliches) : '',
+      '# Обсуждение',
+      '## Доска замысла',
+      [line('Замысел', b.seed), line('Жанр', b.genre), line('Логлайн', b.logline), line('Краткое описание', b.paragraph), line('Синопсис', b.synopsis), line('Тон', b.tone), line('Финал', b.ending), list('Темы', b.themes), list('Авторские ограничения', b.never), list('Открытые вопросы', b.open)].join('\n'),
+      ideas.length ? `## Идеи на доске (id [статус] (вид) текст)\n${ideas.join('\n')}` : '## Идеи на доске\n(пока нет)',
+      binned.length ? `## Отвергнутые идеи\n${binned.join('\n')}` : '',
+      b.cast.length ? json('Персонажи', b.cast) : '## Персонажи\n(пока нет)',
+      b.cliches.length ? json('Известные клише', b.cliches) : '',
       i.history.length
-        ? `## Conversation so far\n${i.history.map((t) => `**${t.role === 'author' ? 'Author' : 'You'}:** ${t.text}${t.undone ? '\n(The author undid the board changes from this reply.)' : ''}`).join('\n\n')}`
-        : '## Conversation so far\n(this is the first message)',
-      `## The author says${focus ? ` (about ${focus})` : ''}\n${i.message}`,
+        ? `## Предыдущее обсуждение\n${i.history.map((t) => `**${t.role === 'author' ? 'Автор' : 'Собеседник'}:** ${t.text}${t.undone ? '\n(Автор отменил изменения доски из этого ответа.)' : ''}`).join('\n\n')}`
+        : '## Предыдущее обсуждение\n(первое сообщение)',
+      `## Автор говорит${focus ? ` (тема: ${focus})` : ''}\n${i.message}`,
     ]
       .filter(Boolean)
       .join('\n\n');

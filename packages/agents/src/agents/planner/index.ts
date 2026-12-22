@@ -9,12 +9,12 @@ export const plannerPlotPoints = defineAgent({
   output: PlotPointsOutput,
   render: (i) =>
     [
-      '# Task: plot points',
-      `Target length: about ${i.target_words.toLocaleString('en')} words.`,
-      json('Pinned plot points (fixed; keep ids, build around them)', i.pinned),
-      json('Cast so far', i.cast),
-      ...(i.discovery ? [json('Approved discoveries from trial pages. Use them to shape the turns while protecting the pinned events', i.discovery)] : []),
-      'Propose the turning points that connect these into a whole story.',
+      '# Задача: сюжетные точки',
+      `Целевой объём: около ${i.target_words.toLocaleString('ru-RU')} слов.`,
+      json('Закреплённые сюжетные опоры: сохраняй id и события', i.pinned),
+      json('Существующие персонажи', i.cast),
+      ...(i.discovery ? [json('Утверждённые находки пробных страниц', i.discovery)] : []),
+      'Предложи недостающие сюжетные точки, связывающие утверждённые события.',
     ].join('\n\n'),
 });
 
@@ -27,15 +27,15 @@ export const OneStructureOutput = z.object({
 });
 
 const KIND_BRIEF: Record<z.infer<typeof StructureKind>, string> = {
-  obvious: 'the shape most readers would expect from this premise, done well',
-  unexpected: 'a shape that breaks one major expectation (order, point of view, where the climax falls, who the story belongs to); say which one in the rationale',
-  wildcard: 'a bolder bet that still honours every hard rule and pinned event',
+  obvious: 'естественное и убедительное развитие замысла',
+  unexpected: 'осмысленно неожиданная композиция; объясни выбор в rationale',
+  wildcard: 'более смелое решение с сохранением авторских опор',
 };
 
 /** The scene budget, in words the planner can act on. */
 const scenes = (words: number) => {
   const b = sceneBudget(words);
-  return `Scenes: about ${b.ideal} in the whole book (between ${b.min} and ${b.max}), so each runs about ${SCENE_WORDS.ideal.toLocaleString('en')} words. A scene is a whole unit of change with room to build, not a beat: put several beats and a turn in each, and do not split one event across scenes. Sum of scene_count across chapters must fall in that range.`;
+  return `Ориентир: ${b.ideal} сцен в книге (${b.min}–${b.max}), примерно ${SCENE_WORDS.ideal.toLocaleString('ru-RU')} слов на сцену. Подбирай длину по художественной функции. Суммарный scene_count должен соответствовать указанному диапазону.`;
 };
 
 export const plannerStructure = defineAgent({
@@ -46,14 +46,14 @@ export const plannerStructure = defineAgent({
   maxTokens: 32000,
   render: (i) =>
     [
-      `# Task: act and chapter structure, one alternative of kind "${i.kind}"`,
-      `Write ${KIND_BRIEF[i.kind]}. Other alternatives are being written separately; make this one fully its own kind.`,
-      `Target length: about ${i.target_words.toLocaleString('en')} words.`,
+      ` # Задача: структура актов и глав, вариант "${i.kind}"`,
+      `Предложи ${KIND_BRIEF[i.kind]}. Остальные варианты создаются отдельно.`,
+      `Целевой объём: около ${i.target_words.toLocaleString('ru-RU')} слов.`,
       scenes(i.target_words),
-      json('Plot points', i.plot_points),
-      json('Cast', i.cast),
-      i.discovery && json('Approved discoveries. Build the chapters around this tension. Let the people in it alter the course of the story', i.discovery),
-      i.avoid.length ? `## Already offered (do not repeat these shapes)\n${i.avoid.map((a) => `- ${a}`).join('\n')}` : '',
+      json('Сюжетные точки', i.plot_points),
+      json('Персонажи', i.cast),
+      i.discovery && json('Утверждённые художественные находки', i.discovery),
+      i.avoid.length ? `## Уже предложенные композиции\n${i.avoid.map((a) => `- ${a}`).join('\n')}` : '',
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -65,7 +65,7 @@ export const plannerVoices = defineAgent({
   input: CastVoicesInput,
   output: CastVoicesOutput,
   maxTokens: 16000,
-  render: (i) => ['# Task: voice sheets for the cast', json('Characters', i.characters)].join('\n\n'),
+  render: (i) => ['# Задача: речевые профили', json('Персонажи', i.characters)].join('\n\n'),
 });
 
 export const plannerCards = defineAgent({
@@ -79,21 +79,21 @@ export const plannerCards = defineAgent({
   maxTokens: 24000,
   render: (i) =>
     [
-      `# Task: scene cards for chapter ${i.chapter.id}, two alternatives (obvious, unexpected)`,
-      `## Chapter\n**${i.chapter.title}** (${i.chapter.scene_count} scenes, about ${i.words_per_scene} words each)\n\n${i.chapter.summary}`,
-      `First scene id: s${String(i.first_scene_number).padStart(3, '0')}`,
-      json('Plot points', i.plot_points),
-      json('Threads', i.threads),
-      i.discovery && json('Approved discoveries. Find what the reader needs to experience before later decisions become credible. Keep future knowledge private', i.discovery),
-      json('Characters (with what they know at the start of this chapter)', i.characters),
-      json('Known locations', i.locations),
-      json('Known facts', i.facts),
-      i.obligations.length ? json('Open setups awaiting payoff (pay these off; do not drop them)', i.obligations.map((o) => ({ id: o.id, kind: o.kind, description: o.description, set_up_in: o.setup_scene }))) : '',
-      json('The last scene cards before this chapter', i.previous_cards),
+      `# Задача: карточки главы ${i.chapter.id}, два варианта (obvious, unexpected)`,
+      `## Глава\n**${i.chapter.title}** (${i.chapter.scene_count} сцен, около ${i.words_per_scene} слов на сцену)\n\n${i.chapter.summary}`,
+      `Первый id сцены: s${String(i.first_scene_number).padStart(3, '0')}`,
+      json('Сюжетные точки', i.plot_points),
+      json('Сюжетные линии', i.threads),
+      i.discovery && json('Утверждённые находки: подготовка событий и границы раскрытий', i.discovery),
+      json('Персонажи и их знания к началу главы', i.characters),
+      json('Известные места', i.locations),
+      json('Канон', i.facts),
+      i.obligations.length ? json('Открытые завязки: учитывай предназначение и планируемую развязку', i.obligations.map((o) => ({ id: o.id, kind: o.kind, description: o.description, set_up_in: o.setup_scene }))) : '',
+      json('Предыдущие карточки сцен', i.previous_cards),
       i.moves.length
-        ? `## What the main characters have done so far\nEach line is one earlier scene. A reader who has seen a character try something will expect it again: do not have them make the same move a third time. If their usual tactic comes up, it fails, costs more than before, or is taken from them, and they must try something they have not tried.\n\n${i.moves.map((m) => `### ${m.name}\n${m.so_far.map((x) => `- ${x}`).join('\n')}`).join('\n\n')}`
+        ? `## Предыдущие действия персонажей\nКаждая строка — предыдущая сцена. Развивай привычные способы действий с учётом изменившихся обстоятельств; повторяющийся мотив уместен, если выполняет новую или намеренно повторяющуюся функцию.\n\n${i.moves.map((m) => `### ${m.name}\n${m.so_far.map((x) => `- ${x}`).join('\n')}`).join('\n\n')}`
         : '',
-      i.revise.length ? `## Your last attempt at this chapter had these problems; fix every one\n${i.revise.map((r) => `- ${r}`).join('\n')}` : '',
+      i.revise.length ? `## Замечания к предыдущему варианту: проверь и исправь обоснованные\n${i.revise.map((r) => `- ${r}`).join('\n')}` : '',
     ]
       .filter(Boolean)
       .join('\n\n'),

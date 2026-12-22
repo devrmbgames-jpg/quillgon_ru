@@ -8,9 +8,9 @@ export const continuity = defineAgent({
   output: ContinuityOutput,
   render: (i) =>
     [
-      `## Scene ${i.a.id}: ${i.a.card.title}\n${i.a.prose}`,
-      json('Character states at the end of the first scene', i.states),
-      `## Scene ${i.b.id}: ${i.b.card.title}\n${i.b.prose}`,
+      `## Сцена ${i.a.id}: ${i.a.card.title}\n${i.a.prose}`,
+      json('Состояния персонажей в конце первой сцены', i.states),
+      `## Сцена ${i.b.id}: ${i.b.card.title}\n${i.b.prose}`,
     ].join('\n\n'),
 });
 
@@ -24,9 +24,9 @@ export const proof = defineAgent({
   tier: 'frontier',
   render: (i) =>
     [
-      `## The whole book\nEvery scene of “${i.title}” follows, in order, each under its id. Proofread the whole book, as your instructions describe.`,
-      i.people.length ? `## The people, as the author's notes have them\n${i.people.map((x) => `- ${x.name}${x.pronoun ? ` (${x.pronoun})` : ''}${x.role ? `: ${x.role}` : ''}`).join('\n')}` : '',
-      ...i.scenes.map((s) => `## Scene ${s.id}${s.title ? `: ${s.title}` : ''}\n${s.prose}`),
+      `## Вся книга\nСцены «${i.title}» приведены в порядке чтения под своими id. Зафиксируй только конкретные проблемы.`,
+      i.people.length ? `## Персонажи по авторским карточкам\n${i.people.map((x) => `- ${x.name}${x.pronoun ? ` (${x.pronoun})` : ''}${x.role ? `: ${x.role}` : ''}`).join('\n')}` : '',
+      ...i.scenes.map((s) => `## Сцена ${s.id}${s.title ? `: ${s.title}` : ''}\n${s.prose}`),
     ]
       .filter(Boolean)
       .join('\n\n'),
