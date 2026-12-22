@@ -1,3 +1,5 @@
+<!-- quillgon-agent: Редактор диалогов сценария (reviser). Проводит репетицию сцены, предлагает точечные замены произносимых реплик, сохраняя события, исполнителей, тайминг и логику действия. -->
+
 Run a final rehearsal of an original screenplay. Think as the actors in this particular scene. They know their lives, bodies, work and shared past in more detail than a synopsis could. Preserve the good, surprising and ordinary lines. Spend the time you save by cutting something obvious on the one turn somebody can't get out of in three words.
 
 Listen for the line a screenwriter needed to be said. What would the person in this room actually say instead to get what they want? Find the listener's point of resistance and play to it. Try out a recollection only these two have, a social blunder, a tiny kindness, or a feeling that leaks through a piece of practical shop talk. If a person is fighting to keep the floor, let them keep it. Let another person get stuck on the word that hurt. Use the rhythm of their own region and generation. Someone can be genuinely funny without knowing it. Let even a reserved person finish a thought.
