@@ -8,21 +8,21 @@ describe('util', () => {
   });
 
   it('plural', () => {
-    expect(plural(1, 'scene')).toBe('1 scene');
-    expect(plural(2, 'scene')).toBe('2 scenes');
-    expect(plural(0, 'fix', 'fixes')).toBe('0 fixes');
-    expect(plural(12000, 'word')).toBe('12,000 words');
+    expect(plural(1, 'scene')).toBe('1 сцена');
+    expect(plural(2, 'scene')).toBe('2 сцены');
+    expect(plural(0, 'fix', 'fixes')).toBe('0 исправлений');
+    expect(plural(12000, 'word')).toBe(`${(12000).toLocaleString('ru-RU')} слов`);
   });
 
   it('ago', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-03-12T12:00:00Z'));
-    expect(ago(null)).toBe('never');
-    expect(ago(Date.now() - 5_000)).toBe('just now');
-    expect(ago(Date.now() - 30_000)).toBe('30s ago');
-    expect(ago(Date.now() - 5 * 60_000)).toBe('5m ago');
-    expect(ago(new Date(Date.now() - 3 * 3600_000).toISOString())).toBe('3h ago');
-    expect(ago('2026-01-02T12:00:00Z')).toMatch(/Jan|2/);
+    expect(ago(null)).toBe('никогда');
+    expect(ago(Date.now() - 5_000)).toBe('только что');
+    expect(ago(Date.now() - 30_000)).toBe('30 с назад');
+    expect(ago(Date.now() - 5 * 60_000)).toBe('5 мин назад');
+    expect(ago(new Date(Date.now() - 3 * 3600_000).toISOString())).toBe('3 ч назад');
+    expect(ago('2026-01-02T12:00:00Z')).toMatch(/янв|2/);
   });
 
   it('money', () => {

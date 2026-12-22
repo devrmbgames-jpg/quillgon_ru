@@ -76,7 +76,7 @@ describe('Dialog and Drawer', () => {
     // Tab order inside: close button, Name, Save. Tab past the last wraps to the first.
     screen.getByText('Save').focus();
     tab();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Закрыть' }));
     tab(true);
     expect(document.activeElement).toBe(screen.getByText('Save'));
 

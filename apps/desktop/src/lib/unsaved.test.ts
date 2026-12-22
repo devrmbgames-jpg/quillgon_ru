@@ -58,9 +58,9 @@ describe('unsaved changes', () => {
   });
 
   it('describes what would be lost', () => {
-    expect(describeUnsaved([])).toBe('changes');
+    expect(describeUnsaved([])).toBe('изменения');
     expect(describeUnsaved(['style dials'])).toBe('style dials');
-    expect(describeUnsaved(['scene card edits', 'style dials', 'style dials'])).toBe('scene card edits and style dials');
-    expect(describeUnsaved(['a', 'b', 'c'])).toBe('a, b and c');
+    expect(describeUnsaved(['scene card edits', 'style dials', 'style dials'])).toBe('scene card edits и style dials');
+    expect(describeUnsaved(['a', 'b', 'c'])).toBe('a, b и c');
   });
 });

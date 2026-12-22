@@ -28,7 +28,7 @@ describe('confirm and prompt dialogs', () => {
     });
     expect(screen.getByRole('dialog', { name: 'Delete s04?' })).toBeTruthy();
     // The safe choice has focus first.
-    expect(document.activeElement?.textContent).toBe('Cancel');
+    expect(document.activeElement?.textContent).toBe('Отмена');
     act(() => void fireEvent.click(screen.getByText('Delete scene')));
     await expect(answer!).resolves.toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -46,7 +46,7 @@ describe('confirm and prompt dialogs', () => {
     act(() => {
       second = confirm({ title: 'Revert?' });
     });
-    act(() => void fireEvent.click(screen.getByText('Cancel')));
+    act(() => void fireEvent.click(screen.getByText('Отмена')));
     await expect(second!).resolves.toBe(false);
   });
 
@@ -70,7 +70,7 @@ describe('confirm and prompt dialogs', () => {
     act(() => {
       cancelled = prompt({ title: 'Again', label: 'Name' });
     });
-    act(() => void fireEvent.click(screen.getByText('Cancel')));
+    act(() => void fireEvent.click(screen.getByText('Отмена')));
     await expect(cancelled!).resolves.toBeNull();
   });
 });

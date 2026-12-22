@@ -174,7 +174,7 @@ describe('quillgon CLI', () => {
 
     const piped = cli(dir, ['change', 'state:mara@s04'], env);
     expect(piped.code).toBe(1);
-    expect(piped.out).toMatch(/needs an answer.*--yes/s);
+    expect(piped.out).toMatch(/требует ответа.*--yes/s);
     expect(commits(dir)).toBe(before);
     expect(fs.existsSync(path.join(dir, '.engine', 'ripple'))).toBe(false);
 

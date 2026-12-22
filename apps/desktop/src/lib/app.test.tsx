@@ -57,14 +57,14 @@ describe('AppProvider', () => {
   it('asks before leaving unsaved edits, and stays on cancel', async () => {
     mount(true);
     act(() => app.go('outline'));
-    expect(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeTruthy();
-    expect(screen.getByText(/unsaved scene card edits/)).toBeTruthy();
-    act(() => void fireEvent.click(screen.getByText('Keep editing')));
+    expect(screen.getByRole('dialog', { name: 'Отклонить несохранённые изменения?' })).toBeTruthy();
+    expect(screen.getByText(/Несохранённые изменения: scene card edits/)).toBeTruthy();
+    act(() => void fireEvent.click(screen.getByText('Продолжить редактирование')));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(location.hash).toBe('#/scene/s01');
 
     act(() => app.go('outline'));
-    act(() => void fireEvent.click(screen.getByText('Discard and leave')));
+    act(() => void fireEvent.click(screen.getByText('Отклонить и выйти')));
     await waitFor(() => expect(location.hash).toBe('#/outline'));
   });
 
@@ -76,8 +76,8 @@ describe('AppProvider', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(location.hash).toBe('#/scene/s01');
-    expect(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeTruthy();
-    act(() => void fireEvent.click(screen.getByText('Discard and leave')));
+    expect(screen.getByRole('dialog', { name: 'Отклонить несохранённые изменения?' })).toBeTruthy();
+    act(() => void fireEvent.click(screen.getByText('Отклонить и выйти')));
     await waitFor(() => expect(location.hash).toBe('#/dashboard'));
   });
 
@@ -86,7 +86,7 @@ describe('AppProvider', () => {
     const reason = new Error('socket hang up');
     const event = Object.assign(new Event('unhandledrejection', { cancelable: true }), { reason, promise: Promise.resolve() });
     act(() => void window.dispatchEvent(event));
-    expect(screen.getByText(/Something went wrong: Quillgon couldn’t reach the AI service/)).toBeTruthy();
+    expect(screen.getByText(/Что-то пошло не так: Quillgon не смог подключиться к сервису ИИ/)).toBeTruthy();
   });
 
   it('does not toast a job failure twice', async () => {
@@ -95,10 +95,10 @@ describe('AppProvider', () => {
     await act(async () => {
       await app.job('/x', {}, 'Reader run').catch((e) => (caught = e));
     });
-    expect(screen.getAllByText(/Reader run didn’t finish: job exploded/)).toHaveLength(1);
+    expect(screen.getAllByText(/Reader run: не завершено: job exploded/)).toHaveLength(1);
     const event = Object.assign(new Event('unhandledrejection', { cancelable: true }), { reason: caught, promise: Promise.resolve() });
     act(() => void window.dispatchEvent(event));
     expect(event.defaultPrevented).toBe(true);
-    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    expect(screen.queryByText(/Что-то пошло не так/)).toBeNull();
   });
 });
