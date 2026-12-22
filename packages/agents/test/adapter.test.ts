@@ -104,3 +104,26 @@ describe('no em dashes from any agent', () => {
     expect(await a.complete({ agent: 'reader.read', tier: 'frontier', system: 'S', messages: [{ role: 'user', content: 'Q' }], schema: Out, schemaName: 'reader.read' })).toEqual({ answer: 'yes, mostly', score: 4 });
   });
 });
+
+
+describe('Russian language and narrator contract', () => {
+  it('keeps Russian punctuation in structured output and plain prose', async () => {
+    const russian = Book.parse({
+      title: 'Владыки подземелья', pov_mode: 'custom',
+      narration: { profile: 'Рассказчик ненадёжен' },
+      orthography: { yo_policy: 'always' },
+    });
+    const prose = '— Ты вернулся? — спросил он.';
+    const b = backend([JSON.stringify({ answer: prose, score: 4 }), prose]);
+    const a = new ModelAdapter({ openai: b }, () => russian);
+    const system = '- Never write an em dash; use a comma, a colon, a full stop or parentheses.';
+    const r = await a.complete({ agent: 'reader.read', tier: 'frontier', system, messages: [], schema: Out, schemaName: 'russian' });
+    expect(r.answer).toBe(prose);
+    expect(b.requests[0].system).not.toContain('Never write an em dash');
+    expect(b.requests[0].system).toContain('Рассказчик ненадёжен');
+    expect(b.requests[0].system).toContain('Пиши букву ё');
+    expect(b.requests[0].system).toContain('JSON Schema');
+    expect(await a.completeText({ agent: 'writer.write', tier: 'frontier', system, messages: [] })).toBe(prose);
+    expect(b.requests[1].system).toContain('Рассказчик ненадёжен');
+  });
+});

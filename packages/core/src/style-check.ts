@@ -65,7 +65,7 @@ export function checkStyle(text: string, sheet: StyleSheet, opts: { book?: Pick<
   if (sheet.em_dashes === 'ban') for (const m of dashes) add({ rule: 'em-dash', kind: russian ? 'guided' : 'enforced', start: m.index!, end: m.index! + 1, text: '—', message: russian ? 'Избегайте необязательных тире вне прямой речи' : 'No em dashes' });
   if (sheet.em_dashes === 'limit') {
     const allowed = Math.floor((sheet.em_dashes_per_1000 * words) / 1000);
-    for (const m of dashes.slice(Math.max(1, allowed))) add({ rule: 'em-dash', kind: 'enforced', start: m.index!, end: m.index! + 1, text: '—', message: `Too many em dashes (at most ${sheet.em_dashes_per_1000} per 1,000 words)` });
+    for (const m of dashes.slice(russian ? allowed : Math.max(1, allowed))) add({ rule: 'em-dash', kind: russian ? 'guided' : 'enforced', start: m.index!, end: m.index! + 1, text: '—', message: `Too many em dashes (at most ${sheet.em_dashes_per_1000} per 1,000 words)` });
   }
   const semis = sheet.semicolons === 'ban' ? [...text.matchAll(/;/g)] : sheet.semicolons === 'dialogue-only' ? [...narration.matchAll(/;/g)] : [];
   for (const m of semis) add({ rule: 'semicolon', kind: 'enforced', start: m.index!, end: m.index! + 1, text: ';', message: sheet.semicolons === 'ban' ? 'No semicolons' : 'No semicolons in narration' });

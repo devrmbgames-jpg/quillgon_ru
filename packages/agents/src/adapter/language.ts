@@ -18,7 +18,9 @@ export function bookSystem(system: string, book: Book, projectDir?: string): str
       '## Language and orthography / Язык и орфография',
       'Все художественные тексты, описания, вопросы автору и человекочитаемые отчёты создавай на русском языке. Сохраняй исходные цитаты дословно. Имена полей JSON, служебные значения, идентификаторы и маркеры ответа не переводи.',
       'Соблюдай нормы русского литературного языка, орфографии и пунктуации. Не исправляй намеренные речевые особенности персонажей и авторские имена без основания.',
-      o?.dialogue_format === 'quotes'
+      book.kind === 'screenplay'
+        ? 'Сохраняй синтаксис Fountain, заголовки сцен и имена персонажей перед репликами. Не добавляй литературные разделительные тире в реплики сценария.'
+        : o?.dialogue_format === 'quotes'
         ? 'Оформляй прямую речь в кавычках по правилам русского языка.'
         : 'Каждая реплика диалога начинается с новой строки и длинного тире (—). Слова автора оформляй по нормам русской прямой речи. Пример: — Ты вернулся? — спросил он. Не удаляй разделительные тире.',
       'Используй внешние кавычки «ёлочки», вложенные „лапки“. Различай дефис и тире.',
@@ -44,12 +46,13 @@ export function bookSystem(system: string, book: Book, projectDir?: string): str
       const file = path.join(projectDir, 'narrator.md');
       try {
         const stat = fs.lstatSync(file);
-        if (stat.isFile() && !stat.isSymbolicLink() && stat.size <= 64 * 1024) {
-          const content = fs.readFileSync(file, 'utf8').trim();
-          if (content) lines.push('Author’s narrator profile:\n' + content.slice(0, 8000));
-        }
+        if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 64 * 1024) throw new Error('Недопустимый файл narrator.md');
+        const content = fs.readFileSync(file, 'utf8').trim();
+        if (content.length > 8000) throw new Error('Сократите narrator.md до 8000 символов.');
+        if (content) lines.push('Author’s narrator profile:\n' + content);
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('Создайте narrator.md в папке книги или отключите этот профиль в настройках.');
+        throw e;
       }
     }
   }

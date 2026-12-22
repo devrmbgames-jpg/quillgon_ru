@@ -324,14 +324,14 @@ function FitResult({ fit, current, onUse, onClose }: { fit: { fingerprint: Finge
         <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Закрыть" onClick={onClose} />
       </div>
       <div className="fit-stats">
-        <Stat v={f.sentence_mean} l="words a sentence" />
-        <Stat v={`${Math.round(f.dialogue_share * 100)}%`} l="dialogue" />
-        <Stat v={f.adverbs_per_1000} l="adverbs / 1,000" />
-        <Stat v={f.em_dashes_per_1000} l="em dashes / 1,000" />
-        <Stat v={f.quotes} l="quotes" />
-        <Stat v={f.spelling === 'unknown' ? '—' : f.spelling.toUpperCase()} l="spelling" />
+        <Stat v={f.sentence_mean} l="слов в предложении" />
+        <Stat v={`${Math.round(f.dialogue_share * 100)}%`} l="доля диалогов" />
+        {f.spelling !== 'ru' && <Stat v={f.adverbs_per_1000} l="наречий / 1000" />}
+        <Stat v={f.em_dashes_per_1000} l="тире / 1000 слов" />
+        <Stat v={f.quotes} l="кавычки" />
+        <Stat v={f.spelling === 'unknown' ? '—' : f.spelling.toUpperCase()} l="орфография" />
       </div>
-      {f.words < 300 && <p className="faint" style={{ fontSize: 'var(--fs-label)' }}>Только {f.words} words. A thousand or more gives steadier numbers.</p>}
+      {f.words < 300 && <p className="faint" style={{ fontSize: 'var(--fs-label)' }}>Только {f.words} слов. От тысячи слов оценки становятся устойчивее.</p>}
       {changes.length ? (
         <>
           <table className="table compact">
