@@ -705,6 +705,13 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
       say(bold('Ваша правка изменила следующие факты:'));
       for (const f of r.extraction.diff.removed) say(red(`  - ${f.subject} ${f.predicate} ${f.object}`));
       for (const f of r.extraction.diff.added) say(green(`  + ${f.subject} ${f.predicate} ${f.object}`));
+      const definition = (id: string) => r.extraction.diff.fact_definitions?.details?.find(d => d.id === id);
+      const factText = (id: string) => definition(id)?.after ?? definition(id)?.before ?? e.store.project.factGlossary.facts.find(f => f.id === id)?.statement ?? id;
+      for (const id of r.extraction.diff.reader_reveals?.added ?? []) say(green(`  + Раскрыто читателю: ${factText(id)}`));
+      for (const id of r.extraction.diff.reader_reveals?.removed ?? []) say(red(`  - Больше не раскрыто читателю в этой сцене: ${factText(id)}`));
+      for (const id of r.extraction.diff.fact_definitions?.added ?? []) say(green(`  + Новый факт черновика: ${factText(id)}`));
+      for (const id of r.extraction.diff.fact_definitions?.removed ?? []) say(red(`  - Факт больше не подтверждён черновиком: ${factText(id)}`));
+      for (const id of r.extraction.diff.fact_definitions?.changed ?? []) say(yellow(`  ~ Изменён факт черновика: ${definition(id)?.before ?? id} → ${definition(id)?.after ?? id}`));
       if (!(await confirm('Обновить план сцены и распространить изменения по книге?'))) return;
       const change = e.pipeline.acceptProseFacts(id);
       await rippleLoop(e, await e.startRipple(change));
@@ -1352,3 +1359,4 @@ try {
   console.error(red(`✗ ${(e as Error).message}`));
   process.exitCode = 1;
 }
+

@@ -563,13 +563,43 @@ export function availableKnowledge(p: Project, ids: string[], sceneId?: string, 
   return ids.filter(id => !derived.has(id) || active.has(id));
 }
 
+/** Evidence belongs to the passage that was actually checked, which may be
+ * earlier than the snapshot it repairs. A later scene is never a valid source. */
+export function knowledgeEvidenceCurrent(p: Project, evidence: NonNullable<SceneFacts['knowledge_evidence']>[number], target: string, order = sceneOrder(p)): boolean {
+  const source = order.indexOf(evidence.source);
+  const at = order.indexOf(target);
+  const prose = p.scenes.get(evidence.source)?.prose;
+  return source >= 0 && at >= source && !!prose?.body.trim() && proseHash(prose.body) === evidence.prose_hash;
+}
+
+/** A canonical fact may survive a rewrite while the scene in which this
+ * particular character learned it does not. Do not feed stale acquisitions
+ * back to subsequent writers while that source waits for re-extraction. */
+export function characterKnowledge(p: Project, character: string, ids: string[], sceneId: string, order = sceneOrder(p)): string[] {
+  const unavailable = new Set<string>();
+  const end = order.indexOf(sceneId);
+  for (const sid of order.slice(0, end + 1)) {
+    const scene = p.scenes.get(sid)!;
+    const gained = scene.facts?.knowledge_gained?.[character] ?? [];
+    const current = !!scene.prose?.body.trim() && scene.facts?.extracted_from === proseHash(scene.prose.body);
+    for (const fact of gained) current ? unavailable.delete(fact) : unavailable.add(fact);
+    for (const evidence of scene.facts?.knowledge_evidence?.filter(e => e.character === character) ?? []) {
+      if (current && knowledgeEvidenceCurrent(p, evidence, sid, order)) unavailable.delete(evidence.fact);
+      else unavailable.add(evidence.fact);
+    }
+    if (!scene.prose?.body.trim() && !scene.facts?.extracted_from)
+      scene.card.deltas.filter(d => d.character === character).flatMap(d => d.learns).forEach(f => unavailable.delete(f));
+  }
+  return availableKnowledge(p, ids, sceneId).filter(id => !unavailable.has(id));
+}
+
 export function stateAt(p: Project, characterId: string, sceneId: string, order = sceneOrder(p)) {
   const ch = p.characters.get(characterId);
   if (!ch) return null;
   const idx = order.indexOf(sceneId);
   for (let i = idx; i >= 0; i--) {
     const snap = ch.state[order[i]];
-    if (snap) return { scene: order[i], snapshot: { ...snap, knows: availableKnowledge(p, snap.knows, order[i]) } };
+    if (snap) return { scene: order[i], snapshot: { ...snap, knows: characterKnowledge(p, characterId, snap.knows, sceneId, order) } };
   }
   return null;
 }
@@ -582,3 +612,4 @@ export function stateBefore(p: Project, characterId: string, sceneId: string, or
 }
 
 export { parseBannedPatterns };
+

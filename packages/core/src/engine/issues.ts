@@ -4,7 +4,7 @@ import type { GraphStore } from '../store.js';
 import { StateSnapshot, type Contradiction } from '../schemas/index.js';
 import { stateAt } from '../project.js';
 import type { ContinuityIssue } from '../quality/continuity.js';
-import { sceneSync } from '../sync.js';
+import { cardHash, sceneSync } from '../sync.js';
 import { uniq } from '../util.js';
 import { HEALTH_LOG, repairBook } from '../invariants.js';
 import { applyExtraction, runExtraction, type ExtractionResult } from './extraction.js';
@@ -61,6 +61,13 @@ export function contradictionInstruction(c: Contradiction): string {
 
 const PROSE_FIXABLE = new Set<ContinuityIssue['kind']>(['unknown-fact', 'dead-acts']);
 
+export class SupersededSceneError extends Error {
+  constructor(scene: string) {
+    super(`Scene ${scene} was edited while its automatic correction was running. The author's version was preserved.`);
+    this.name = 'SupersededSceneError';
+  }
+}
+
 /**
  * Problems a fresh draft introduced: continuity issues on this scene that were not open
  * before it was written, and the extractor's own contradictions with the card. Its
@@ -76,17 +83,24 @@ export function draftProblems(p: Project, sceneId: string, before: Set<string>, 
 }
 
 /** Rewrite a scene to fix specific problems, changing as little as possible, and read it back. */
-export async function fixScene(store: GraphStore, agents: AgentSuite, sceneId: string, problems: string[], progress?: Progress): Promise<ExtractionResult> {
+export async function fixScene(store: GraphStore, agents: AgentSuite, sceneId: string, problems: string[], progress?: Progress, opts: { onCandidate?: (prose: string) => void } = {}): Promise<ExtractionResult> {
   const s = store.scene(sceneId);
   if (!s.prose) throw new Error(`${sceneId} has no prose to fix`);
+  const source = s.prose.body;
+  const sourceCard = cardHash(s.card);
+  const sourceLock = s.card.lock;
   const p = store.project;
   progress?.('fix', problems.length === 1 ? 'Fixing a problem in the draft' : `Fixing ${problems.length} problems in the draft`);
   const voices = s.card.characters.filter((c) => p.characters.has(c)).map((c) => ({ character: c, name: p.characters.get(c)!.bio.name, voice: p.characters.get(c)!.voice }));
   const change = ['Fix these problems in the draft. Change only what they need and keep everything else word for word.', ...problems.map((x) => `- ${x}`)].join('\n');
   const out = await agents.reviseProse({ intent: p.intent, change, old_card: s.card, new_card: s.card, old_prose: s.prose.body, voices });
+  opts.onCandidate?.(out.prose);
+  if (store.scene(sceneId).prose?.body !== source || cardHash(store.scene(sceneId).card) !== sourceCard || store.scene(sceneId).card.lock !== sourceLock) throw new SupersededSceneError(sceneId);
   store.saveProse(sceneId, out.prose, 'generated');
   progress?.('extract', 'Noting what the fix changed');
+  const candidate = store.scene(sceneId).prose!.body;
   const ex = await runExtraction(store, agents, sceneId);
+  if (store.scene(sceneId).prose?.body !== candidate || cardHash(store.scene(sceneId).card) !== sourceCard || store.scene(sceneId).card.lock !== sourceLock) throw new SupersededSceneError(sceneId);
   applyExtraction(store, ex);
   store.appendReport(HEALTH_LOG, JSON.stringify({ ts: new Date().toISOString(), kind: 'fix', scene: sceneId, message: `Rewrote ${sceneId} to fix: ${problems.join(' ')}` }));
   return ex;
@@ -122,3 +136,4 @@ export function keepProse(store: GraphStore, issue: ContinuityIssue) {
   }
   repairBook(store);
 }
+

@@ -9,7 +9,7 @@ import {
 } from '../agents/editor.js';
 import { Composition } from '../schemas/index.js';
 import { compositionInput, compositionSource, editingReference, pointOfView } from '../craft.js';
-import { loadProject, sceneOrder, type Project, type SceneEntry } from '../project.js';
+import { activeFacts, loadProject, sceneOrder, type Project, type SceneEntry } from '../project.js';
 import { latestReaderReport, readerPagesHash } from '../quality/reader.js';
 import { analyseImpact, type Impact } from '../impact.js';
 import { obligationIssues } from '../obligations.js';
@@ -22,6 +22,7 @@ import { styleRules } from '../style-sheet.js';
 import { hashValue, wordCount } from '../util.js';
 import { applyExtraction, runExtraction, type ExtractionResult } from './extraction.js';
 import { checkKnowledge, knowledgeQuestions } from './knowledge.js';
+import { repairBook } from '../invariants.js';
 import { applyPassages, planPassages, type PassageChange } from './passages.js';
 import { Proposals } from './pipeline.js';
 import { runStylePasses, type Progress } from './style-passes.js';
@@ -120,7 +121,7 @@ function contextFor(p: Project, id: string, changes: DraftChange[]) {
   const next = p.scenes.get(ids[index + 1])?.prose?.body;
   const cast = scene.card.characters.map((c) => p.characters.get(c)).filter((c) => !!c);
   const involved = new Set([...scene.card.reveals, ...scene.card.mentions.map((m) => m.fact)]);
-  const relevant = p.factGlossary.facts.filter((f) => involved.has(f.id)).map((f) => f.statement);
+  const relevant = activeFacts(p, id).filter((f) => involved.has(f.id)).map((f) => f.statement);
   return [
     '## Story in order (respect the actual pages if the outline is stale)',
     ...ids.map((sid) => `${sid} ${clip(p.scenes.get(sid)!.card.outcome, 350)}`),
@@ -152,6 +153,7 @@ function stage(store: GraphStore, scene: string, after: Redraft, session: Editor
 
 function safetyChecks(before: GraphStore, draft: GraphStore, edits: DraftChange[], proposals: Intervention[], review: EditorialCheck) {
   const warnings = checkKnowledge(before.project, draft, edits, review);
+  if (warnings.length) repairBook(draft);
   const blockers: string[] = [];
   const problems = new Set(before.errors().map((i) => hashValue(i)));
   for (const error of draft.errors()) if (!problems.has(hashValue(error))) blockers.push(`${error.file} ${error.message}`);
@@ -474,3 +476,4 @@ export class NovelEditor {
     return DirectionsOutput.parse(out).choices;
   }
 }
+

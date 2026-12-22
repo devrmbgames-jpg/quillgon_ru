@@ -1,19 +1,36 @@
 import type { AgentSuite, ExtractInput, ExtractOutput } from '../agents/contracts.js';
 import { relevantFacts } from '../scope.js';
-import { Id, type Contradiction, type Fact, type SceneCard, type StateSnapshot } from '../schemas/index.js';
+import { Id, type Contradiction, type Fact, type SceneCard, type SceneFacts, type StateSnapshot } from '../schemas/index.js';
 import type { GraphStore } from '../store.js';
-import { activeFacts, availableKnowledge, sceneOrder, stateBefore } from '../project.js';
+import { activeFacts, availableKnowledge, knowledgeEvidenceCurrent, sceneOrder, stateBefore } from '../project.js';
 import { factsDiff } from '../impact.js';
 import { uniq } from '../util.js';
 import { obligationStatusAfter } from '../obligations.js';
 import { repairBook } from '../invariants.js';
+import { proseHash } from '../sync.js';
+
+/** A verified reader disclosure resolves only the missing disclosure of that
+ * exact fact. It says nothing about a particular character learning it. */
+function disclosedToReader(c: Contradiction, revealed: Set<string>): boolean {
+  if (!/^reveals(?:[.\[]|$)/.test(c.field)) return false;
+  return [...revealed].some(id => c.field === `reveals.${id}` ||
+    c.card_says === id || c.card_says === `reveals ${id}`);
+}
+
+/** Old projects lack explicit provenance. Only an old `knows` extraction is
+ * evidence of derived knowledge; never guess from reader reveals or mentions. */
+function knowledgeFromReading(facts: SceneFacts | null, character: string): string[] {
+  const gained = facts?.knowledge_gained ? facts.knowledge_gained[character] ?? []
+    : facts?.facts.filter(f => f.subject === character && f.predicate === 'knows').map(f => f.object) ?? [];
+  return uniq([...gained, ...(facts?.knowledge_evidence ?? []).filter(e => e.character === character).map(e => e.fact)]);
+}
 
 export function extractInput(store: GraphStore, sceneId: string, prose?: string): ExtractInput {
   const p = store.project;
   const s = store.scene(sceneId);
   const order = sceneOrder(p);
   const text = prose ?? s.prose?.body ?? '';
-  const statesBefore = s.card.characters.map((c) => ({ character: c, snapshot: stateBefore(p, c, sceneId, order)?.snapshot ?? null }));
+  const statesBefore = uniq([s.card.pov, ...s.card.characters]).map((c) => ({ character: c, snapshot: stateBefore(p, c, sceneId, order)?.snapshot ?? null }));
   return {
     card: s.card,
     prose: text,
@@ -36,7 +53,7 @@ export function extractInput(store: GraphStore, sceneId: string, prose?: string)
 /** Mechanical card-vs-extraction comparison, on top of whatever the extractor itself reported. */
 export function compareWithCard(card: SceneCard, out: ExtractOutput): Contradiction[] {
   const readerFacts = new Set(out.reader_reveals?.map(r => r.fact) ?? []);
-  const found: Contradiction[] = out.contradictions.filter(c => !(c.field === 'reveals' && [...readerFacts].some(id => c.card_says === `reveals ${id}`)));
+  const found: Contradiction[] = out.contradictions.filter(c => !disclosedToReader(c, readerFacts));
   const add = (c: Contradiction) => {
     if (!found.some((f) => f.field === c.field && f.card_says === c.card_says)) found.push(c);
   };
@@ -64,13 +81,19 @@ export function compareWithCard(card: SceneCard, out: ExtractOutput): Contradict
 
 export interface ExtractionResult {
   scene: string;
+  /** The exact prose revision that was read. Never stamp an older reading as
+   * evidence for a newer draft, including a revision by the style editor. */
+  prose_hash: string;
   /** Deliberate, on-page acts credited to their originator, separately reviewable. */
   origins?: { character: string; fact: string }[];
   /** An extractor can mistake a surname or event ID for a member of the cast. */
   unattributed?: string[];
   output: ExtractOutput;
   facts: Fact[];
-  diff: ReturnType<typeof factsDiff>;
+  diff: ReturnType<typeof factsDiff> & {
+    reader_reveals?: { added: string[]; removed: string[] };
+    fact_definitions?: { added: string[]; removed: string[]; changed: string[]; details?: { id: string; before: string | null; after: string | null }[] };
+  };
   contradictions: Contradiction[];
   /** Card rewritten to match what the prose established (for prose edits flowing back). */
   proposedCard: SceneCard;
@@ -147,12 +170,12 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
   const output: ExtractOutput = {
     ...raw,
     new_facts: newFacts,
-    reader_reveals: (raw.reader_reveals ?? []).filter(r => {
+    reader_reveals: [...new Map((raw.reader_reveals ?? []).filter(r => {
       const quote = r.evidence.trim().replace(/\s+/g, ' ');
       const valid = known.has(r.fact) && quote.length > 0 && input.prose.replace(/\s+/g, ' ').includes(quote);
       if (!valid) unassigned.add(`Раскрытие «${r.fact}» не подтверждено цитатой из текущей прозы.`);
       return valid;
-    }),
+    }).map(r => [r.fact, r])).values()],
     facts: raw.facts.flatMap((f) => {
       if (f.predicate !== 'knows' && f.predicate !== 'mentions') return [f];
       if (!people.has(f.subject)) {
@@ -188,12 +211,42 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
   output.facts = output.facts.filter((f) => f.predicate !== 'mentions' || glossary.has(f.object) ||
     (!referenced.has(f.object) && !performed.has(f.subject + '/' + f.object)));
   const facts = output.facts;
-  const diff = factsDiff(s.facts?.facts ?? [], facts);
+  const diff: ExtractionResult['diff'] = factsDiff(s.facts?.facts ?? [], facts);
+  const beforeReveals = new Set(s.facts?.reader_reveals?.map(r => r.fact) ?? []);
+  const afterReveals = new Set(output.reader_reveals?.map(r => r.fact) ?? []);
+  const readerChanges = {
+    added: [...afterReveals].filter(id => !beforeReveals.has(id)),
+    removed: [...beforeReveals].filter(id => !afterReveals.has(id)),
+  };
+  if (readerChanges.added.length || readerChanges.removed.length) {
+    diff.reader_reveals = readerChanges;
+    diff.graphLevel = true;
+  }
+  const beforeDefinitions = new Map([...allDefinitions.values()]
+    .filter(f => f.draft_source?.scene === sceneId && !f.draft_source.retired).map(f => [f.id, f.statement]));
+  const afterDefinitions = new Map(newFacts.map(f => [f.id, f.statement]));
+  const definitionChanges = {
+    added: [...afterDefinitions.keys()].filter(id => !beforeDefinitions.has(id)),
+    removed: [...beforeDefinitions.keys()].filter(id => !afterDefinitions.has(id)),
+    changed: [...afterDefinitions.keys()].filter(id => beforeDefinitions.has(id) && beforeDefinitions.get(id) !== afterDefinitions.get(id)),
+  };
+  if (definitionChanges.added.length || definitionChanges.removed.length || definitionChanges.changed.length) {
+    diff.fact_definitions = {
+      ...definitionChanges,
+      details: uniq([...definitionChanges.added, ...definitionChanges.removed, ...definitionChanges.changed])
+        .map(id => ({ id, before: beforeDefinitions.get(id) ?? null, after: afterDefinitions.get(id) ?? null })),
+    };
+    diff.graphLevel = true;
+  }
   // A writer left to find its own way is not held to the plan's route, only to where it ends
   // and what comes out: a different route is not a departure.
   const free = (store.project.book.writing?.plan_use ?? 'freely') === 'freely';
   const ROUTE = /^(beats|mentions|unsaid|purpose|title|then|now)\b/;
   if (free) output.contradictions = output.contradictions.filter((c) => !ROUTE.test(c.field));
+  // draftProblems consumes output.contradictions too. Keeping a resolved
+  // narrator disclosure there would trigger an unnecessary automatic rewrite.
+  const readerFacts = new Set(output.reader_reveals?.map(r => r.fact));
+  output.contradictions = output.contradictions.filter(c => !disclosedToReader(c, readerFacts));
   const contradictions = compareWithCard(s.card, output);
 
   // Snapshots at the end of this scene: state before + what the prose says changed. A
@@ -212,7 +265,9 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
     // In their first scene there is no earlier snapshot: what they knew before the story
     // began is what this scene's existing snapshot has beyond what the card teaches here.
     const current = store.project.characters.get(st.character)?.state[sceneId];
-    const prior = before ? [] : availableKnowledge(store.project, current?.knows ?? [], sceneId, false).filter((f) => !planned.includes(f));
+    const derivedHere = new Set(knowledgeFromReading(s.facts, st.character));
+    const prior = before ? [] : availableKnowledge(store.project, current?.knows ?? [], sceneId, false)
+      .filter((f) => !planned.includes(f) && !derivedHere.has(f));
     // A fact first established in this very scene (new to the glossary) is something that
     // happens in front of the people present: one of them speaking about it is not a leak.
     const coined = new Set(output.new_facts.map((f) => f.id));
@@ -259,7 +314,7 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
   const revealed = uniq([...(output.reader_reveals ?? []).map(r => r.fact), ...output.states.flatMap((st) => st.learns).filter((f) => !input.states_before.every((b) => b.snapshot?.knows.includes(f)))]);
   proposedCard.reveals = uniq([...s.card.reveals.filter((f) => revealed.includes(f) || facts.some((x) => x.object === f)), ...revealed.filter((f) => !s.card.reveals.includes(f) && card_isNew(store, sceneId, f))]);
 
-  return { scene: sceneId, output, facts, diff, contradictions, proposedCard, states, origins,
+  return { scene: sceneId, prose_hash: proseHash(input.prose), output, facts, diff, contradictions, proposedCard, states, origins,
     ...(unassigned.size && { unattributed: [...unassigned] }),
   };
 }
@@ -278,12 +333,61 @@ function card_isNew(store: GraphStore, sceneId: string, fact: string): boolean {
  */
 export function applyExtraction(store: GraphStore, r: ExtractionResult, opts: { adoptCard?: boolean } = {}) {
   const p = store.project;
+  const scene = store.scene(r.scene);
+  const prose = scene.prose;
+  if (!prose || r.prose_hash !== proseHash(prose.body))
+    throw new Error(`Текст сцены «${r.scene}» изменился после извлечения фактов. Повторите извлечение для текущей версии.`);
+  const order = store.order();
+  const here = order.indexOf(r.scene);
+  const gained: Record<string, string[]> = {};
+  const lost = new Map<string, Set<string>>();
+  for (const [id] of p.characters) {
+    const before = stateBefore(p, id, r.scene)?.snapshot;
+    const next = r.states[id];
+    const previousGains = new Set(knowledgeFromReading(scene.facts, id));
+    const planned = new Set(scene.card.deltas.filter(d => d.character === id).flatMap(d => d.learns));
+    const initial = new Set(before ? [] : availableKnowledge(p, p.characters.get(id)?.state[r.scene]?.knows ?? [], r.scene, false)
+      .filter(f => !previousGains.has(f) && !planned.has(f)));
+    const supported = new Set([
+      ...(r.output.states.find(s => s.character === id)?.learns ?? []),
+      ...r.facts.filter(f => f.subject === id && (f.predicate === 'knows' || f.predicate === 'mentions')).map(f => f.object),
+    ]);
+    if (next) gained[id] = next.knows.filter(f => !before?.knows.includes(f) && !initial.has(f) && supported.has(f));
+    const withdrawn = knowledgeFromReading(scene.facts, id)
+      .filter(f => !(next?.knows ?? before?.knows ?? []).includes(f));
+    if (withdrawn.length) lost.set(id, new Set(withdrawn));
+  }
   if (p.book.kind === 'novel') store.replaceDraftFacts(r.scene, r.output.new_facts);
   else store.addFacts(r.output.new_facts);
   for (const [ch, snap] of Object.entries(r.states)) {
     const entry = p.characters.get(ch);
     if (!entry) continue;
     store.saveCharacterState(ch, { ...entry.state, [r.scene]: snap });
+  }
+  // A replaced draft can still disclose a fact to the reader without teaching
+  // it to its former listener. Withdraw only knowledge owned by that reading,
+  // up to a later independent acquisition; leave author starting state alone.
+  for (const [id, withdrawn] of lost) {
+    const ch = p.characters.get(id)!;
+    const state = structuredClone(ch.state);
+    let changed = false;
+    for (const sid of order.slice(Math.max(0, here))) {
+      const snap = state[sid];
+      if (!snap) continue;
+      if (sid !== r.scene) {
+        const later = store.scene(sid);
+        const currentReading = later.prose && later.facts?.extracted_from === proseHash(later.prose.body);
+        const acquired = currentReading
+          ? knowledgeFromReading(later.facts, id).filter(f => !(later.facts?.knowledge_evidence ?? [])
+            .some(e => e.character === id && e.fact === f && !knowledgeEvidenceCurrent(p, e, sid, order)))
+          : !later.prose?.body.trim() && !later.facts?.extracted_from ? later.card.deltas.filter(d => d.character === id).flatMap(d => d.learns) : [];
+        acquired.forEach(f => withdrawn.delete(f));
+      }
+      const knows = snap.knows.filter(f => !withdrawn.has(f));
+      if (knows.length !== snap.knows.length) { state[sid] = { ...snap, knows }; changed = true; }
+      if (!withdrawn.size) break;
+    }
+    if (changed) store.saveCharacterState(id, state);
   }
   // Replace this scene's old generated events on re-extraction. Keep shared history,
   // manually named events and events the author has since edited.
@@ -315,14 +419,16 @@ export function applyExtraction(store: GraphStore, r: ExtractionResult, opts: { 
     if (status !== o.status) store.saveObligation({ ...o, status });
   }
   if (opts.adoptCard) store.saveCard(r.proposedCard, { adoptIntoProse: true });
-  // The rules hold whatever the extractor said.
-  repairBook(store);
   store.markExtracted(r.scene, {
     facts: r.facts, events: r.output.timeline.map((e) => e.description),
+    knowledge_gained: gained,
     ...(r.output.reader_reveals?.length ? { reader_reveals: r.output.reader_reveals } : {}),
     contradictions: opts.adoptCard ? [] : r.contradictions, obligations: r.output.obligations ?? [],
     ...(r.unattributed?.length && { unattributed: r.unattributed }),
   });
+  // Publish this reading's source before checking knowledge, so a reconfirmed
+  // acquisition is not mistaken for the superseded reading it just replaced.
+  repairBook(store);
 }
 
 /**
@@ -339,3 +445,4 @@ export function scoreFacts(expected: Fact[], actual: Fact[]) {
   const f1 = precision + recall ? (2 * precision * recall) / (precision + recall) : 0;
   return { precision, recall, f1, missing: [...e].filter((x) => !a.has(x)), extra: [...a].filter((x) => !e.has(x)) };
 }
+

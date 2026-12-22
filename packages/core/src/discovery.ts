@@ -1,5 +1,5 @@
 import type { Project } from './project.js';
-import { sceneOrder } from './project.js';
+import { activeFacts, sceneOrder } from './project.js';
 import { Discovery, type TurningLink } from './schemas/index.js';
 import { cardHash, sceneSync } from './sync.js';
 import { hashValue, uniq } from './util.js';
@@ -29,7 +29,7 @@ export function preparationBrief(p: Project) {
     ...creativeBrief(p), direction: currentDiscovery(p),
     cast: [...p.characters.values()].map(({ bio: { id, name, role, want, need } }) => ({ id, name, role, want, need })),
     turns: [...p.plotPoints.values()], obligations,
-    facts: p.factGlossary.facts.filter((f) => used.has(f.id)),
+    facts: activeFacts(p).filter((f) => used.has(f.id)),
   };
 }
 
@@ -83,3 +83,4 @@ export function preparationFor(p: Project, id: string): string[] {
     ];
   });
 }
+

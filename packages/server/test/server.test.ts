@@ -406,12 +406,12 @@ describe('imported structure gate API', () => {
       local.open(dir);
       const url = `http://127.0.0.1:${await local.listen(0)}`;
       const headers = { 'x-quillgon-token': local.token, 'content-type': 'application/json' };
-      const before = await fetch(url + '/api/project', { headers }).then((res) => res.json());
+      const before = await fetch(url + '/api/project', { headers }).then((res) => res.json()) as { book: { stage: string }; structure: unknown; scenes: unknown[] };
       expect(before.book.stage).toBe('structure');
       const response = await fetch(url + '/api/pipeline/finish-structure', { method: 'POST', headers, body: '{}' });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ stage: 'cards' });
-      const after = await fetch(url + '/api/project', { headers }).then((res) => res.json());
+      const after = await fetch(url + '/api/project', { headers }).then((res) => res.json()) as { book: { stage: string }; structure: unknown; scenes: unknown[] };
       expect(after.book.stage).toBe('cards');
       expect(after.structure).toEqual(before.structure);
       expect(after.scenes).toEqual([]);
@@ -421,3 +421,4 @@ describe('imported structure gate API', () => {
     }
   });
 });
+

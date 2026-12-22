@@ -3,6 +3,7 @@ import { sceneOrder, stateAt, type Project } from '../project.js';
 import { mechanicalContinuity } from '../quality/continuity.js';
 import type { GraphStore } from '../store.js';
 import type { ExtractionResult } from './extraction.js';
+import { proseHash } from '../sync.js';
 
 type Change = { scene: string; extraction: ExtractionResult };
 
@@ -97,8 +98,24 @@ export function checkKnowledge(before: Project, draft: GraphStore, changes: Chan
     const at = state[q.scene];
     if (!at || at.knows.includes(q.fact)) continue;
     draft.saveCharacterState(q.character, { ...state, [q.scene]: { ...at, knows: [...at.knows, q.fact] } });
+    // Repair this snapshot without changing the earlier source's prose or
+    // state. Remember the actual passage, not a fictional acquisition here.
+    const reading = draft.scene(q.scene).facts;
+    const gains = reading?.knowledge_gained?.[q.character] ?? [];
+    draft.markExtracted(q.scene, {
+      ...reading,
+      knowledge_gained: {
+        ...reading?.knowledge_gained,
+        [q.character]: source === q.scene ? [...new Set([...gains, q.fact])] : gains.filter(f => f !== q.fact),
+      },
+      knowledge_evidence: [
+        ...(reading?.knowledge_evidence ?? []).filter(e => e.character !== q.character || e.fact !== q.fact),
+        { character: q.character, fact: q.fact, source, prose_hash: proseHash(draft.scene(source).prose!.body) },
+      ],
+    });
     const instruction = q.actor ? `${q.name} performs this action` : `${q.name} already knows this before using it`;
     warnings.push(`${q.scene} · Check that ${instruction}. ${q.statement} (${source}) “${passage}” ${reason}`);
   }
   return warnings;
 }
+

@@ -6,6 +6,7 @@ import { bookLanguage } from '../schemas/index.js';
 import { cosine, LocalEmbedder } from '../embed.js';
 import { obligationIssues } from '../obligations.js';
 import { cardProblems, deferral } from './plan-lint.js';
+import { usesCharacterProfiles } from '../author-context.js';
 
 /**
  * Judge the plan before a word of prose exists, where changes are cheapest.
@@ -200,12 +201,19 @@ export async function critiqueCards(store: GraphStore, agents: AgentSuite, chapt
   const ch = p.structure.acts.flatMap((a) => a.chapters).find((c) => c.id === chapterId);
   if (!ch) throw new Error(`unknown chapter "${chapterId}"`);
   if (!ch.scenes.length) throw new Error(`chapter "${chapterId}" has no scene cards yet`);
-  const present = new Set(ch.scenes.flatMap((s) => p.scenes.get(s)?.card.characters ?? []));
+  const present = new Set(ch.scenes.flatMap((s) => {
+    const card = p.scenes.get(s)?.card;
+    return card ? [card.pov, ...card.characters] : [];
+  }));
+  const cast = [...p.characters.values()].filter((c) => present.has(c.id));
+  const profiles = usesCharacterProfiles(p)
+    ? ['## Утверждённые роли и биографии участников', ...cast.map((c) => `### ${c.bio.name} (${c.id})\n${c.bio.role}\n${c.bio.background}`)].join('\n\n')
+    : '';
   const out = await agents.critique({
     intent: p.intent,
     level: 'cards',
-    plan: `## ${ch.title || ch.id}${ch.summary ? `\n${ch.summary}` : ''}\n\n${cardsText(p, ch.scenes)}`,
-    characters: [...p.characters.values()].filter((c) => present.has(c.id)).map((c) => ({ id: c.id, name: c.bio.name, want: c.bio.want, need: c.bio.need, arc: c.bio.arc })),
+    plan: [`## ${ch.title || ch.id}${ch.summary ? `\nХудожественная задача: ${ch.summary}` : ''}`, cardsText(p, ch.scenes), profiles].filter(Boolean).join('\n\n'),
+    characters: cast.map((c) => ({ id: c.id, name: c.bio.name, want: c.bio.want, need: c.bio.need, arc: c.bio.arc })),
   });
   const critique: CardCritique = { ...out, chapter: chapterId, scenes: ch.scenes, ran_at: new Date().toISOString(), mechanical: mechanicalCards(p, ch.scenes) };
   store.writeReport(`critique-cards-${chapterId}.json`, JSON.stringify(critique, null, 2));
@@ -247,3 +255,4 @@ export async function predictability(store: GraphStore, agents: AgentSuite, scen
   const score = Math.round((samples.filter((s) => s.similarity >= threshold).reduce((n, s) => n + s.probability, 0) / total) * 100) / 100;
   return { scene: sceneId, score, verdict: score >= 0.5 ? 'predictable' : score >= 0.25 ? 'expected' : 'surprising', chosen, samples };
 }
+

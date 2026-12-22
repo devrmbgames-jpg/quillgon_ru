@@ -27,8 +27,8 @@ describe('what must not drift between scenes', () => {
     expect(input.people.length).toBeGreaterThan(0);
     expect(input.openings.length).toBeGreaterThan(0);
     const brief = writer.render(input as never);
-    expect(brief).toContain('## The people in it');
-    expect(brief).toContain('## How the last scenes opened');
+    expect(brief).toContain('## Участники сцены');
+    expect(brief).toContain('## Начала недавних сцен');
     expect(brief).toContain(input.openings[0]);
   });
 });
@@ -75,3 +75,4 @@ describe('the whole-book proofread', () => {
     expect(agents.calls.some((c) => c.method === 'reviseProse')).toBe(false);
   });
 });
+

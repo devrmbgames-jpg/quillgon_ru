@@ -700,7 +700,7 @@ export function SceneEditor({ id }: { id: string }) {
 
       {facts && (
         <Dialog
-          title="Правка изменила установленные факты сюжета"
+          title="Изменились факты или раскрытия читателю"
           onClose={() => setFacts(null)}
           footer={
             <>
@@ -713,9 +713,14 @@ export function SceneEditor({ id }: { id: string }) {
             </>
           }
         >
-          <p className="muted" style={{ marginBottom: 16 }}>Правка изменила канон. Принятие обновит план этой сцены и покажет зависимые сцены.</p>
+          <p className="muted" style={{ marginBottom: 16 }}>Принятие обновит факты и раскрытия этой сцены и покажет зависимые сцены. Раскрытие читателю само по себе не даёт знания персонажам.</p>
           <FactList title="Больше не верно" facts={facts.removed} kind="del" name={name} glossary={p.facts} />
           <FactList title="Теперь верно" facts={facts.added} kind="ins" name={name} glossary={p.facts} />
+          <FactReferenceChanges title="Теперь раскрыто читателю" ids={facts.reader_reveals?.added} glossary={p.facts} changes={facts.fact_definitions?.details} />
+          <FactReferenceChanges title="Больше не раскрыто в этой сцене" ids={facts.reader_reveals?.removed} glossary={p.facts} changes={facts.fact_definitions?.details} />
+          <FactReferenceChanges title="Новые факты черновика" ids={facts.fact_definitions?.added} glossary={p.facts} changes={facts.fact_definitions?.details} definitionChange />
+          <FactReferenceChanges title="Изменённые факты черновика" ids={facts.fact_definitions?.changed} glossary={p.facts} changes={facts.fact_definitions?.details} definitionChange />
+          <FactReferenceChanges title="Больше не подтверждены черновиком" ids={facts.fact_definitions?.removed} glossary={p.facts} changes={facts.fact_definitions?.details} definitionChange />
         </Dialog>
       )}
     </div>
@@ -1057,4 +1062,22 @@ function LedgerFields({ card, onChange }: { card: SceneCard; onChange: <K extend
       ))}
     </div>
   );
+}
+
+
+function FactReferenceChanges({ title, ids, glossary, changes, definitionChange }: {
+  title: string; ids?: string[]; glossary: { id: string; statement: string }[];
+  changes?: { id: string; before: string | null; after: string | null }[];
+  definitionChange?: boolean;
+}) {
+  if (!ids?.length) return null;
+  return <div style={{ marginBottom: 16 }}>
+    <div className="section-title">{title}</div>
+    <ul className="reasons" style={{ margin: 0 }}>{ids.map(id => {
+      const change = changes?.find(d => d.id === id);
+      return <li key={id}>{definitionChange && change?.before && change.after
+        ? <><del>{change.before}</del> → <ins>{change.after}</ins></>
+        : change?.after ?? change?.before ?? factLabel(glossary, id)}</li>;
+    })}</ul>
+  </div>;
 }

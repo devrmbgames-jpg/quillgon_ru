@@ -213,11 +213,11 @@ describe('talking it through: offline and prompt', () => {
     });
     const { talk, logline_options, paragraph_options, synopsis_options, done, ...rest } = board;
     const text = museTalk.render(museTalk.input.parse({ board: rest, history: [{ role: 'author', text: 'Hello' }, { role: 'partner', text: 'Who?', undone: true }], message: 'He is lying.', focus: 'cast:teo' }));
-    expect(text).toMatch(/- a-0 \[kept\] \(what-if\) Kept idea/);
-    expect(text).toMatch(/## Binned[^]*- Binned idea/);
+    expect(text).toMatch(/- a-0 \[принята\] \(what-if\) Kept idea/);
+    expect(text).toMatch(/## Отвергнутые идеи[^]*- Binned idea/);
     expect(text).not.toMatch(/b-1/);
-    expect(text).toMatch(/\*\*You:\*\* Who\?\n\(The author undid/);
-    expect(text).toMatch(/## The author says \(about the character Teo \(id teo\)\)\nHe is lying\./);
+    expect(text).toMatch(/\*\*Собеседник:\*\* Who\?\n\(Автор отменил изменения доски из этого ответа\.\)/);
+    expect(text).toMatch(/## Автор говорит \(тема: персонаж Teo \(id teo\)\)\nHe is lying\./);
   });
 });
 
@@ -241,3 +241,4 @@ describe('talking it through: model routing', () => {
     expect(await talkOnce({ muse: 'frontier' })).toEqual({ model: 'gpt-6.1-sol', effort: 'high' });
   });
 });
+

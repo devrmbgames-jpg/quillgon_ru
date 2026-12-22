@@ -50,8 +50,8 @@ describe('scene cards are judged before any prose', () => {
     const { store, engine, agents } = await fixtureEngine({
       critique: async (i) => {
         expect(i.level).toBe('cards');
-        expect(i.plan).toMatch(/Unsaid: /);
-        expect(i.plan).toMatch(/Ends on: /);
+        expect(i.plan).toMatch(/Подтекст: /);
+        expect(i.plan).toMatch(/Завершение: /);
         return { findings: [{ kind: 'generic-beat', where: 's01', evidence: 'x', suggestion: 'y', severity: 'low' }], strengths: [] };
       },
     });
@@ -216,3 +216,4 @@ describe('where the waiting went', () => {
     void ScriptedSuite;
   });
 });
+

@@ -166,10 +166,19 @@ export function pickSamples(raw: string, query: string, rotate: number, maxChars
  * Choose by narrative function first, then relevance; keep legacy untagged files compatible.
  */
 export function pickLiterarySamples(raw: string, query: string, rotate: number, mode?: string, maxChars = BUDGET.styleSamples): string {
-  const sections = raw.trim().split(/\n(?=#{1,3} )/).flatMap((text, index) => {
-    const tag = text.match(/<!--\s*quillgon-sample:\s*([\w\s-]+?)\s*-->/);
-    return tag ? [{ text: text.replace(tag[0], '').trim(), tags: tag[1].trim().split(/\s+/), index }] : [];
+  // A sample may contain its own headings. Only the next tagged sample starts
+  // a new block; splitting at every heading can lose the dialogue or payoff.
+  const markers = [...raw.matchAll(/<!--\s*quillgon-sample:\s*([\w\s-]+?)\s*-->/g)].map((tag) => {
+    const preceding = raw.slice(0, tag.index);
+    const heading = preceding.match(/(?:^|\n)(#{1,6} [^\n]+)\s*$/);
+    const start = heading ? preceding.length - heading[0].length + (heading[0].startsWith('\n') ? 1 : 0) : tag.index;
+    return { start, tag: tag[0], tags: tag[1].trim().split(/\s+/) };
   });
+  const sections = markers.map((marker, index) => ({
+    text: raw.slice(marker.start, markers[index + 1]?.start).replace(marker.tag, '').trim(),
+    tags: marker.tags,
+    index,
+  })).filter((sample) => sample.text.length);
   if (!sections.length) return pickSamples(raw, query, rotate, maxChars);
   const matching = mode ? sections.filter((s) => s.tags.includes(mode)) : [];
   const q = embedder.embedOne(query);
@@ -186,9 +195,12 @@ export function sceneLiterarySamples(p: Project, sceneId: string, raw: string, r
   const chapter = chapters.find(c => c.scenes.includes(sceneId));
   const card = p.scenes.get(sceneId)?.card;
   const opening = chapters[0]?.scenes[0] === sceneId;
-  if (!raw.includes('quillgon-sample:')) return pickSamples(raw, [card?.title, card?.purpose, ...(card?.beats ?? [])].filter(Boolean).join('\n'), sceneOrder(p).indexOf(sceneId) + rotate * 2, maxChars);
+  // Preserve the established scene/draft rotation for untagged files. Tagged
+  // opening references remain stable regardless of a regenerated scene's ID.
+  const rotation = Math.max(0, sceneOrder(p).indexOf(sceneId)) + rotate * 2;
+  if (!raw.includes('quillgon-sample:')) return pickSamples(raw, [card?.title, card?.purpose, ...(card?.beats ?? [])].filter(Boolean).join('\n'), rotation, maxChars);
   return pickLiterarySamples(raw, [chapter?.summary, card?.title, card?.purpose, ...(card?.beats ?? [])].filter(Boolean).join('\n'),
-    rotate, opening ? 'opening' : card?.narrative_mode, maxChars);
+    rotation, opening ? 'opening' : card?.narrative_mode, maxChars);
 }
 
 /**
@@ -260,3 +272,4 @@ export function readerWindow(log: ReaderLogEntry[], window = BUDGET.readerWindow
     },
   };
 }
+

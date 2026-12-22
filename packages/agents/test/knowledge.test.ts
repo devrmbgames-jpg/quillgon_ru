@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type EditorialCheck, type KnowledgeQuestion, mechanicalContinuity } from '@quillgon/core';
+import { applyExtraction, deriveExtraction, extractInput, proseHash, repairBook, stateAt, type EditorialCheck, type KnowledgeQuestion, mechanicalContinuity } from '@quillgon/core';
 import { fixtureEngine, fixtureExtractor } from './helpers.js';
+import { checkKnowledge } from '../../core/src/engine/knowledge.js';
 
 const fact = 'ledger-storm-entry';
 const quote = '*High water 21.40. Wind S.W., force 8, rising. Heavy sea. Boats warned. All in.*';
@@ -45,6 +46,47 @@ async function missedEntry(opts: { remove?: boolean; forget?: boolean; future?: 
 }
 
 describe('evidence for a fact lost on re-extraction', () => {
+  it('keeps restored knowledge dependent on the actual earlier source of its verified evidence', async () => {
+    const { store } = await fixtureEngine();
+    const draft = store.preview();
+    try {
+      // The earlier reading missed Mara's acquisition. Her later words are
+      // restored by a verified passage from s02, not by an acquisition in s03.
+      const character = draft.project.characters.get('mara')!;
+      draft.saveCharacterState('mara', Object.fromEntries(Object.entries(character.state).map(([id, snapshot]) =>
+        [id, { ...snapshot, knows: snapshot.knows.filter(f => f !== fact) }])));
+      const input = extractInput(draft, 's03');
+      const extraction = deriveExtraction(draft, input, await fixtureExtractor(store)(input));
+      applyExtraction(draft, extraction);
+      const sourceText = draft.scene('s02').prose!.body;
+      const sourceState = structuredClone(draft.project.characters.get('mara')!.state.s02);
+      const sourceFacts = structuredClone(draft.scene('s02').facts);
+      const warnings = checkKnowledge(store.project, draft, [{ scene: 's03', extraction }], {
+        conflicts: [], evidence: [{ ...claim, scene: 's03', source: 's02' }],
+      });
+      expect(warnings).toHaveLength(1);
+      repairBook(draft);
+      expect(stateAt(draft.project, 'mara', 's03')?.snapshot.knows).toContain(fact);
+      expect(draft.scene('s03').facts?.knowledge_gained?.mara).not.toContain(fact);
+      expect(draft.scene('s03').facts?.knowledge_evidence).toContainEqual({
+        character: 'mara', fact, source: 's02', prose_hash: proseHash(sourceText),
+      });
+      expect(draft.scene('s02').prose!.body).toBe(sourceText);
+      expect(draft.scene('s02').facts).toEqual(sourceFacts);
+      expect(draft.project.characters.get('mara')!.state.s02).toEqual(sourceState);
+
+      draft.saveProse('s02', 'The ledger was missing. Mara found no entry to read.', 'author');
+      expect(stateAt(draft.project, 'mara', 's03')?.snapshot.knows).not.toContain(fact);
+      const changed = extractInput(draft, 's02');
+      const reading = await fixtureExtractor(store)(changed);
+      reading.facts = reading.facts.filter(f => f.object !== fact);
+      reading.states = reading.states.map(s => ({ ...s, learns: s.learns.filter(id => id !== fact) }));
+      applyExtraction(draft, deriveExtraction(draft, changed, reading));
+      expect(draft.project.characters.get('mara')!.state.s03.knows).not.toContain(fact);
+      expect(stateAt(draft.project, 'mara', 's12')?.snapshot.knows).not.toContain(fact);
+    } finally { draft.close(); store.close(); }
+  });
+
   it('shows the preserved lines and requires acknowledgment before saving the verified state', async () => {
     const { store, engine, session, questions, tryReview } = await missedEntry();
     try {
@@ -149,3 +191,4 @@ describe('a named actor omitted by an earlier extraction', () => {
     } finally { store.close(); }
   }, 60000);
 });
+

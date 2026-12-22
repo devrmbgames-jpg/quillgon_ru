@@ -643,6 +643,14 @@ export type Contradiction = z.infer<typeof Contradiction>;
 export const ReaderReveal = z.object({ fact: Id, evidence: z.string().min(1) });
 export const SceneFacts = z.object({
   reader_reveals: z.array(ReaderReveal).optional(),
+  /** Character knowledge first established by this reading, separately from
+   * narrator disclosures and author-maintained initial character state. */
+  knowledge_gained: z.record(Id, z.array(Id)).optional(),
+  /** Separately verified knowledge can be supported by an earlier passage.
+   * Its real source must remain current even when the target scene does. */
+  knowledge_evidence: z.array(z.object({
+    character: Id, fact: Id, source: Id, prose_hash: z.string(),
+  })).optional(),
   extracted_from: z.string().nullable().default(null),
   /** What the last extraction actually saw. Replaced on every re-extraction. */
   events: z.array(z.string()).optional(),
@@ -907,3 +915,4 @@ export const MarginNote = z.object({
 export type MarginNote = z.infer<typeof MarginNote>;
 export const SceneNotes = z.object({ notes: z.array(MarginNote).default([]) });
 export type SceneNotes = z.infer<typeof SceneNotes>;
+

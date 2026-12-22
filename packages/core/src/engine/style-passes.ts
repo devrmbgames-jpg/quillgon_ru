@@ -39,6 +39,16 @@ export interface ProgressAt {
 
 export type Progress = (stage: string, detail?: string, at?: ProgressAt) => void;
 
+/** Reviewable prose versions, including an editor's rejected proposal. */
+export interface StyleVersion {
+  stage: 'style-rules' | 'line-edit';
+  prose: string;
+  kept: boolean;
+  evaluated?: boolean;
+  round?: number;
+  reason?: string;
+}
+
 /** Apply span edits whose `find` text occurs exactly once; skip the rest. */
 export function applySpanEdits(text: string, edits: SpanEdit[]): { text: string; applied: SpanEdit[] } {
   let out = text;
@@ -80,7 +90,7 @@ export async function runStylePasses(
   sceneId: string,
   prose: string,
   progress: Progress = () => undefined,
-  opts: { repair?: boolean } = {},
+  opts: { repair?: boolean; onVersion?: (version: StyleVersion) => void } = {},
 ): Promise<{ prose: string; report: StylePassReport }> {
   const p = store.project;
   const russian = bookLanguage(p.book) === 'ru-RU' || p.style.sheet.spelling === 'ru';
@@ -96,6 +106,10 @@ export async function runStylePasses(
   const first = check(text);
   const fixed = applyFixes(text, first.violations);
   text = fixed.text;
+  opts.onVersion?.({ stage: 'style-rules', prose: text, kept: true, reason: `${fixed.applied} deterministic fixes` });
+
+  const chapter = p.structure.acts.flatMap(a => a.chapters).find(ch => ch.scenes.includes(sceneId));
+  const artisticTask = [chapter?.summary, card.purpose, card.outcome].filter(Boolean).join('\n');
 
   const voices = card.characters
     .filter((c) => p.characters.has(c))
@@ -123,7 +137,7 @@ export async function runStylePasses(
           // Habits have no single offending span: the editor is told the count and picks what to cut.
           ...habits.map((h) => ({ rule: `habit:${h.key}`, text: '', message: h.message })),
         ],
-        style_rules: styleRules(p),
+        style_rules: [...styleRules(p), ...(artisticTask ? [`Художественная задача: ${artisticTask}. Сохраняй относящиеся к ней голос, композицию и комический эффект.`] : [])],
         style_samples: editingReference(p, 4000, sceneId),
         voices: lines.length ? voices : [],
         lines,
@@ -134,6 +148,8 @@ export async function runStylePasses(
         rounds.push({ edits: out.edits.length, applied: 0, enforcedBefore: before.enforced, enforcedAfter: before.enforced, kept: false, why: out.edits.length ? 'no edit could be applied safely' : 'nothing to change' });
         break;
       }
+      // Persist the proposal before asking the judge: an interrupted verdict must not lose it.
+      opts.onVersion?.({ stage: 'line-edit', prose: candidate.text, kept: false, evaluated: false, round, reason: 'awaiting evaluation' });
       const after = check(candidate.text);
       let kept = false;
       let why = '';
@@ -155,7 +171,7 @@ export async function runStylePasses(
           ],
           a: text,
           b: candidate.text,
-          reference: editingReference(p, 3000, sceneId),
+          reference: [artisticTask && `Художественная задача этой сцены:\n${artisticTask}`, editingReference(p, 3000, sceneId)].filter(Boolean).join('\n\n'),
         });
         kept = verdict.winner === 'b';
         why = kept ? 'judge preferred the edit both ways' : verdict.winner === 'tie' ? 'judge split: kept the original' : 'judge preferred the original';
@@ -163,6 +179,7 @@ export async function runStylePasses(
         why = 'the edit introduced new style violations';
       }
       rounds.push({ edits: out.edits.length, applied: candidate.applied.length, enforcedBefore: before.enforced, enforcedAfter: kept ? after.enforced : before.enforced, kept, why });
+      opts.onVersion?.({ stage: 'line-edit', prose: candidate.text, kept, evaluated: true, round, reason: why });
       if (!kept) break;
       text = candidate.text;
       for (const e of candidate.applied) if (e.category === 'voice') voiceFlags.push({ character: e.character ?? '', line: e.find, reason: e.reason, suggestion: e.replace });
@@ -187,3 +204,4 @@ export async function runStylePasses(
     },
   };
 }
+

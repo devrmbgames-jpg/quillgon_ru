@@ -34,7 +34,7 @@ export const writer = {
     if (i.artistic_voice) parts.push(`## Художественное направление\n${i.artistic_voice}`);
     if (i.style_samples) parts.push(`# Авторские образцы голоса\n\n${i.style_samples}`);
     parts.push(`# ${i.book.title}\n\nПерспектива: ${i.book.pov_mode}; время: ${i.book.tense}.`);
-    if (i.chapter_context) parts.push(`## Художественная задача главы «${i.chapter_context.title}»\nСцена ${i.chapter_context.scene_number} из ${i.chapter_context.scene_count}. ${i.chapter_context.summary}\nРеализуй ту часть задачи, которая относится к этой сцене. Авторская композиция и художественный эффект сохраняются при любом режиме работы с планом; конкретные действия и шутки в свободном режиме выбирай самостоятельно.${i.chapter_context.opening ? ' Вступление ведёт рассказчик; образец opening задаёт его инициативу, движение взгляда и ритм.' : ''}`);
+    if (i.chapter_context) parts.push(`## Художественная задача главы «${i.chapter_context.title}»\nСцена ${i.chapter_context.scene_number} из ${i.chapter_context.scene_count}. ${i.chapter_context.summary}\nРеализуй ту часть задачи, которая относится к этой сцене. Авторская композиция и художественный эффект сохраняются при любом режиме работы с планом; конкретные действия и шутки в свободном режиме выбирай самостоятельно.${i.chapter_context.opening ? ' Это вступление книги: создай заданный автором первый читательский опыт. Роль рассказчика и движение внимания определяются этой задачей и авторскими образцами.' : ''}`);
     if (i.story_so_far) parts.push(`## Предшествующие события\n${i.story_so_far}`);
     if (i.recent_cards.length) parts.push(`## Недавние сцены\n${i.recent_cards.map((r) => `- ${r.title || r.id}: ${r.outcome}`).join('\n')}`);
     if (i.previous_tail) parts.push(`## Конец предыдущей сцены\n${i.previous_tail}`);
@@ -140,3 +140,4 @@ export function proseStream(onText: (text: string) => void): { push(delta: strin
     },
   };
 }
+

@@ -128,8 +128,9 @@ export function editingReference(p: Project, limit: number, sceneId?: string): s
   const samples = authorSamples(p.style.samples);
   if (sceneId && samples.includes('quillgon-sample:')) return sceneLiterarySamples(p, sceneId, samples, 0, limit);
   // The generated example is a prompt for the first draft. It must never
-  // become the benchmark that decides whether those pages survive an edit.
+  // displace the author's own pages as the benchmark for an edit.
+  if (samples.length >= limit) return clip(samples, limit);
   const direction = p.book.writing.use_voice && p.book.writing.voice_direction ? voiceDirection(p) : '';
-  return [direction && `Chosen voice (fictional example, style only):\n${direction}`, authorSamples(p.style.samples)]
-    .filter(Boolean).join('\n\n').slice(0, limit);
+  return clip([samples, direction && `Chosen voice (fictional example, style only):\n${direction}`].filter(Boolean).join('\n\n'), limit);
 }
+

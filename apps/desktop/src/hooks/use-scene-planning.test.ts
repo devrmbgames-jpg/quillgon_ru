@@ -1,3 +1,4 @@
+import { Book } from '@quillgon/core';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -47,6 +48,7 @@ describe('resume scene planning', () => {
     expect(mocks.go).toHaveBeenCalledWith('build', 'cards');
   });
   it('requires an actual saved chapter', () => {
-    expect(canResumeScenePlanning({ book: { kind: 'novel', stage: 'structure' }, structure: { acts: [] } } as Parameters<typeof canResumeScenePlanning>[0])).toBe(false);
+    expect(canResumeScenePlanning({ book: Book.parse({ title: 'Test', kind: 'novel', stage: 'structure' }), structure: { acts: [] } })).toBe(false);
   });
 });
+

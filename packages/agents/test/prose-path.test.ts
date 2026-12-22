@@ -158,7 +158,7 @@ describe('one line-edit pass: style, habits and voice together', () => {
 });
 
 describe('writing a scene', () => {
-  it('saves the draft before polishing, and runs the line edit and the read-back together', async () => {
+  it('saves the draft before polishing, then extracts the selected wording', async () => {
     const { store, engine, agents } = await fixtureEngine();
     const events: string[] = [];
     let draftOnDisk: string | undefined;
@@ -179,7 +179,7 @@ describe('writing a scene', () => {
     const r = await engine.pipeline.writeScene('s03', { onText: (t) => texts.push(t) });
     expect(texts.length).toBeGreaterThan(0);
     expect(draftOnDisk).toBe(texts.at(-1)!.trim());
-    expect(events.indexOf('extract:start')).toBeLessThan(events.indexOf('humanise:end'));
+    expect(events.indexOf('extract:start')).toBeGreaterThan(events.indexOf('humanise:end'));
     expect(r).toMatchObject({ drafts: 1, superseded: false });
     expect(store.scene('s03').prose!.meta.last_extracted).toBeTruthy();
   });
@@ -448,3 +448,4 @@ describe('literary intent and separate reader knowledge', () => {
     } finally { store.close(); }
   });
 });
+

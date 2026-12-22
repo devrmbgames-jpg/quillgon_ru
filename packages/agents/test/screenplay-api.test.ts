@@ -162,9 +162,9 @@ describe('screenplay requests at the OpenAI transport boundary', () => {
       const takes = requests.filter((r) => !r.text);
       expect(takes).toHaveLength(2);
       for (const take of takes) {
-        expect(take.input[0].content).toContain('48 typeset lines');
+        expect(take.input[0].content).toContain('48 печатных строк');
         expect(take.input[0].content).toContain('Make the attempt visible.');
-        expect(take.input[0].content).toContain('A dialogue line wraps at 35 characters');
+        expect(take.input[0].content).toContain('Перенос диалога — 35 символов');
       }
       expect(takes[1].input[0].content).not.toContain(example.scene);
       if (example.before) {
@@ -204,10 +204,10 @@ describe('screenplay requests at the OpenAI transport boundary', () => {
         conflicts: { type: 'array' }, assessment: { required: ['q1-setup', 'q1-decision'] },
       } });
       const editor = requests.find((r) => r.text?.format.name === 'reader_film-dialogue')!.input[0].content;
-      expect(takes[0].input[0].content.includes('Invent how they get there')).toBe(example.characterLed);
+      expect(takes[0].input[0].content.includes('способ их воплощения выбери самостоятельно')).toBe(example.characterLed);
       expect(takes.every((r) => !r.input[0].content.includes('openStaging'))).toBe(true);
-      expect(requests[0].input[0].content.includes('two different people')).toBe(example.characterLed);
-      expect(editor.includes('In keep, quote')).toBe(example.characterLed);
+      expect(requests[0].input[0].content.includes('особенности ритма и тактики общения с разными людьми')).toBe(example.characterLed);
+      expect(editor.includes('В keep при необходимости дай техническую отметку фрагмента')).toBe(example.characterLed);
       expect(shape('reader_film-dialogue')).toMatchObject({ properties: {
         edits: { maxItems: example.characterLed ? 3 : 4 },
         ...(example.characterLed ? { keep: { type: 'string' } } : {}),
@@ -260,3 +260,4 @@ describe('screenplay requests at the OpenAI transport boundary', () => {
     } finally { store.close(); }
   });
 });
+
