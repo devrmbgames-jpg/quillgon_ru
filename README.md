@@ -1,3 +1,5 @@
+[Русская инструкция по установке и использованию](README.ru.md) · ветка `dev_ru`
+
 <div align="center">
 
 <a href="https://quillgon.vercel.app">

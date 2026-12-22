@@ -90,13 +90,13 @@ async function ask(q: string, def = ''): Promise<string> {
 }
 /** A choice that changes the book: like confirm, never answered by default without a terminal. */
 async function decide(q: string, def: string): Promise<string> {
-  if (!yes && !interactive) throw new Error(`"${q}" needs an answer. Run this in a terminal, or pass --yes to accept the defaults.`);
+  if (!yes && !interactive) throw new Error(`"${q}" требует ответа. Запустите в терминале или передайте --yes для принятия значений по умолчанию.`);
   return ask(q, def);
 }
 async function confirm(q: string, def = true): Promise<boolean> {
   if (!yes && !interactive) {
     // A piped or scripted run must not silently accept a change (and commit it).
-    throw new Error(`"${q}" needs an answer. Run this in a terminal, or pass --yes to accept the defaults.`);
+    throw new Error(`"${q}" требует ответа. Запустите в терминале или передайте --yes для принятия значений по умолчанию.`);
   }
   const a = (await ask(`${q} ${dim(def ? '(Y/n)' : '(y/N)')}`, def ? 'y' : 'n')).toLowerCase();
   return a.startsWith('y');
@@ -105,7 +105,7 @@ async function confirm(q: string, def = true): Promise<boolean> {
 function projectDir(): string {
   const d = (flags.dir as string) ?? process.env.QUILLGON_PROJECT ?? '.';
   if (!fs.existsSync(path.join(d, paths.book))) {
-    console.error(red(`No book.yaml in ${path.resolve(d)}. Run \`quillgon init <dir>\` or pass --dir.`));
+    console.error(red(`Не найден book.yaml в ${path.resolve(d)}. Выполните \`quillgon init <dir>\` или укажите --dir.`));
     process.exit(1);
   }
   return d;
@@ -115,10 +115,10 @@ function openEngine(): Engine {
   const store = GraphStore.open(projectDir());
   if (store.book.kind === 'screenplay' && !['screenplay', 'plan', 'write', 'estimate', 'impact'].includes(cmd)) {
     store.close();
-    throw new Error('For scripts use quillgon screenplay plan, write, check, verify, read, rehearse, polish or import.');
+    throw new Error('Для сценариев используйте quillgon screenplay plan, write, check, verify, read, rehearse, polish или import.');
   }
   const agents = createSuite(store, { record: flags.record as string | undefined, replay: flags.replay as string | undefined });
-  if (suiteMode(store) === 'offline' && !flags.quiet && !flags.json) say(dim('Offline models: placeholder output, no API calls.'));
+  if (suiteMode(store) === 'offline' && !flags.quiet && !flags.json) say(dim('Офлайн-режим: демонстрационный текст, без API-запросов.'));
   return new Engine(store, agents);
 }
 
@@ -126,7 +126,7 @@ const progress = (stage: string, detail?: string) => say(dim(`  · ${detail ?? s
 
 function showImpact(impacts: Impact[], hopLimit: number) {
   const { conflicts, proposals, listed } = partitionImpacts(impacts, hopLimit);
-  if (!impacts.length) return say(green('  No other scene is affected.'));
+  if (!impacts.length) return say(green('  Другие сцены не затронуты.'));
   for (const i of conflicts) say(`  ${red('■ conflict')} ${bold(i.scene)} hop ${i.hop} ${dim(`(${i.conflict!.lock} lock)`)}\n      ${i.reasons.join('\n      ')}`);
   for (const i of proposals) say(`  ${yellow('●')} ${bold(i.scene)} hop ${i.hop} ${dim(`${Math.round(i.confidence * 100)}%`)}\n      ${i.reasons.join('\n      ')}`);
   for (const i of listed) say(`  ${dim(`○ ${i.scene} hop ${i.hop} — ${i.reasons.join('; ')}`)}`);
@@ -145,25 +145,25 @@ async function discoveryCommand(step: 'discovery' | 'preparation') {
   const action = args[0] ?? 'show';
   if (action === 'off') {
     await discovery.clear(step);
-    return say(flags.json ? '{"enabled":false}' : 'Removed from future writing.');
+    return say(flags.json ? '{"enabled":false}' : 'Исключено из дальнейшего написания.');
   }
   const s = action === 'suggest'
     ? await discovery.suggest(step, { focus: String(flags.focus ?? ''), budgetUSD: Number(flags.budget ?? 1) }, flags.json ? undefined : progress)
     : discovery.current(step);
   if (!s) {
     if (action === 'show') return say(JSON.stringify(store.book.writing[step] ?? null, null, flags.json ? 0 : 2));
-    throw new Error('Request a suggestion first.');
+    throw new Error('Сначала запросите предложение.');
   }
   if (action === 'discard') {
     discovery.discard(step, s.id);
-    return say(flags.json ? '{"discarded":true}' : 'Suggestion discarded.');
+    return say(flags.json ? '{"discarded":true}' : 'Предложение отклонено.');
   }
   if (action === 'use') {
     const edits = typeof flags.from === 'string' ? JSON.parse(fs.readFileSync(flags.from, 'utf8')) : undefined;
     const result = await discovery.apply(step, s.id, edits);
-    return say(flags.json ? JSON.stringify(result) : 'Saved for future writing.');
+    return say(flags.json ? JSON.stringify(result) : 'Сохранено для дальнейшего написания.');
   }
-  if (action !== 'show' && action !== 'suggest') throw new Error('Choose suggest, show, use, discard or off.');
+  if (action !== 'show' && action !== 'suggest') throw new Error('Выберите suggest, show, use, discard или off.');
   if (flags.json) return say(JSON.stringify(s));
   say(dim('$' + s.spent.toFixed(4)));
   if (s.step === 'discovery') {
@@ -182,20 +182,20 @@ async function discoveryCommand(step: 'discovery' | 'preparation') {
 
 const commands: Record<string, { help: string; run: () => Promise<void> | void }> = {
   help: {
-    help: 'Show this help',
+    help: "Показать эту справку",
     run() {
-      say(bold('quillgon') + ' — the story graph is the source; prose is compiled output.\n');
+      say(bold('quillgon') + ' — граф сюжета является источником канона; рукопись создаётся на его основе.\n');
       for (const [k, v] of Object.entries(commands)) say(`  ${cyan(k.padEnd(10))} ${v.help}`);
-      say(`\nOptions: --dir <book>  --yes (accept defaults)  --record <dir> / --replay <dir> (model fixtures)`);
+      say(`\nПараметры: --dir <book>  --yes (принять значения по умолчанию)  --record <dir> / --replay <dir> (запись / воспроизведение ответов модели)`);
     },
   },
 
   init: {
-    help: 'init <dir> [--title T] [--words 12000] [--offline | --codex] [--life | --memoir | --screenplay --pages 100 --brief file [--character-led] [--two-takes] [--no-story-check] [--no-dialogue-pass]] [--about "Name"] [--born 1948]   Create a new book (OpenAI API by default); --life or --memoir for a true story, --about for someone else\'s life',
+    help: "init <dir> [--title T] [--words 12000] [--offline | --codex] [--life | --memoir | --screenplay --pages 100 --brief file [--character-led] [--two-takes] [--no-story-check] [--no-dialogue-pass]] [--about \"Name\"] [--born 1948]   Создать книгу (по умолчанию OpenAI API); --life или --memoir для истории жизни, --about для рассказа о другом человеке",
     async run() {
-      const dir = args[0] ?? (await ask('Folder for the new book:', 'my-book'));
-      const title = (flags.title as string) ?? (await ask('Title:', path.basename(dir)));
-      if ([flags.screenplay, flags.life, flags.memoir].filter(Boolean).length > 1) throw new Error('Choose one kind of project.');
+      const dir = args[0] ?? (await ask('Папка новой книги:', 'my-book'));
+      const title = (flags.title as string) ?? (await ask('Название:', path.basename(dir)));
+      if ([flags.screenplay, flags.life, flags.memoir].filter(Boolean).length > 1) throw new Error('Выберите один тип проекта.');
       const kind = flags.screenplay ? 'screenplay' : flags.memoir ? 'memoir' : flags.life ? 'life-story' : 'novel';
       const store = await initProject(dir, {
         title,
@@ -218,24 +218,24 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         subject_name: typeof flags.about === 'string' ? flags.about : undefined,
         life: typeof flags.born === 'string' ? { born: flags.born } : {},
       });
-      say(green(`Created ${store.dir}`));
-      if (kind === 'novel') say(`Next: ${cyan(`quillgon spark --dir ${dir}`)} to develop an idea, or ${cyan(`quillgon intent --dir ${dir}`)} if you have a premise.`);
-      else if (kind === 'screenplay') say('Next: quillgon screenplay write --dir ' + dir + ' [--brief file]');
-      else say(`Next: ${cyan(`quillgon session --dir ${dir}`)} to start the first interview with your ghostwriter.`);
+      say(green(`Создано: ${store.dir}`));
+      if (kind === 'novel') say(`Далее: ${cyan(`quillgon spark --dir ${dir}`)} для развития идеи, или ${cyan(`quillgon intent --dir ${dir}`)} если замысел уже есть.`);
+      else if (kind === 'screenplay') say('Далее: quillgon screenplay write --dir ' + dir + ' [--brief file]');
+      else say(`Далее: ${cyan(`quillgon session --dir ${dir}`)} для первого интервью с литературным помощником.`);
       store.close();
     },
   },
 
   screenplay: {
-    help: 'screenplay plan|write [--polish --yes]|check|verify <scene>|read|rehearse <scene> [--direction text] [--yes]|polish --yes|import [file] [--brief file]   Build or resume a film, inspect the pages, run a table read, or import Fountain',
+    help: "screenplay plan|write [--polish --yes]|check|verify <scene>|read|rehearse <scene> [--direction text] [--yes]|polish --yes|import [file] [--brief file]   Спланировать, написать или продолжить сценарий, проверить страницы, выполнить читку или импортировать Fountain",
     async run() {
       const e = openEngine();
       try {
-        if (e.store.book.kind !== 'screenplay') throw new Error('Start with quillgon init <dir> --screenplay.');
+        if (e.store.book.kind !== 'screenplay') throw new Error('Начните с quillgon init <dir> --screenplay.');
         const [action = 'check', file] = args;
-        if (action === 'write' && flags.polish && !yes) throw new Error('Add --yes to allow revisions to unlocked scenes after drafting.');
+        if (action === 'write' && flags.polish && !yes) throw new Error('Добавьте --yes для правок незаблокированных сцен после написания.');
         if ((action === 'plan' || action === 'write') && typeof flags.brief === 'string') {
-          if (e.store.order().length) throw new Error('Use the existing plan without --brief to resume, or start a new project.');
+          if (e.store.order().length) throw new Error('Продолжите существующий план без --brief или создайте новый проект.');
           e.store.saveIntent({ ...e.store.project.intent, premise: fs.readFileSync(flags.brief, 'utf8').trim() });
           await e.store.commit('Set film brief');
         }
@@ -244,11 +244,11 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         else if (action === 'write' && flags.polish) await e.screenplay.draftAndReview(showProgress);
         else if (action === 'write') await e.screenplay.writeAll(showProgress);
         else if (action === 'verify') {
-          if (!file) throw new Error('Choose a scene, e.g. screenplay verify s001.');
+          if (!file) throw new Error('Выберите сцену, например screenplay verify s001.');
           await e.screenplay.verifyStory(file);
         } else if (action === 'read') await e.screenplay.read();
         else if (action === 'rehearse') {
-          if (!file) throw new Error('Choose a scene, e.g. screenplay rehearse s001.');
+          if (!file) throw new Error('Выберите сцену, например screenplay rehearse s001.');
           const preview = await e.screenplay.revision(file, typeof flags.direction === 'string' ? flags.direction : '', true);
           const rehearsal = preview.rehearsal!;
           const applied = yes && rehearsal.winner === 'b';
@@ -257,18 +257,18 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
           else {
             if (rehearsal.changes) printDiff(preview.original, preview.body);
             for (const reason of rehearsal.reasons) say(reason);
-            if (applied) say(green('Revised dialogue saved. The previous draft is in History.'));
-            else if (rehearsal.winner === 'b') say('Both readings preferred this revision. Preview only. Run with --yes to keep a winning rehearsal.');
-            else say('Original dialogue kept.');
+            if (applied) say(green('Обновлённый диалог сохранён. Предыдущий черновик в истории.'));
+            else if (rehearsal.winner === 'b') say('Оба чтения предпочли правку. Это предпросмотр. Используйте --yes, чтобы сохранить победивший вариант.');
+            else say('Исходный диалог сохранён.');
           }
           return;
         } else if (action === 'polish') {
-          if (!flags.yes) throw new Error('Add --yes to apply winning revisions to unlocked scenes after a table read.');
+          if (!flags.yes) throw new Error('Добавьте --yes для применения удачных правок после читки.');
           await e.screenplay.polish(showProgress);
         } else if (action === 'import') {
-          if (!file) throw new Error('Choose a .fountain file.');
+          if (!file) throw new Error('Выберите файл .fountain.');
           await e.screenplay.import(fs.readFileSync(file, 'utf8'));
-        } else if (action !== 'check') throw new Error('Choose plan, write, check, verify, read, rehearse, polish or import.');
+        } else if (action !== 'check') throw new Error('Выберите plan, write, check, verify, read, rehearse, polish или import.');
         const summary = e.screenplay.summary();
         if (flags.json) say(JSON.stringify(summary, null, 2));
         else {
@@ -287,7 +287,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   validate: {
-    help: 'validate [dir]   Check every file against its schema and every reference',
+    help: "validate [dir]   Проверить схемы всех файлов и корректность ссылок",
     run() {
       const dir = args[0] ?? projectDir();
       const { project, issues } = loadProject(dir);
@@ -299,18 +299,18 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   index: {
-    help: 'index [--snapshot]   Rebuild the SQLite index from files',
+    help: "index [--snapshot]   Перестроить индекс SQLite из файлов",
     run() {
       const store = GraphStore.open(projectDir());
       const snap = store.index!.snapshot();
       if (flags.snapshot) say(JSON.stringify(snap, null, 2));
-      else say(green(`✓ index rebuilt: ${snap.entities.length} entities, ${snap.refs.length} refs, ${snap.facts.length} facts, ${snap.embedded} scene embeddings`));
+      else say(green(`✓ индекс перестроен: ${snap.entities.length} entities, ${snap.refs.length} refs, ${snap.facts.length} facts, ${snap.embedded} scene embeddings`));
       store.close();
     },
   },
 
   status: {
-    help: 'status   Word count, scenes by status and sync state, health',
+    help: "status   Объём текста, состояния и согласованность сцен, состояние проекта",
     run() {
       const store = GraphStore.open(projectDir());
       const p = store.project;
@@ -320,7 +320,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
       if (p.book.kind === 'screenplay') {
         const film = new Engine(store, createSuite(store)).screenplay.summary();
         say('Script pages: ' + film.pages + ' / ' + film.target + ' excluding title page');
-      } else say(`Stage: ${cyan(p.book.stage)}   Words: ${words.toLocaleString('en')} / ${p.book.target_words.toLocaleString('en')}`);
+      } else say(`Этап: ${cyan(p.book.stage)}   Слов: ${words.toLocaleString('ru-RU')} / ${p.book.target_words.toLocaleString('ru-RU')}`);
       const badge = { in_sync: green('in sync'), card_ahead: yellow('card ahead'), prose_ahead: yellow('prose ahead'), conflict: red('conflict'), unwritten: dim('unwritten') };
       for (const a of p.structure.acts) {
         say(`\n${bold(a.title || a.id)}`);
@@ -333,32 +333,32 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         }
       }
       const h = p.book.health;
-      say(`\nContinuity issues: ${h.open_continuity_issues}   Voice warnings: ${h.voice_warnings}   Last reader run: ${h.last_reader_run ?? 'never'}`);
+      say(`\nПроблемы согласованности: ${h.open_continuity_issues}   Предупреждения о речи: ${h.voice_warnings}   Последнее пробное чтение: ${h.last_reader_run ?? 'never'}`);
       store.close();
     },
   },
 
   spark: {
-    help: 'spark ["seed idea"] [--genre G]   Idea → premise: diverge, keep/discard, expand to logline, synopsis, cast',
+    help: "spark [\"seed idea\"] [--genre G]   Развить идею в замысел: варианты, отбор, логлайн, синопсис, персонажи",
     async run() {
       const e = openEngine();
       const I = e.ideation;
-      const seed = args[0] ?? (I.board.seed || (await ask('A seed: a line, an image, a what-if:\n>')));
+      const seed = args[0] ?? (I.board.seed || (await ask('Идея: фраза, образ, предположение:\n>')));
       I.start(seed, (flags.genre as string) ?? I.board.genre);
       for (let round = 1; ; round++) {
         say(dim(`\nAsking ${round === 1 ? 'four' : 'four more'} different minds…`));
         const b = await I.diverge();
         const fresh = b.pile.filter((i) => i.status === 'new');
-        if (b.cliches.length && round === 1) say(dim(`Clichés to steer away from: ${b.cliches.slice(0, 8).join('; ')}`));
+        if (b.cliches.length && round === 1) say(dim(`Клише, которых нужно избегать: ${b.cliches.slice(0, 8).join('; ')}`));
         for (const i of fresh) {
           say(`\n${cyan(i.kind)} ${dim(`${Math.round(i.probability * 100)}% typical · ${i.persona}`)}${i.near_cliche ? yellow(`  near “${i.near_cliche}”`) : ''}\n  ${i.text}`);
-          const a = (await ask('[k]eep, [d]iscard, [s]kip?', i.near_cliche ? 's' : 'k')).toLowerCase();
+          const a = (await ask('[k] сохранить, [d] отклонить, [s] пропустить?', i.near_cliche ? 's' : 'k')).toLowerCase();
           if (a.startsWith('k')) I.mark(i.id, 'kept');
           else if (a.startsWith('d')) I.mark(i.id, 'discarded');
         }
-        const own = await ask('\nAdd an idea of your own (blank to go on):');
+        const own = await ask('\nДобавьте собственную идею (пусто — продолжить):');
         if (own) I.addOwn(own);
-        if (yes || !(await confirm('Another round?', false))) break;
+        if (yes || !(await confirm('Ещё один раунд?', false))) break;
       }
       for (const step of ['logline', 'paragraph', 'synopsis'] as const) {
         say(dim(`\nDrafting ${step} options…`));
@@ -368,18 +368,18 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         const pick = Number(await ask(`Pick a ${step}:`, '0'));
         I.choose(step, options[pick] ?? options[0]);
       }
-      say(dim('\nCasting…'));
+      say(dim('\nПодбор персонажей…'));
       const b = await I.expand('cast');
       for (const c of b.cast) say(`  ${bold(c.name)} ${dim(c.role)}  wants ${c.want}; needs ${c.need}`);
-      if (await confirm('Use this premise and cast?')) {
+      if (await confirm('Использовать замысел и персонажей?')) {
         await I.finish();
-        say(green('✓ Premise written to intent.md.') + ` Next: ${cyan('quillgon intent')}`);
+        say(green('✓ Замысел записан в intent.md.') + ` Далее: ${cyan('quillgon intent')}`);
       }
     },
   },
 
   talk: {
-    help: 'talk ["message"] [--about logline|ending|cast:<id>]   Talk the idea through; what you settle is written onto the idea board',
+    help: "talk [\"message\"] [--about logline|ending|cast:<id>]   Обсудить идею; решения сохраняются на доске идей",
     async run() {
       const e = openEngine();
       const I = e.ideation;
@@ -396,8 +396,8 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         if (!m) break;
         if (m === 'undo') {
           const turn = I.board.talk.findLastIndex((t) => t.role === 'partner' && !t.undone && t.changes.length);
-          if (turn < 0) say(dim('Nothing to undo.'));
-          else say(dim(`Undone: ${I.board.talk[turn].changes.map((c) => c.label).join('; ')}`)), I.undoTalk(turn);
+          if (turn < 0) say(dim('Нечего отменять.'));
+          else say(dim(`Отменено: ${I.board.talk[turn].changes.map((c) => c.label).join('; ')}`)), I.undoTalk(turn);
           continue;
         }
         show(await I.talk(m, about));
@@ -405,12 +405,12 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
       const b = I.board;
       for (const [label, v] of [['One sentence', b.logline], ['Tone', b.tone], ['Ending', b.ending], ['Cast', b.cast.map((c) => c.name).join(', ')]] as const) if (v) say(`${bold(label)}  ${v}`);
       for (const q of b.open) say(yellow(`? ${q}`));
-      say(dim(`\nNext: ${cyan('quillgon spark')} to grow it, or open the Idea step in the app.`));
+      say(dim(`\nДалее: ${cyan('quillgon spark')} to grow it, or open the Idea step in the app.`));
     },
   },
 
   session: {
-    help: 'session [--minutes 30] [--speaker Name]   Life stories: an interview with your ghostwriter. Commands: /move, /forget, /off <answer>, /hard, /undo, /end',
+    help: "session [--minutes 30] [--speaker Name]   Интервью для истории жизни. Команды: /move, /forget, /off <answer>, /hard, /undo, /end",
     async run() {
       const e = openEngine();
       const I = e.interviews;
@@ -431,8 +431,8 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         if (!m || m === '/end') break;
         if (m === '/undo') {
           const turn = s.turns.findLastIndex((t) => t.role === 'ghostwriter' && !t.undone && t.changes.length);
-          if (turn < 0) say(dim('Nothing to undo.'));
-          else (s = I.undo(s.id, turn)), say(dim(`Undone: ${s.turns[turn].changes.map((c) => c.label).join('; ')}`));
+          if (turn < 0) say(dim('Нечего отменять.'));
+          else (s = I.undo(s.id, turn)), say(dim(`Отменено: ${s.turns[turn].changes.map((c) => c.label).join('; ')}`));
           continue;
         }
         const [, cmd, rest] = m.match(/^\/(move|forget|off|hard)\b\s*(.*)$/) ?? [];
@@ -447,13 +447,13 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   ledger: {
-    help: 'ledger   Setups and payoffs: every clue, promise and question, and what is unpaid',
+    help: "ledger   Завязки и раскрытия: улики, обещания, вопросы и незакрытые обязательства",
     run() {
       const p = loadProject(projectDir()).project;
       const order = sceneOrder(p);
       const os = [...p.obligations.values()].sort((a, b) => order.indexOf(a.setup_scene ?? '') - order.indexOf(b.setup_scene ?? ''));
       for (const o of os) say(`  ${(o.status === 'paid' ? green : o.status === 'dropped' ? dim : yellow)(o.status.padEnd(7))} ${dim(o.kind.padEnd(13))} ${(o.setup_scene ?? '—').padEnd(5)} → ${(o.payoff_scene ?? '—').padEnd(5)} ${o.description}`);
-      if (!os.length) say(dim('  The ledger is empty. Cards add to it as they are planned.'));
+      if (!os.length) say(dim('  Реестр пуст. Записи появятся при планировании сцен.'));
       const issues = obligationIssues(p);
       for (const i of issues) {
         say(`${i.severity === 'high' ? red('●') : yellow('●')} ${i.scene} ${i.message}`);
@@ -464,7 +464,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   style: {
-    help: 'style [check|learn|fit|rates|lexicon] [--scene s01]   Check prose against style.yaml; learn rules from your edits; fit the dials to your samples; count habits against human writing; list the words this book leans on',
+    help: "style [check|learn|fit|rates|lexicon] [--scene s01]   Проверить стиль, извлечь правила из правок, настроить по образцам и найти повторения",
     run() {
       const store = GraphStore.open(projectDir());
       const p = store.project;
@@ -490,7 +490,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
           say(`${id.padEnd(5)} ${found.length ? yellow(`${found.length} outside`) : green('in range')}  ${dim(`similes ${r.similes} · threes ${r.triads} · not-X-but-Y ${r.antithesis} · -ing endings ${r.trailing_participles} · body beats ${r.body_beats} · sentence variety ${r.sentence_cv}`)}`);
           for (const f of found) say(`    ${yellow('○')} ${f.message}`);
         }
-        if (!out) say(green('Nothing outside the range.'));
+        if (!out) say(green('Отклонений от диапазона нет.'));
       } else if (sub === 'lexicon') {
         const reference = referenceText(p);
         const refWords = countWords(reference);
@@ -505,7 +505,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         const s = suggestRules(edits, p.style.sheet);
         say(dim(`${edits.length} hand edit(s) recorded.`));
         for (const x of s) say(`  ${cyan('+')} ${x.title} ${dim(`(${x.evidence})`)}`);
-        if (!s.length) say(dim('  No repeated patterns yet.'));
+        if (!s.length) say(dim('  Повторяющихся шаблонов пока нет.'));
       } else {
         let enforced = 0;
         for (const id of flags.scene ? [flags.scene as string] : sceneOrder(p)) {
@@ -523,7 +523,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   critique: {
-    help: 'critique [--scene s05 | --chapter ch-2]   Judge the plan before prose: structural tells, one chapter’s scene cards, or how predictable one scene is',
+    help: "critique [--scene s05 | --chapter ch-2]   Оценить план, планы сцен главы или предсказуемость конкретной сцены",
     async run() {
       const e = openEngine();
       if (flags.scene) {
@@ -536,7 +536,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         const r = await e.critiqueCards(flags.chapter as string);
         for (const f of [...r.mechanical, ...r.findings]) say(`${f.severity === 'high' ? red('●') : yellow('●')} ${bold(f.kind)} ${dim(f.where)}\n    ${f.evidence}\n    ${cyan('→')} ${f.suggestion}`);
         for (const s of r.strengths) say(green(`  + ${s}`));
-        if (!r.mechanical.length && !r.findings.length) say(green('No problems found in these scene cards.'));
+        if (!r.mechanical.length && !r.findings.length) say(green('В планах сцен проблем не найдено.'));
         say(dim(`\nWritten to reports/critique-cards-${r.chapter}.json`));
         return;
       }
@@ -548,25 +548,25 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   intent: {
-    help: 'intent   Interview: answer a few questions, approve the intent',
+    help: "intent   Ответить на уточняющие вопросы и утвердить замысел",
     async run() {
       const e = openEngine();
-      const premise = (flags.premise as string) ?? (e.store.project.intent.premise || (await ask('Your premise, in a paragraph:\n>')));
-      say(dim('Thinking about what to ask…'));
+      const premise = (flags.premise as string) ?? (e.store.project.intent.premise || (await ask('Опишите замысел одним абзацем:\n>')));
+      say(dim('Подготовка вопросов…'));
       const q = await e.pipeline.interview(premise);
       const answers: { question: string; answer: string }[] = [];
       for (const question of q.questions) answers.push({ question, answer: await ask(`\n${bold(question)}\n>`) });
       const r = q.intent ? q : await e.pipeline.interview(premise, answers);
       say(`\n${bold('Intent')}\n${YAML.stringify(r.intent)}`);
-      if (await confirm('Approve this intent?')) {
+      if (await confirm('Утвердить замысел?')) {
         await e.pipeline.approveIntent(r.intent!);
-        say(green('✓ Intent approved.') + ` Next: ${cyan('quillgon plan')}`);
+        say(green('✓ Замысел утверждён.') + ` Далее: ${cyan('quillgon plan')}`);
       }
     },
   },
 
   plan: {
-    help: 'plan [--pick N]   Plot points (pin, propose, accept) then three structure alternatives',
+    help: "plan [--pick N]   Зафиксировать сюжетные повороты и выбрать один из трёх вариантов структуры",
     async run() {
       const e = openEngine();
       const pl = e.pipeline;
@@ -575,20 +575,20 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
       if (['idea', 'intent', 'plot-points'].includes(p.book.stage)) {
         say(bold('Plot points'));
         while (!yes) {
-          const d = await ask('Pin an event that must happen (blank to continue):');
+          const d = await ask('Зафиксируйте обязательное событие (пусто — продолжить):');
           if (!d) break;
-          const act = Number(await ask('  Which act?', '1'));
+          const act = Number(await ask('  В каком акте?', '1'));
           const pp = pl.pinPlotPoint({ description: d, position: { act } });
           say(green(`  pinned ${pp.id}`));
         }
-        say(dim('Proposing turning points…'));
+        say(dim('Подготовка поворотных моментов…'));
         const { created, needs_decision } = await pl.proposePlotPoints();
         for (const id of created) {
           const pp = e.store.project.plotPoints.get(id)!;
           say(`\n${bold(pp.title || pp.id)} ${dim(`act ${pp.position.act ?? '?'}`)}\n${pp.description}`);
-          const a = (await decide('[a]ccept, [r]eject, [e]dit?', 'a')).toLowerCase();
+          const a = (await decide('[a] принять, [r] отклонить, [e] изменить?', 'a')).toLowerCase();
           if (a.startsWith('r')) pl.rejectPlotPoint(id);
-          else if (a.startsWith('e')) pl.acceptPlotPoint(id, { description: await ask('  New description:', pp.description) });
+          else if (a.startsWith('e')) pl.acceptPlotPoint(id, { description: await ask('  Новое описание:', pp.description) });
           else pl.acceptPlotPoint(id);
         }
         for (const n of needs_decision) say(yellow(`  ? ${n}`));
@@ -602,13 +602,13 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
             say(`\n${cyan(`[${i}]`)} ${bold(a.label)} ${dim(a.kind)}\n${a.rationale}`);
             for (const act of a.acts) say(`    ${act.title}: ${act.chapters.map((c) => c.title).join(' · ')}`);
           });
-          const pick = (flags.pick as string) ?? (await decide('\nPick one (number), or [m]ore:', '0'));
+          const pick = (flags.pick as string) ?? (await decide('\nВыберите номер или [m] — ещё варианты:', '0'));
           if (pick.startsWith('m')) {
             alts = await pl.proposeStructures({ more: true });
             continue;
           }
           const alt = await pl.pickStructure(Number(pick));
-          say(green(`✓ Structure: ${alt.label}.`) + ` Next: ${cyan('quillgon cards all')}`);
+          say(green(`✓ Structure: ${alt.label}.`) + ` Далее: ${cyan('quillgon cards all')}`);
           break;
         }
       }
@@ -616,7 +616,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   cards: {
-    help: 'cards <chapter|all> [--default]   Two beat sequences per chapter; pick one',
+    help: "cards <chapter|all> [--default]   Выбрать один из двух вариантов плана сцен для главы",
     async run() {
       const e = openEngine();
       const pl = e.pipeline;
@@ -633,7 +633,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
           say(`\n${cyan(`[${i}]`)} ${bold(a.label)} ${dim(a.kind)} — ${a.rationale}`);
           for (const card of a.cards) say(`    ${card.id} ${bold(card.title)} ${dim(`(${card.pov} @ ${card.location})`)}\n      ${card.beats.join(' → ')}`);
         });
-        const pick = (await decide('Pick (number), or [d]efault for all remaining:', '0')).toLowerCase();
+        const pick = (await decide('Выберите номер или [d] — по умолчанию для остальных:', '0')).toLowerCase();
         if (pick.startsWith('d')) {
           await pl.pickCards(ch.id, 0);
           await pl.defaultCards(progress);
@@ -641,12 +641,12 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         }
         await pl.pickCards(ch.id, Number(pick));
       }
-      say(green('✓ Cards written.') + ` Next: ${cyan('quillgon write all')}`);
+      say(green('✓ Планы сцен записаны.') + ` Далее: ${cyan('quillgon write all')}`);
     },
   },
 
   write: {
-    help: 'write <scene|chapter|all> [--drafts N]   Write prose (writer, then line edit and extraction side by side). --drafts writes N versions of one scene and keeps the best',
+    help: "write <scene|chapter|all> [--drafts N]   Написать текст, затем выполнить литературную правку и извлечение фактов. --drafts создаёт N вариантов сцены и выбирает лучший",
     async run() {
       const e = openEngine();
       const t = args[0] ?? 'all';
@@ -661,13 +661,13 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
       };
       if (e.store.project.scenes.has(t)) return report(await pl.writeScene(t, { progress, ...(flags.drafts ? { drafts: Math.min(4, Math.max(1, Number(flags.drafts) || 1)) } : {}) }));
       const chapters = t === 'all' ? pl.chapters() : pl.chapters().filter((c) => c.id === t);
-      if (!chapters.length) throw new Error(`no scene or chapter "${t}"`);
+      if (!chapters.length) throw new Error(`нет сцены или главы "${t}"`);
       for (const ch of chapters) for (const r of await pl.writeChapter(ch.id, { progress })) report(r);
     },
   },
 
   sync: {
-    help: 'sync   Reconciliation state of every scene',
+    help: "sync   Состояние согласованности каждой сцены",
     run() {
       const store = GraphStore.open(projectDir(), { noIndex: true });
       for (const [id, s] of store.sync()) say(`${id.padEnd(6)} ${s.state === 'in_sync' ? green(s.state) : s.state === 'conflict' ? red(s.state) : yellow(s.state)}`);
@@ -675,28 +675,28 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   extract: {
-    help: 'extract <scene>   Read an edited scene back into the graph ("your edit changed these facts")',
+    help: "extract <scene>   Извлечь факты из изменённой сцены и обновить граф сюжета",
     async run() {
       const e = openEngine();
       const id = args[0];
       const r = await e.pipeline.reconcileProseEdit(id);
       for (const message of r.extraction.unattributed ?? []) say(yellow(message));
-      if (r.presentationOnly) return say(green('✓ Wording only: nothing in the graph changed.'));
-      say(bold('Your edit changed these facts:'));
+      if (r.presentationOnly) return say(green('✓ Только формулировки: граф не изменился.'));
+      say(bold('Ваша правка изменила следующие факты:'));
       for (const f of r.extraction.diff.removed) say(red(`  - ${f.subject} ${f.predicate} ${f.object}`));
       for (const f of r.extraction.diff.added) say(green(`  + ${f.subject} ${f.predicate} ${f.object}`));
-      if (!(await confirm('Update the card to match and ripple the change through the book?'))) return;
+      if (!(await confirm('Обновить план сцены и распространить изменения по книге?'))) return;
       const change = e.pipeline.acceptProseFacts(id);
       await rippleLoop(e, await e.startRipple(change));
     },
   },
 
   impact: {
-    help: 'impact <entity>   Preview what a change would touch (no model calls)',
+    help: "impact <entity>   Просмотреть последствия изменения без вызовов ИИ",
     async run() {
       const e = openEngine();
       const change = await editEntity(e, args[0], false);
-      if (!change) return say(dim('No change.'));
+      if (!change) return say(dim('Без изменений.'));
       const r = analyseImpact(e.store.project, change, e.store.index);
       say(bold(r.description));
       showImpact(r.impacts, e.store.book.ripple.hop_limit);
@@ -705,22 +705,22 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   change: {
-    help: 'change <entity>   Edit in $EDITOR, review impact, ripple it through (scene:s04, state:mara@s04, thread:x, plot:x, character:x, structure)',
+    help: "change <entity>   Изменить в $EDITOR, проверить последствия и распространить правки (scene:s04, state:mara@s04, thread:x, plot:x, character:x, structure)",
     async run() {
       const e = openEngine();
       const change = await editEntity(e, args[0], true);
-      if (!change) return say(dim('No change.'));
+      if (!change) return say(dim('Без изменений.'));
       const r = analyseImpact(e.store.project, change, e.store.index);
       say(bold(r.description));
       showImpact(r.impacts, e.store.book.ripple.hop_limit);
       if (!r.impacts.length) return void (await e.store.commit(`Edit: ${r.description}`));
-      if (!(await confirm('\nStart the ripple?'))) return void (await e.store.commit(`Edit: ${r.description}`));
+      if (!(await confirm('\nНачать связанные изменения?'))) return void (await e.store.commit(`Edit: ${r.description}`));
       await rippleLoop(e, await e.startRipple(change));
     },
   },
 
   ripple: {
-    help: 'ripple [revert|abandon|list]   Continue the ripple in progress',
+    help: "ripple [revert|abandon|list]   Продолжить, отменить или просмотреть связанные изменения",
     async run() {
       const e = openEngine();
       if (args[0] === 'list') {
@@ -728,23 +728,23 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         return;
       }
       const r = e.ripple(flags.id as string | undefined);
-      if (!r) return say(dim('No ripple in progress.'));
-      if (args[0] === 'revert') return void (await r.revert(), say(green('✓ Reverted.')));
-      if (args[0] === 'abandon') return void (r.abandon(), say('Abandoned.'));
+      if (!r) return say(dim('Нет активных связанных изменений.'));
+      if (args[0] === 'revert') return void (await r.revert(), say(green('✓ Отменено.')));
+      if (args[0] === 'abandon') return void (r.abandon(), say('Прервано.'));
       await rippleLoop(e, r);
     },
   },
 
   discover: {
-    help: 'discover suggest|show|use|discard|off [--focus "…"] [--budget 1]   Try pivotal pages before plotting.',
+    help: "discover suggest|show|use|discard|off [--focus \"…\"] [--budget 1]   Попробовать ключевые сцены до планирования сюжета",
     run: () => discoveryCommand('discovery'),
   },
   prepare: {
-    help: 'prepare suggest|show|use|discard|off [--focus "…"] [--budget 1]   Link earlier experiences to later decisions.',
+    help: "prepare suggest|show|use|discard|off [--focus \"…\"] [--budget 1]   Связать ранние события с последующими решениями",
     run: () => discoveryCommand('preparation'),
   },
   reshape: {
-    help: 'reshape plan|endings|stop|resume|preview|status|pages|inspect|compare|panel|accept|discard   Plan with --scenes 6 --budget 3 [--focus "…"] [--no-polish]. List endings, then stop <id> for an exact cut. Use preview --from SCENE to revise generated pages.',
+    help: "reshape plan|endings|stop|resume|preview|status|pages|inspect|compare|panel|accept|discard   Планировать с --scenes 6 --budget 3 [--focus \"…\"] [--no-polish]. endings — варианты финала; stop <id> — точное сокращение. preview --from SCENE — переработка с выбранной сцены",
     async run() {
       const { reshape } = openEngine();
       const action = args[0] ?? 'status';
@@ -757,7 +757,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         return say('Choose with quillgon reshape stop <id> [--outcome "…"] [--beats file.json] [--budget 3]. No model calls until preview.');
       }
       if (action === 'stop') {
-        if (!args[1]) throw new Error('Choose a stopping point with quillgon reshape endings.');
+        if (!args[1]) throw new Error('Выберите точку завершения через quillgon reshape endings.');
         const beats = typeof flags.beats === 'string' ? JSON.parse(fs.readFileSync(flags.beats, 'utf8')) : undefined;
         session = reshape.endHere({ id: args[1], beats, outcome: flags.outcome === undefined ? undefined : String(flags.outcome) }, Number(flags.budget ?? 3));
       } else if (action === 'plan') {
@@ -767,11 +767,11 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         }, report);
       } else if (!session) {
         if (action === 'status') return say(flags.json ? 'null' : 'No structural proposal yet. Run quillgon reshape plan.');
-        throw new Error('Run quillgon reshape plan first.');
+        throw new Error('Сначала выполните quillgon reshape plan.');
       } else if (action === 'discard') {
-        if (!yes && !(await confirm('Discard this structural proposal and preview?', false))) return;
+        if (!yes && !(await confirm('Отклонить предложение по структуре и предпросмотр?', false))) return;
         reshape.discard(session.id);
-        return say(flags.json ? '{"discarded":true}' : 'Manuscript unchanged.');
+        return say(flags.json ? '{"discarded":true}' : 'Рукопись не изменена.');
       } else if (action === 'resume') {
         session = await reshape.resumePlan(session.id, report);
       } else if (action === 'preview') {
@@ -780,7 +780,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         session = await reshape.preview(session.id, String(flags.notes ?? session.work?.notes ?? session.preview?.notes ?? ''), report, retry);
       } else if (action !== 'status') {
         const { id, preview } = session;
-        if (!preview) throw new Error('Run quillgon reshape preview first.');
+        if (!preview) throw new Error('Сначала выполните quillgon reshape preview.');
         if (action === 'pages') {
           const books = reshape.pages(id, preview.id);
           return say(flags.json ? JSON.stringify(books) : books.alternative);
@@ -790,9 +790,9 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
           return say(flags.json ? JSON.stringify(result) : 'Private reading panel saved in ' + result.dir);
         }
         if (action === 'accept') {
-          if (!yes && !(await confirm('Save the complete alternative and archive the cuts?', false))) return;
+          if (!yes && !(await confirm('Сохранить альтернативу и архивировать удалённые фрагменты?', false))) return;
           const result = await reshape.accept(id, preview.id, !!flags.acknowledge);
-          return say(flags.json ? JSON.stringify(result) : green('Saved the structural draft.'));
+          return say(flags.json ? JSON.stringify(result) : green('Черновик структуры сохранён.'));
         }
         if (action === 'inspect') session = await reshape.inspect(id, preview.id, report);
         else if (action === 'compare') session = await reshape.compare(id, preview.id, report);
@@ -834,7 +834,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   compose: {
-    help: 'compose suggest|show|use|off   Review a voice and scene notes for a planned novel. Only suggest uses a model.',
+    help: "compose suggest|show|use|off   Подобрать голос и заметки для сцен. Только suggest вызывает модель",
     async run() {
       const action = args[0] ?? 'show';
       const { editor, store } = openEngine();
@@ -859,7 +859,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   edit: {
-    help: 'edit plan|preview|status|panel|score|accept|discard   Review a linked second draft. Plan with --scenes 5 --budget 1 --focus "…" [--relationships|--resistance], preview with --choose 1,2 --notes "…".\n        edit panel --against <second book> --out <new folder> [--focus "…"]   Compare two complete books offline.',
+    help: "edit plan|preview|status|panel|score|accept|discard   Проверить второй черновик. План: --scenes 5 --budget 1 --focus \"…\" [--relationships|--resistance]; предпросмотр: --choose 1,2 --notes \"…\".\n        edit panel --against <second book> --out <new folder> [--focus \"…\"]   Сравнить две книги",
     async run() {
       const action = args[0] ?? 'status';
       if (action === 'score') {
@@ -904,7 +904,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
       } else if (action === 'discard') {
         if (!yes && !(await confirm('Discard the letter and its preview?', false))) return;
         editor.discard(s.id);
-        return say(flags.json ? '{"discarded":true}' : 'Manuscript unchanged.');
+        return say(flags.json ? '{"discarded":true}' : 'Рукопись не изменена.');
       } else if (action === 'accept') {
         if (!s.preview) throw new Error('Prepare a preview first.');
         if (!yes && !(await confirm(`Save ${s.preview.edits.map((e) => e.scene).join(', ')} together?`, false))) return;
@@ -944,7 +944,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   read: {
-    help: 'read [--act act-1] [--outline]   Simulated first reader: engagement, confusion, predictions, twist fairness',
+    help: "read [--act act-1] [--outline]   Пробное чтение: интерес, неясности, предсказания, обоснованность поворотов",
     async run() {
       const e = openEngine();
       const r = await e.reader({ act: flags.act as string | undefined, mode: flags.outline ? 'outline' : 'prose', progress });
@@ -963,7 +963,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   check: {
-    help: 'check [--mechanical]   Continuity checks (mechanical, plus model on changed pairs)',
+    help: "check [--mechanical]   Проверить согласованность (механически и, без флага, моделью для изменённых пар сцен)",
     async run() {
       if (flags.mechanical) {
         const p = loadProject(projectDir()).project;
@@ -981,7 +981,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   doctor: {
-    help: 'doctor [--fix] [--days N]   How the system is doing: failed, lowered and slow model calls, its own repairs and fixes, and anything the rules would still repair (--fix applies it)',
+    help: "doctor [--fix] [--days N]   Диагностика ошибок, замедлений, исправлений и проблем проекта. --fix применяет исправления",
     async run() {
       const store = GraphStore.open(projectDir(), { noIndex: true });
       const h = bookHealth(store, { days: Number(flags.days) || 7 });
@@ -1011,7 +1011,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   voice: {
-    help: 'voice   Repetition, overused openers, indistinguishable voices, banned patterns',
+    help: "voice   Проверить повторы, однотипные начала, голоса персонажей и запрещённые фразы",
     run() {
       const e = openEngine();
       const r = e.voice();
@@ -1024,17 +1024,17 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   estimate: {
-    help: 'estimate   Price a full first draft before writing',
+    help: "estimate   Оценить расход на первый черновик до написания",
     run() {
       const e = openEngine();
       const r = e.estimate();
       for (const l of r.lines) say(`  ${l.stage.padEnd(40)} ${dim(l.model.padEnd(20))} ${String(l.calls).padStart(4)} calls  $${l.cost_usd.toFixed(2)}`);
-      say(bold(`  Total ≈ $${r.total_usd.toFixed(2)}`) + dim(e.store.book.kind === 'screenplay' ? ` for ${r.scenes_to_write} scenes` : ` for ${r.scenes_to_write} scenes (~${r.words_to_write.toLocaleString('en')} words)`));
+      say(bold(`  Total ≈ $${r.total_usd.toFixed(2)}`) + dim(e.store.book.kind === 'screenplay' ? ` for ${r.scenes_to_write} scenes` : ` for ${r.scenes_to_write} scenes (~${r.words_to_write.toLocaleString('ru-RU')} words)`));
     },
   },
 
   costs: {
-    help: 'costs   What has been spent so far, and where the waiting went (reports/costs.jsonl)',
+    help: "costs   Показать расход токенов, оценку стоимости и длительность вызовов (reports/costs.jsonl)",
     run() {
       const store = GraphStore.open(projectDir(), { noIndex: true });
       const s = costSummary(store);
@@ -1045,7 +1045,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   export: {
-    help: 'export [--format md|docx|epub or pdf|fountain|fdx for scripts]   Export the manuscript (docx/epub need Pandoc)',
+    help: "export [--format md|docx|epub or pdf|fountain|fdx for scripts]   Экспортировать рукопись (для docx/epub требуется Pandoc)",
     async run() {
       const { exportManuscript, exportScreenplay, isFilmFormat } = await import('@quillgon/server');
       const store = GraphStore.open(projectDir(), { noIndex: true });
@@ -1064,7 +1064,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   log: {
-    help: 'log   History (every accepted change is a commit)',
+    help: "log   История сохранённых изменений",
     async run() {
       const store = GraphStore.open(projectDir(), { noIndex: true });
       for (const c of await store.repo.log(Number(flags.n) || 30)) say(`${dim(c.hash.slice(0, 7))} ${c.date.slice(0, 16).replace('T', ' ')}  ${c.message}`);
@@ -1072,7 +1072,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   branch: {
-    help: 'branch [name|switch <name>|merge <name>|delete <name>]   "What if" branches',
+    help: "branch [name|switch <name>|merge <name>|delete <name>]   Управление альтернативными вариантами",
     async run() {
       const store = GraphStore.open(projectDir(), { noIndex: true });
       const [a, b] = args;
@@ -1087,7 +1087,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   eval: {
-    help: 'eval [--offline|--codex] [--limit N] [--only a,b] [--all-scenes]   Run the frozen premise set (evals/premises.yaml) and score it\n        eval compare <runA> <runB> [--offline|--codex]   Judge run B\'s key scenes against run A\'s, both ways\n        eval calibrate export <runA> <runB> [--out dir] [--controls dir]   Write blind pairs for you to label\n        eval calibrate score <dir> [--offline|--codex]   Score the judge against your labels',
+    help: "eval [--offline|--codex] [--limit N] [--only a,b] [--all-scenes]   Оценить фиксированные тестовые замыслы (evals/premises.yaml).\n        eval compare <runA> <runB> [--offline|--codex]   Сравнить ключевые сцены в обоих порядках.\n        eval calibrate export <runA> <runB> [--controls dir]   Экспортировать пары для ручной оценки.\n        eval calibrate score <dir> [--offline|--codex]   Оценить согласие судьи с вашими оценками",
     async run() {
       const { runEval, compareRuns, loadPremises, exportCalibration, scoreCalibrationDir } = await import('./eval.js');
       const here = path.dirname(fileURLToPath(import.meta.url));
@@ -1156,7 +1156,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   'eval-life': {
-    help: 'eval-life [--offline|--codex] [--limit N] [--only a,b] [--sessions N] [--turns N]   Interview the frozen lives (evals/lives.yaml) and score the ghostwriter',
+    help: "eval-life [--offline|--codex] [--limit N] [--only a,b] [--sessions N] [--turns N]   Провести тестовые интервью и оценить литературного помощника",
     async run() {
       const { runLifeEvals } = await import('./eval-life.js');
       const { loadLives } = await import('@quillgon/core');
@@ -1187,7 +1187,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   serve: {
-    help: 'serve [--port 4317]   Run the local API (and the UI if built)',
+    help: "serve [--port 4317]   Запустить локальный API и интерфейс, если он собран",
     async run() {
       const { NovelServer } = await import('@quillgon/server');
       const here = path.dirname(fileURLToPath(import.meta.url));
