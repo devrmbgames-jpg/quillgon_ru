@@ -9,10 +9,14 @@ import { WritingSettings } from './writing-settings';
 import { StyleSettings } from './style-settings';
 import { ApiKeyCard } from '../components/api-key';
 import { VoiceSettings } from './voice-settings';
+import { NarratorSettings } from './narrator-settings';
+import { useDraft } from '../hooks/use-draft';
+import { useUnsavedChanges } from '../lib/unsaved';
 import { BASE_MODELS, CODEX_MODELS, DEFAULT_AGENT_EFFORT, DEFAULT_AGENT_TIERS, HYBRID_E, modelForTier, bookLanguage } from '@quillgon/core/schemas';
 
 const TABS = [
   { id: 'book', label: 'Книга', icon: BookOpen },
+  { id: 'narrator', label: 'Рассказчик', icon: ScrollText },
   { id: 'models', label: 'ИИ и расход', icon: Cpu },
   { id: 'writing', label: 'Написание', icon: ScrollText },
   { id: 'style', label: 'Стиль', icon: Type },
@@ -25,7 +29,7 @@ export function SettingsView({ tab }: { tab?: string }) {
   const { project: p, go } = useApp();
   const tabs = TABS.filter((t) => p?.film
     ? ['models', 'prompts', 'appearance'].includes(t.id)
-    : t.id !== 'writing' || p?.book.kind === 'novel');
+    : !['writing', 'narrator'].includes(t.id) || p?.book.kind === 'novel');
   const current = tabs.some((t) => t.id === tab) ? tab! : tabs[0].id;
   if (!p) return null;
   return (
@@ -46,7 +50,8 @@ export function SettingsView({ tab }: { tab?: string }) {
             ))}
           </nav>
           <div>
-            {current === 'book' && <BookSettings />}
+            {current === 'book' && <BookSettings key={p.dir + ':' + p.branches.current} />}
+            {current === 'narrator' && <NarratorSettings key={p.dir + ':' + p.branches.current} />}
             {current === 'models' && <ModelSettings />}
             {current === 'writing' && <WritingSettings key={p.dir} />}
             {current === 'style' && <StyleSettings />}
@@ -75,10 +80,10 @@ function useSaver() {
 }
 
 function BookSettings() {
-  const { project: p } = useApp();
+  const { project: p, go } = useApp();
   const save = useSaver();
-  const [b, setB] = useState<Book>(p!.book);
-  useEffect(() => setB(p!.book), [p!.book]);
+  const { value: b, set: setB, dirty } = useDraft<Book>(p!.book);
+  useUnsavedChanges(dirty, 'настройки книги');
   return (
     <div className="stack lg">
       <div className="card stack lg">
@@ -130,10 +135,13 @@ function BookSettings() {
               </select>
             </Field>
           </div>
-          <Field label="Профиль рассказчика" hint="Свободно опишите голос, знания, степень надёжности, отношение к героям и способ смены POV. В режиме «Авторская перспектива» описание определяет повествование.">
+          <Field label="Дополнительные инструкции рассказчика" hint="Короткие правила в book.yaml. Основной развёрнутый профиль narrator.md редактируется на вкладке «Рассказчик». Не дублируйте правила в обоих местах.">
             <textarea className="textarea" rows={8} maxLength={8000} value={b.narration?.profile ?? ''} onChange={(e) => setB({ ...b, narration: { ...b.narration, profile: e.target.value } })} placeholder="Рассказчик, его голос, ограничения, правила повествования…" />
           </Field>
-          <label className="row"><input type="checkbox" checked={b.narration?.narrator_profile === 'narrator.md'} onChange={(e) => setB({ ...b, narration: { ...b.narration, narrator_profile: e.target.checked ? 'narrator.md' : undefined } })} /> Дополнительно использовать narrator.md из папки книги</label>
+          <div className="row">
+            <Button icon={<ScrollText />} onClick={() => go('settings', 'narrator')}>Редактировать narrator.md</Button>
+            <span className="muted">{p!.book.narration?.narrator_profile === 'narrator.md' ? 'Профиль подключён' : 'Профиль не подключён'}</span>
+          </div>
         </>}
         {bookLanguage(b) === 'ru-RU' && <>
           <div className="section-title">Русская орфография и оформление</div>

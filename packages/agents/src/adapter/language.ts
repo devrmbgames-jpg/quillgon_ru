@@ -1,6 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { bookLanguage, preserveBookPunctuation, type Book } from '@quillgon/core';
+import { bookLanguage, preserveBookPunctuation, readNarratorProfile, NARRATOR_MAX_CHARS, type Book } from '@quillgon/core';
 
 /** Keep the author contract separate from manuscript evidence and the output schema. */
 export function bookSystem(system: string, book: Book, projectDir?: string): string {
@@ -42,18 +40,11 @@ export function bookSystem(system: string, book: Book, projectDir?: string): str
     if (n?.allow_pov_switch && n.allow_pov_switch !== 'custom') lines.push('Perspective shifts allowed only at: ' + n.allow_pov_switch + '.');
     if (n?.profile?.trim()) lines.push(n.profile.trim());
     if (n?.narrator_profile && projectDir) {
-      // The schema admits exactly narrator.md, not arbitrary paths.
-      const file = path.join(projectDir, 'narrator.md');
-      try {
-        const stat = fs.lstatSync(file);
-        if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 64 * 1024) throw new Error('Недопустимый файл narrator.md');
-        const content = fs.readFileSync(file, 'utf8').trim();
-        if (content.length > 8000) throw new Error('Сократите narrator.md до 8000 символов.');
-        if (content) lines.push('Author’s narrator profile:\n' + content);
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('Создайте narrator.md в папке книги или отключите этот профиль в настройках.');
-        throw e;
-      }
+      const raw = readNarratorProfile(projectDir);
+      if (raw === null) throw new Error('Создайте narrator.md в настройках рассказчика или отключите этот профиль.');
+      if (raw.length > NARRATOR_MAX_CHARS) throw new Error('Сократите narrator.md до ' + NARRATOR_MAX_CHARS + ' символов.');
+      const content = raw.trim();
+      if (content) lines.push('Author’s narrator profile:\n' + content);
     }
   }
   return lines.length ? system + '\n\n' + lines.join('\n') : system;

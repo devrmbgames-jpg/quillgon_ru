@@ -28,6 +28,9 @@ import {
   recordEdit,
   Ripple,
   runStyleCheck,
+  readNarratorProfile,
+  NARRATOR_FILE,
+  NARRATOR_MAX_CHARS,
   runOrthographyCheck,
   suggestRules,
   suggestSheet,
@@ -924,6 +927,36 @@ export class NovelServer {
       if (film && mode !== suiteMode(store)) server.engine = new Engine(store, createSuite(store));
       await store.commit('Edit book settings');
       return { ok: true };
+    });
+    // The path is fixed within the currently open book. Compare the loaded revision
+    // before saving so external editors and what-if switches cannot lose changes.
+    r('GET', '/api/narrator', async ({ engine }) => {
+      const { store } = engine;
+      if (store.book.kind !== 'novel') throw new HttpError(409, 'Профиль рассказчика доступен для романа.');
+      return {
+        dir: store.dir, branch: await store.repo.currentBranch(),
+        text: readNarratorProfile(store.dir),
+        enabled: store.book.narration?.narrator_profile === NARRATOR_FILE,
+        maxChars: NARRATOR_MAX_CHARS,
+      };
+    });
+    r('PUT', '/api/narrator', async ({ engine, server, body }) => {
+      const { store } = engine;
+      if (store.book.kind !== 'novel') throw new HttpError(409, 'Профиль рассказчика доступен для романа.');
+      if (typeof body.text !== 'string' || body.text.length > NARRATOR_MAX_CHARS || typeof body.enabled !== 'boolean'
+          || (body.expectedText !== null && typeof body.expectedText !== 'string') || typeof body.expectedEnabled !== 'boolean') {
+        throw new HttpError(400, 'Некорректный профиль рассказчика.');
+      }
+      const branch = await store.repo.currentBranch();
+      server.assertIdle('сохранить профиль рассказчика');
+      if (server.engine !== engine || body.dir !== store.dir || body.branch !== branch) throw new HttpError(409, 'Книга или ветка изменилась. Перечитайте профиль.');
+      const enabled = store.book.narration?.narrator_profile === NARRATOR_FILE;
+      if (body.expectedText !== readNarratorProfile(store.dir) || body.expectedEnabled !== enabled) {
+        throw new HttpError(409, 'Профиль был изменён в другом редакторе. Скопируйте свои правки и перечитайте файл.');
+      }
+      const saved = store.saveNarrator(body.text, body.enabled);
+      await store.commit('Edit narrator profile', { files: enabled === body.enabled ? [NARRATOR_FILE] : [NARRATOR_FILE, paths.book] });
+      return { dir: store.dir, branch, ...saved, maxChars: NARRATOR_MAX_CHARS };
     });
     r('PUT', '/api/style', async ({ engine, body }) => (engine.store.saveStyle(body), await engine.store.commit('Edit style'), { ok: true }));
     r('POST', '/api/commit', async ({ engine, body }) => ({ hash: await engine.store.commit(body.message || 'Checkpoint') }));

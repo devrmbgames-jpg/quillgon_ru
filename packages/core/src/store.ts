@@ -46,6 +46,7 @@ import { cardHash, proseHash, projectSync, sceneSync } from './sync.js';
 import { parseBannedPatterns } from './style.js';
 import { preserveBookPunctuation } from './schemas/index.js';
 import { timestamp, toYaml, wordCount } from './util.js';
+import { NARRATOR_FILE, NARRATOR_MAX_CHARS, readNarratorProfile } from './narrator.js';
 
 export interface OpenOptions {
   /** Use an in-memory index instead of .engine/index.sqlite (tests). */
@@ -714,6 +715,26 @@ export class GraphStore {
   /** Files written and not yet committed. */
   uncommitted(): string[] {
     return [...this.dirty.keys()];
+  }
+
+  // --------------------------------------------------------------- narrator
+
+  /** Save the book's actual narrator.md, independently of the inline narration.profile. */
+  saveNarrator(text: string, enabled: boolean) {
+    if (this.project.book.kind !== 'novel' || this.staged) throw new Error('Профиль рассказчика доступен только в открытом романе.');
+    if (typeof text !== 'string' || text.length > NARRATOR_MAX_CHARS) throw new Error('Профиль рассказчика должен содержать не более ' + NARRATOR_MAX_CHARS + ' символов.');
+    if (typeof enabled !== 'boolean') throw new Error('Укажите, используется ли профиль рассказчика.');
+    // Check the existing file before writing; never follow a symbolic link.
+    const previous = readNarratorProfile(this.dir);
+    const narration = { ...this.book.narration };
+    if (enabled) narration.narrator_profile = NARRATOR_FILE;
+    else delete narration.narrator_profile;
+    const next = parseOrThrow(Book, { ...this.book, narration }, paths.book);
+    const toggled = enabled !== (this.book.narration?.narrator_profile === NARRATOR_FILE);
+    if (previous !== text) this.write(NARRATOR_FILE, text);
+    if (toggled) this.saveBook(next);
+    if (previous !== text) this.emit({ type: 'changed', entity: 'narrator' });
+    return { text, enabled };
   }
 
   // --------------------------------------------------------------- prompts
