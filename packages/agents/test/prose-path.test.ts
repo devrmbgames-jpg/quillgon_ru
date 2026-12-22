@@ -219,7 +219,7 @@ describe('planning in parallel', () => {
     const { store } = await fixtureEngine();
     const alt = (kind: string) => ({ alternative: { label: kind, kind, rationale: 'r', acts: [{ id: 'act-1', title: 'One', chapters: [{ id: 'ch-1', title: 'C', summary: 's', scene_count: 2 }] }], threads: [], characters: [{ bio: { id: 'mara', name: 'Mara' } }] }, needs_decision: ['q'] });
     const b = backend((req) => {
-      const kind = /kind "(\w+)"/.exec(req.messages[0].content)![1];
+      const kind = /вариант "(\w+)"/.exec(req.messages[0].content)![1];
       if (kind === 'wildcard') throw Object.assign(new Error('bad request'), { status: 400 });
       return JSON.stringify(alt(kind));
     });
@@ -272,7 +272,7 @@ describe('authored character context', () => {
     expect(prompt).toContain('AUTHOR PROFILE MARKER');
     expect(prompt).toContain('AUTHOR VOICE MARKER');
     expect(prompt).toContain('LINKED WORLD MARKER');
-    expect(prompt).toContain('Established knowledge at scene start (per character');
+    expect(prompt).toContain('Установленные знания каждого участника к началу сцены');
     expect(prompt).not.toContain('OFFSTAGE PROFILE MARKER');
     expect(prompt).not.toContain('HIDDEN CANON MARKER');
 
@@ -295,7 +295,7 @@ describe('authored character context', () => {
     expect(plan).toContain('AUTHOR PROFILE MARKER');
     expect(plan).toContain('OFFSTAGE PROFILE MARKER');
     expect(plan).toContain(secret.statement);
-    expect(plan).toContain('[private until revealed]');
+    expect(plan).toContain('[закрыто до раскрытия]');
 
     store.updateBook({ writing: { ...store.book.writing, use_character_profiles: false } });
     await suite.write(writerContext(store.project, 's03', null));
@@ -353,7 +353,7 @@ describe('blind novel reader context', () => {
     store.saveCard({ ...card, reveals: [...card.reveals, secret.id] });
     await runReader(store, agents);
     expect(questions[0]).toBeNull();
-    expect(questions[1]).toContain('If you noticed an actual revelation');
+    expect(questions[1]).toContain('Если заметил раскрытие');
     expect(questions.slice(1).every((q) => q === questions[1])).toBe(true);
     expect(questions.join(' ')).not.toContain(secret.statement);
   });

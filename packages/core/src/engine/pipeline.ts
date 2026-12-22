@@ -12,7 +12,7 @@ import type {
   StructureAlternative,
   StructureOutput,
 } from '../agents/contracts.js';
-import { Intent, SceneCard, type PipelineStage, type StateSnapshot } from '../schemas/index.js';
+import { bookLanguage, Intent, SceneCard, type PipelineStage, type StateSnapshot } from '../schemas/index.js';
 import type { GraphStore } from '../store.js';
 import { paths, sceneOrder } from '../project.js';
 import { canGenerate, cardHash, sceneSync } from '../sync.js';
@@ -362,7 +362,7 @@ export class Pipeline {
     let out = await this.agents.cards(input);
     // Cards that hand a choice back to the author, or stall, are sent back once with the
     // problems named. The better of the two attempts is kept; what is left is reported.
-    const problems = (o: CardsOutput) => o.alternatives.flatMap((a) => cardProblems(a.cards));
+    const problems = (o: CardsOutput) => bookLanguage(this.p.book) === 'ru-RU' ? [] : o.alternatives.flatMap((a) => cardProblems(a.cards));
     const first = problems(out);
     if (first.length) {
       const second = await this.agents.cards({ ...input, revise: revisionNotes(first) });
@@ -429,10 +429,10 @@ export class Pipeline {
   ): Promise<{ scene: string; reasons: string[]; changed: boolean; justification: string }[]> {
     const progress = opts.progress ?? (() => undefined);
     const order = sceneOrder(this.p);
-    const serious = [...critique.findings, ...(critique.mechanical ?? [])].filter((f) => f.severity === 'high' || f.severity === 'medium');
+    const serious = [...critique.findings, ...(bookLanguage(this.p.book) === 'ru-RU' ? [] : (critique.mechanical ?? []))].filter((f) => f.severity === 'high' || f.severity === 'medium');
     const reasons = new Map<string, string[]>();
     for (const f of serious) {
-      const text = `${f.kind}: ${f.evidence}${f.suggestion ? ` Suggested: ${f.suggestion}` : ''}`;
+      const text = `${f.kind}: ${f.evidence}${f.suggestion ? ` Предложение: ${f.suggestion}` : ''}`;
       // Only unwritten scenes: a written one would need its prose rewritten too, which is the author's ripple.
       for (const s of scenesIn(f.where, order, this.chapters()).filter((x) => !this.store.scene(x).prose)) reasons.set(s, [...(reasons.get(s) ?? []), text]);
     }
@@ -442,7 +442,7 @@ export class Pipeline {
       .slice(0, opts.maxScenes ?? 16)
       .sort((a, b) => order.indexOf(a) - order.indexOf(b));
     if (!targets.length) return [];
-    const change = 'A developmental edit of the whole plan found the problems listed under reasons, and this scene is part of them. Revise this card so that, in this scene, the problem is fixed: change events, not wording. Keep what other scenes rely on (what is revealed, who learns what) unless a reason requires otherwise.';
+    const change = 'Проверь замечания к этой сцене. При подтверждённой проблеме предложи минимально достаточную правку; если сцена выполняет авторскую задачу, верни no_change. Сохраняй опорные события, знания, раскрытия и зависимости остальных сцен.';
     let done = 0;
     progress('revise', `Revising ${targets.length} scene plan${targets.length === 1 ? '' : 's'} the review named`);
     const results = await mapLimit(targets, MODEL_CONCURRENCY, async (sid) => {
@@ -497,7 +497,7 @@ export class Pipeline {
     recheck: () => Promise<C>,
     opts: { rounds?: number; progress?: Progress } = {},
   ): Promise<{ critique: C; rounds: number; revisions: { scene: string; reasons: string[]; changed: boolean; justification: string }[] }> {
-    const serious = (c: C) => [...c.findings, ...(c.mechanical ?? [])].some((f) => f.severity === 'high' || f.severity === 'medium');
+    const serious = (c: C) => [...c.findings, ...(bookLanguage(this.p.book) === 'ru-RU' ? [] : (c.mechanical ?? []))].some((f) => f.severity === 'high' || f.severity === 'medium');
     let critique = first;
     let rounds = 0;
     const revisions: { scene: string; reasons: string[]; changed: boolean; justification: string }[] = [];
@@ -618,8 +618,8 @@ export class Pipeline {
       const t = await tournament(
         this.agents,
         {
-          task: `Drafts of the same scene, "${title}", written from the same scene card. Which would a good editor keep?`,
-          criteria: ['Follows the beats and lands the outcome', 'Closer to the reference voice', 'Plainer and more exact; nothing explained that the scene already shows', 'Dialogue that sounds like people talking, each in their own voice', 'Leaves the meaning to the reader'],
+          task: `Варианты одной сцены «${title}» по общей карточке. Какой лучше выполняет авторскую задачу?`,
+          criteria: ['Выполняет заданный результат и режим работы с планом', 'Соответствует авторскому голосу', 'Убедительная причинность, ясная география, точность и выразительность по задаче сцены', 'Естественный индивидуальный диалог', 'Литературный эффект и уместный темп'],
           reference: editingReference(this.p, 3000),
         },
         drafts.map((d) => d.prose),

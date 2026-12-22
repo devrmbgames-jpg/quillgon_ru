@@ -53,23 +53,23 @@ export function stripPromptNotes(system: string): string {
 
 /** The intent and its hard rules always go in the system prompt. */
 export function intentBlock(intent: Intent, book?: Pick<Book, 'kind' | 'life' | 'title'> & Partial<Pick<Book, 'genre'>>, opts: { notes?: boolean } = {}): string {
-  const lines = [book?.kind === 'screenplay' ? `# Film: ${book.title}` : '# This book'];
+  const lines = [book?.kind === 'screenplay' ? `# Фильм: ${book.title}` : '# Книга'];
   const life = book && isLifeBook(book);
-  if (book?.kind === 'screenplay' && book.genre) lines.push('Genre: ' + book.genre);
+  if (book?.kind === 'screenplay' && book.genre) lines.push('Жанр: ' + book.genre);
   if (life) {
-    lines.push(`A ${book.kind === 'memoir' ? 'memoir' : 'life story'}${book.title ? `, "${book.title}"` : ''}, written for ${book.life.audience === 'family' ? 'family and friends' : 'publication'}.`);
-    if (intent.premise) lines.push(`What it is really about: ${intent.premise}`);
-  } else if (intent.premise) lines.push(`Premise: ${intent.premise}`);
-  if (intent.themes.length) lines.push(`Themes: ${intent.themes.join('; ')}`);
-  if (intent.tone) lines.push(`Tone: ${intent.tone}`);
-  if (intent.ending_type) lines.push(`Ending: ${intent.ending_type}`);
+    lines.push(`${book.kind === 'memoir' ? 'Мемуары' : 'История жизни'}${book.title ? ` «${book.title}»` : ''}; аудитория: ${book.life.audience === 'family' ? 'семья и близкие' : 'публикация'}.`);
+    if (intent.premise) lines.push(`Главная тема: ${intent.premise}`);
+  } else if (intent.premise) lines.push(`Замысел: ${intent.premise}`);
+  if (intent.themes.length) lines.push(`Темы: ${intent.themes.join('; ')}`);
+  if (intent.tone) lines.push(`Тон: ${intent.tone}`);
+  if (intent.ending_type) lines.push(`Финал: ${intent.ending_type}`);
   if (intent.hard_rules.length) {
-    lines.push('', life ? '## Hard rules and topics off limits (never break these)' : '## Hard rules (never break these)');
+    lines.push('', life ? '## Авторские обязательства и закрытые темы' : '## Утверждённые авторские обязательства');
     for (const r of intent.hard_rules) lines.push(`- ${r}`);
   }
   // The author's own ideas and notes, for the agents that plan: options to build from, not rules.
   if (opts.notes && intent.notes.trim()) {
-    lines.push('', "## The author's notes and kept ideas", 'Ideas the author wants considered. They are not rules: use the strongest of them, and build scenes from them rather than leaving them out. Where a note is tentative ("possible", "may"), you may use it, change it or leave it.', '', intent.notes.trim());
+    lines.push('', '## Авторские заметки и идеи', 'Учитывай эти материалы при планировании. Различай согласованные решения, закреплённые опоры и пробные варианты; развивай конкретные события в пределах авторского замысла.', '', intent.notes.trim());
   }
   return lines.join('\n');
 }

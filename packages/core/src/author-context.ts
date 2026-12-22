@@ -9,8 +9,8 @@ export function usesCharacterProfiles(p: Project): boolean {
 
 function profile(bio: CharacterBio): string {
   const fields: [string, string][] = [
-    ['Role', bio.role], ['Aliases', bio.aliases.join(', ')], ['Goals', bio.goals.join('; ')],
-    ['Want', bio.want], ['Need', bio.need], ['Wound', bio.wound], ['False belief', bio.lie], ['Arc', bio.arc],
+    ['Роль', bio.role], ['Имена и псевдонимы', bio.aliases.join(', ')], ['Цели', bio.goals.join('; ')],
+    ['Желание', bio.want], ['Потребность', bio.need], ['Прошлый опыт', bio.wound], ['Заблуждение', bio.lie], ['Развитие', bio.arc],
   ];
   return [`### ${bio.name} (${bio.id})`, ...fields.filter(([, value]) => value.trim()).map(([label, value]) => `- ${label}: ${value}`), bio.background.trim()].filter(Boolean).join('\n');
 }
@@ -25,12 +25,12 @@ export function authorPlanningContext(p: Project, includeFacts = true, preserveC
     must: p.factGlossary.facts.filter((f) => f.characters?.length || f.locations?.length || f.private_until_revealed).map((f) => f.id),
   }) : [];
   return [
-    '## Existing author canon (binding, not a new story proposal)',
-    'Existing biographies are the source of character identity and behaviour. Reuse their ids; do not replace their traits, histories or goals with new inventions. Resolve conflicts in favour of the author. A private fact or a fact linked to a character is not automatically known to that character. Do not schedule a private revelation before an author-approved turning point; put unresolved choices in needs_decision.',
-    preserveCast && 'For the structure result, return character drafts only for new cast members; the application restores the existing cast and voice sheets. Reuse their ids everywhere.',
+    '## Утверждённый авторский канон',
+    'Биографии определяют характеры и мотивацию. Сохраняй их id и утверждённые сведения. При конфликте приоритет у автора. Привязка факта не означает знание персонажем. Раскрытия соответствуют авторскому плану; существенные открытые решения — в needs_decision.',
+    preserveCast && 'В результате структуры нужны карточки только новых персонажей; существующие биографии и голоса приложение сохранит. Используй прежние id.',
     ...cast.map((c) => profile(c.bio)),
-    facts.length && ['## Canon facts (including author-only secrets)', ...facts.map((f) => `- ${f.id}${f.private_until_revealed ? ' [private until revealed]' : ''}: ${f.statement}`)].join('\n'),
-    p.locations.locations.length && ['## Location descriptions', ...p.locations.locations.map((loc) => `- ${loc.id}: ${loc.name}${loc.description ? '. ' + loc.description : ''}`)].join('\n'),
+    facts.length && ['## Канон, включая закрытые авторские факты', ...facts.map((f) => `- ${f.id}${f.private_until_revealed ? ' [закрыто до раскрытия]' : ''}: ${f.statement}`)].join('\n'),
+    p.locations.locations.length && ['## Описания мест', ...p.locations.locations.map((loc) => `- ${loc.id}: ${loc.name}${loc.description ? '. ' + loc.description : ''}`)].join('\n'),
   ].filter(Boolean).join('\n\n');
 }
 
@@ -59,22 +59,22 @@ export function authorSceneContext(p: Project, card: SceneCard, opts: { voices?:
   });
   const location = p.locations.locations.find((l) => l.id === card.location);
   return [
-    '## Author profiles for this scene (binding, use only what is relevant)',
-    'These are background instructions and evidence, not prose to repeat. Respect the scene and each character’s actual knowledge. A role, biography or canon fact is not itself permission to reveal a secret or explain all the lore.',
+    '## Авторские карточки участников сцены',
+    'Используй нужные сведения для действий, восприятия и речи. Характер, биография и канон служат контекстом, а раскрытия и знания зависят от событий сцены.',
     ...cast.map((c) => [
       profile(c.bio),
-      opts.voices !== false && ['Voice and speech:',
+      opts.voices !== false && ['Речь:',
         ...c.voice.speech_patterns.map((v) => '- ' + v),
-        c.voice.sample_lines.length && 'Examples (cadence only, do not copy): ' + c.voice.sample_lines.join(' / '),
-        ...c.voice.avoid.map((v) => '- Avoid: ' + v),
+        c.voice.sample_lines.length && 'Примеры интонации: ' + c.voice.sample_lines.join(' / '),
+        ...c.voice.avoid.map((v) => '- Нехарактерно: ' + v),
         c.voice.notes.trim(),
       ].filter(Boolean).join('\n'),
     ].filter(Boolean).join('\n')),
-    location?.description && `## Location\n${location.name}: ${location.description}`,
-    facts.length && ['## Relevant canon facts (do not automatically reveal or attribute knowledge)', ...facts.map((f) => `- ${f.id}${f.private_until_revealed ? ' [restricted to planned knowledge/reveal]' : ''}: ${f.statement}`)].join('\n'),
+    location?.description && `## Место\n${location.name}: ${location.description}`,
+    facts.length && ['## Факты, относящиеся к сцене', ...facts.map((f) => `- ${f.id}${f.private_until_revealed ? ' [согласно знаниям и раскрытиям сцены]' : ''}: ${f.statement}`)].join('\n'),
     knowledge.length && [
-      '## Established knowledge at scene start (per character, not shared automatically)',
-      ...knowledge.map((entry) => `- ${entry.name} (${entry.id}): ${entry.knows.join(', ') || '(no tracked knowledge)'}`),
+      '## Установленные знания каждого участника к началу сцены',
+      ...knowledge.map((entry) => `- ${entry.name} (${entry.id}): ${entry.knows.join(', ') || '(нет записанных знаний)'}`),
     ].join('\n'),
   ].filter(Boolean).join('\n\n');
 }

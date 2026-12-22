@@ -161,24 +161,14 @@ export function ReaderReport() {
                   <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>Строгая шкала: 5 — добротная рукопись, 7 — готовность к публикации, 9 — книга, которую рекомендуют друзьям.</span>
                 </div>
                 <div className="stack">
-                  <p style={{ lineHeight: 1.55 }}>
-                    <span className="faint">Сильнее всего: </span>
-                    {report.verdict.strongest}
-                  </p>
-                  <p style={{ lineHeight: 1.55 }}>
-                    <span className="faint">Слабее всего: </span>
-                    {report.verdict.weakest}
-                  </p>
+                  {report.verdict.weakest && <p style={{ lineHeight: 1.55 }}><span className="faint">Главный недостаток: </span>{report.verdict.weakest}</p>}
                   {report.verdict.sag && report.verdict.sag.toLowerCase() !== 'none' && (
                     <p style={{ lineHeight: 1.55 }}>
                       <span className="faint">Где падает интерес: </span>
                       {report.verdict.sag}
                     </p>
                   )}
-                  <p style={{ lineHeight: 1.55 }}>
-                    <span className="faint">Финал: </span>
-                    {report.verdict.ending}
-                  </p>
+                  {report.verdict.ending && <p style={{ lineHeight: 1.55 }}><span className="faint">Замечания к финалу: </span>{report.verdict.ending}</p>}
                   {report.verdict.repetition.length > 0 && (
                     <div>
                       <span className="faint">Повторы:</span>

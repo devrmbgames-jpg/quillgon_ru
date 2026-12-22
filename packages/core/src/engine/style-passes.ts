@@ -137,21 +137,21 @@ export async function runStylePasses(
       const after = check(candidate.text);
       let kept = false;
       let why = '';
-      if (countWords(candidate.text) > countWords(text) * MAX_GROWTH) {
+      if (!russian && countWords(candidate.text) > countWords(text) * MAX_GROWTH) {
         why = 'the edit made the scene longer';
-      } else if (after.enforced < before.enforced) {
+      } else if (!russian && after.enforced < before.enforced) {
         kept = true;
         why = `fixed ${before.enforced - after.enforced} enforced issue(s)`;
-      } else if (after.enforced === before.enforced) {
+      } else if (after.enforced <= before.enforced) {
         progress('judge', 'Judging the edit against the original, both ways');
         const verdict = await judgeBothWays(agents, {
           task: russian ? 'Какая версия лучше соответствует авторскому голосу, русскому литературному языку и заданным правилам, не меняя события и смысл?' : 'Two versions of the same scene. Which would a good editor keep: the one that is plainer, more exact and closer to the reference voice, without changing what happens?',
           criteria: [
-            'Same events and facts',
-            'Closer to the reference voice',
+            'Сохранены события и факты',
+            'Соответствие авторскому голосу',
             russian ? 'Сохраняет авторские метафоры, ритм и оформление прямой речи; исправляет только реальные недостатки' : 'Plainer and more exact: fewer figures of speech, fewer stock phrases, nothing explained that the scene already shows',
-            'Specific rather than generic',
-            'Each character still sounds like themselves',
+            'Конкретность и ясность',
+            'Индивидуальность речи персонажей',
           ],
           a: text,
           b: candidate.text,

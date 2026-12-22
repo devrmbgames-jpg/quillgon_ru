@@ -142,7 +142,6 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
       {session && (
         <>
           {session.options.pass === 'resistance' && <div><strong>Решение на проверке</strong><p>{session.options.focus}</p></div>}
-          <div className="editor-strength"><strong>{session.options.pass ? 'Editorial reading' : 'Protect'}</strong><p>{session.letter.strengths}</p></div>
           {session.letter.repetitions.length > 0 && (
             <details className="advanced">
               <summary>Повторяющиеся приёмы в книге</summary>
@@ -195,7 +194,7 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
       {preview && review && !needsPreview && (
         <div className="stack editor-proposal">
           <h3>Предпросмотр</h3>
-          <p>{review.effect}</p>
+          {review.effect && <p>{review.effect}</p>}
           {review.remaining.map((r, i) => <p className="muted" key={i}>{r}</p>)}
           {preview.edits.map((e) => (
             <details key={e.scene} className="advanced">

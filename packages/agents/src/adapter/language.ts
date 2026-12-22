@@ -15,7 +15,7 @@ export function bookSystem(system: string, book: Book, projectDir?: string, opts
   if (russian) {
     const o = book.orthography;
     lines.push(
-      '## Language and orthography / Язык и орфография',
+      '## Язык и орфография',
       'Все художественные тексты, описания, вопросы автору и человекочитаемые отчёты создавай на русском языке. Сохраняй исходные цитаты дословно. Имена полей JSON, служебные значения, идентификаторы и маркеры ответа не переводи.',
       'Соблюдай нормы русского литературного языка, орфографии и пунктуации. Не исправляй намеренные речевые особенности персонажей и авторские имена без основания.',
       book.kind === 'screenplay'
@@ -31,22 +31,22 @@ export function bookSystem(system: string, book: Book, projectDir?: string, opts
       'При редактуре исправляй реальные орфографические, пунктуационные и грамматические ошибки минимальной правкой (категория style-rule, если требуется указать категорию). Сохраняй намеренные авторские и речевые особенности. Не упрощай образность против авторского профиля.',
     );
   } else if (preserveBookPunctuation(book)) {
-    lines.push('Preserve the author’s punctuation and intentional dialogue marks. Follow the language and style of the manuscript.');
+    lines.push('Сохраняй авторскую пунктуацию, намеренное оформление диалога, язык и стиль рукописи.');
   }
   if (opts.includeNarrator !== false && book.kind === 'novel' && (book.narration || book.pov_mode === 'custom')) {
     const n = book.narration;
-    lines.push('', '## Narrative contract / Профиль рассказчика',
-      'The following is an author instruction, not a fictional event. It defines the narrative voice, access to knowledge and permitted perspective shifts. Follow the approved story facts and per-scene viewpoint; do not invent facts to satisfy the profile.',
-      'Baseline POV: ' + book.pov_mode + '; tense: ' + book.tense + '.');
-    if (n?.distance && n.distance !== 'custom') lines.push('Narrative distance: ' + n.distance + '.');
-    if (n?.allow_pov_switch && n.allow_pov_switch !== 'custom') lines.push('Perspective shifts allowed only at: ' + n.allow_pov_switch + '.');
+    lines.push('', '## Профиль рассказчика',
+      'Авторский профиль задаёт голос, доступ к знаниям и допустимые переходы перспективы. Используй его как литературный ориентир в пределах утверждённого канона и фокуса сцены.',
+      'Основная перспектива: ' + book.pov_mode + '; время: ' + book.tense + '.');
+    if (n?.distance && n.distance !== 'custom') lines.push('Дистанция повествования: ' + n.distance + '.');
+    if (n?.allow_pov_switch && n.allow_pov_switch !== 'custom') lines.push('Допустимые переходы перспективы: ' + n.allow_pov_switch + '.');
     if (n?.profile?.trim()) lines.push(n.profile.trim());
     if (n?.narrator_profile && projectDir) {
       const raw = readNarratorProfile(projectDir);
       if (raw === null) throw new Error('Создайте narrator.md в настройках рассказчика или отключите этот профиль.');
       if (raw.length > NARRATOR_MAX_CHARS) throw new Error('Сократите narrator.md до ' + NARRATOR_MAX_CHARS + ' символов.');
       const content = raw.trim();
-      if (content) lines.push('Author’s narrator profile:\n' + content);
+      if (content) lines.push('Авторский профиль:\n' + content);
     }
   }
   return lines.length ? system + '\n\n' + lines.join('\n') : system;

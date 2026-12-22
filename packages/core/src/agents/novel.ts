@@ -52,7 +52,7 @@ export const ReshapePlan = z.object({
 export type ReshapePlan = z.infer<typeof ReshapePlan>;
 
 export const StructuralReading = z.object({
-  effect: note, risks: z.array(note).max(12),
+  effect: z.string().trim().max(1600).default(''), risks: z.array(note).max(12),
   conflicts: z.array(z.object({ scene: Id, problem: note })).max(20),
   evidence: z.array(KnowledgeEvidence).max(6).optional(),
 });

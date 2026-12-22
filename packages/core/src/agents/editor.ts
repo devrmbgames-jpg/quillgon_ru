@@ -35,7 +35,8 @@ export const Intervention = z.object({
 });
 export type Intervention = z.infer<typeof Intervention>;
 export const EditorialLetter = z.object({
-  strengths: text,
+  /** Устаревшее поле для совместимости со старыми отчётами. */
+  strengths: z.string().default(''),
   repetitions: z.array(z.object({ scenes: z.array(Id).min(2), move: text, advice: text })).max(5),
   decisions: z.array(z.string()).max(5),
   proposals: z.array(Intervention).max(3),
@@ -87,7 +88,7 @@ export const EditorialCheckInput = z.object({
 });
 export const EditorialCheck = z.object({
   evidence: z.array(KnowledgeEvidence).optional(),
-  effect: text,
+  effect: z.string().default(''),
   remaining: z.array(z.string()),
   conflicts: z.array(z.object({ scene: Id, problem: text })),
 });

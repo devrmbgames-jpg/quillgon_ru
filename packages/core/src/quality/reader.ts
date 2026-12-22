@@ -131,7 +131,7 @@ export async function runReader(
       // In a novel do not disclose the planned reveal or even signal which scene has one.
       // A stale card may claim a revelation that the actual pages never make.
       fairness_question: p.book.kind === 'novel'
-        ? (i > 0 ? 'If you noticed an actual revelation or payoff in these pages, how earned did it feel in hindsight? 1 = out of nowhere, 5 = surprising but inevitable. Judge only what you have read. If you noticed none, return fairness: null.' : null)
+        ? (i > 0 ? 'Если заметил раскрытие или развитие завязки на этих страницах, оцени его подготовленность: 1 — возникло из ниоткуда, 5 — неожиданно, но закономерно. Опираться только на прочитанное. Если раскрытия не было, fairness: null.' : null)
         : reveals.length ? `This scene revealed: ${reveals.join('; ')}. Looking back at everything you read before it, how earned did that feel? 1 = out of nowhere, 5 = surprising but inevitable.` : null,
     });
     log.push({ ...out, scene: sid });
@@ -239,7 +239,7 @@ export function readerMarkdown(r: ReaderReport): string {
     `Mean engagement: ${r.mean_engagement} / 5`,
     '',
     ...(r.verdict
-      ? ['## The book as a whole', `Grade: ${r.verdict.grade} / 10 (5 is a competent unpublished manuscript, 7 is publishable)`, '', `Strongest: ${r.verdict.strongest}`, '', `Weakest: ${r.verdict.weakest}`, '', `Where it sags: ${r.verdict.sag || 'nowhere'}`, '', `The ending: ${r.verdict.ending}`, '', 'Repeats itself:', ...(r.verdict.repetition.length ? r.verdict.repetition.map((x) => `- ${x}`) : ['- Nothing to its cost.']), '']
+      ? ['## The book as a whole', `Grade: ${r.verdict.grade} / 10 (5 is a competent unpublished manuscript, 7 is publishable)`, '', `Главный недостаток: ${r.verdict.weakest || '—'}`, '', `Where it sags: ${r.verdict.sag || 'nowhere'}`, '', `Замечания к финалу: ${r.verdict.ending || '—'}`, '', 'Repeats itself:', ...(r.verdict.repetition.length ? r.verdict.repetition.map((x) => `- ${x}`) : ['- Nothing to its cost.']), '']
       : []),
     '## Engagement by scene',
     ...r.engagement.map((e) => `- ${e.scene} ${'●'.repeat(e.engagement)}${'○'.repeat(5 - e.engagement)} ${e.title}`),

@@ -406,9 +406,10 @@ export const BookVerdict = z.object({
   /** The stretch where the book sags, and why; empty if none. */
   sag: z.string().default(''),
   /** Whether the ending pays off the opening and the central question. */
-  ending: z.string(),
-  strongest: z.string(),
-  weakest: z.string(),
+  ending: z.string().default(''),
+  /** Устаревшее поле для совместимости с ранее сохранёнными отчётами. */
+  strongest: z.string().default(''),
+  weakest: z.string().default(''),
   /** 1 to 10: 5 is a competent unpublished manuscript, 7 publishable, 9 a book people press on friends. */
   grade: z.number().int().min(1).max(10),
 });

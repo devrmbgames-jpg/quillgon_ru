@@ -141,12 +141,12 @@ export async function planPassages(input: EditorialInput, tasks: EditorialAgents
   const passages = candidates.filter((c) => !restore.has(c.link));
   const changes = input.scenes.flatMap((s) => assignment(s, passages));
   const letter: EditorialLetter = {
-    strengths: result.reading, decisions, repetitions: [],
+    strengths: '', decisions, repetitions: [],
     proposals: changes.length ? [{
-      title: resistance ? 'A difficult choice' : 'Private lives',
-      problem: resistance ? 'A turning point depends on a choice the reader needs to witness.' : 'A relationship can carry more of the story.',
-      solution: 'Read these small changes together. Only the selected paragraphs will change.',
-      tradeoff: resistance ? 'Check the timing, the price paid and who knows what afterward.' : 'Check that the invented details belong to these people and leave enough unsaid.',
+      title: resistance ? 'Трудный выбор' : 'Личные отношения',
+      problem: result.reading || (resistance ? 'Ключевой выбор недостаточно показан в действии.' : 'Отношениям не хватает конкретного развития.'),
+      solution: 'Рассмотри связанные локальные замены; изменения затрагивают выбранные абзацы.',
+      tradeoff: resistance ? 'Проверить время, последствия выбора и знания участников.' : 'Проверить соответствие новых деталей характерам и подтексту.',
       changes,
     }] : [],
   };

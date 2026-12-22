@@ -244,7 +244,7 @@ export class ModelAdapter {
     const backend = this.backends[config.provider];
     if (!backend) throw new Error(`no backend for provider "${config.provider}"`);
     const jsonSchema = z.toJSONSchema(opts.schema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
-    const system = `${bookSystem(opts.system, this.book(), this.projectDir, { includeNarrator: opts.includeNarrator })}\n\n## Output\nRespond with a single JSON object and nothing else. It must validate against this JSON Schema:\n\n${JSON.stringify(jsonSchema)}`;
+    const system = `${bookSystem(opts.system, this.book(), this.projectDir, { includeNarrator: opts.includeNarrator })}\n\n## Формат ответа\nВерни один объект JSON, соответствующий указанной JSON Schema:\n\n${JSON.stringify(jsonSchema)}`;
     const messages = [...opts.messages];
     let lastError = '';
     let lastText = '';
@@ -298,7 +298,7 @@ export class ModelAdapter {
         lastError = formatZodError(r.error);
         messages.push(
           { role: 'assistant', content: res.text },
-          { role: 'user', content: `Your JSON did not validate:\n${lastError}\n\nReply again with the corrected JSON object only. Change nothing else.` },
+          { role: 'user', content: `Ответ не прошёл проверку формата:\n${lastError}\n\nВерни исправленный объект JSON, сохранив остальное содержание.` },
         );
       }
     } catch (e) {
