@@ -83,13 +83,13 @@ function StartCard({ start, onStarted }: { start: (body: unknown) => Обеща�
           <select className="select" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
             {[15, 20, 30, 45, 60].map((m) => (
               <option key={m} value={m}>
-                About {m} minutes
+                О чём {m} minutes
               </option>
             ))}
           </select>
         </Field>
         <Field label="Кто отвечает?">
-          <Segmented value={who} options={[{ value: 'narrator', label: p!.book.life.subject === 'self' ? 'Me' : narrator }, { value: 'other', label: 'Someone else' }]} onChange={setWho} />
+          <Segmented value={who} options={[{ value: 'narrator', label: p!.book.life.subject === 'self' ? 'Me' : narrator }, { value: 'other', label: 'Другой человек' }]} onChange={setWho} />
         </Field>
       </div>
       {who === 'other' && (
@@ -111,7 +111,7 @@ function StartCard({ start, onStarted }: { start: (body: unknown) => Обеща�
             }
           }}
         >
-          {busy ? 'Planning…' : 'Start'}
+          {busy ? 'Planning…' : 'Начать'}
         </Button>
       </div>
     </div>
@@ -378,7 +378,7 @@ function SessionView({ id }: { id: string }) {
             </ul>
             {!ended && (
               <Button size="sm" variant="ghost" icon={<Undo2 />} onClick={() => undo(lastFiled[0])}>
-                Undo
+                Отменить
               </Button>
             )}
           </div>

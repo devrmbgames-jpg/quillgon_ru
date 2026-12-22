@@ -145,7 +145,7 @@ export function FilmScene({ id }: { id: string }) {
         <div className="row">
           <Button size="sm" iconOnly icon={<ArrowLeft />} tip="Предыдущая сцена" disabled={!detail.prev} onClick={() => go('scene', detail.prev!)} />
           <Button size="sm" iconOnly icon={<ArrowRight />} tip="Следующая сцена" disabled={!detail.next} onClick={() => go('scene', detail.next!)} />
-          <Button size="sm" icon={locked ? <LockOpen /> : <Lock />} disabled={working || cardDirty} onClick={toggle}>{locked ? 'Unlock' : 'Lock'}</Button>
+          <Button size="sm" icon={locked ? <LockOpen /> : <Lock />} disabled={working || cardDirty} onClick={toggle}>{locked ? 'Разблокировать' : 'Заблокировать'}</Button>
           {focus && <Button size="sm" onClick={() => setFocus(false)}>Выйти из режима концентрации</Button>}
         </div>
       </div>
@@ -153,7 +153,7 @@ export function FilmScene({ id }: { id: string }) {
         <div className="stack">
           <div className="film-toolbar">
             <Segmented value={mode} options={[{ value: 'page', label: 'Предпросмотр' }, { value: 'edit', label: 'Fountain' }, { value: 'plan', label: 'План сцены' }]} onChange={setMode} />
-            {cardDirty ? <Badge kind="warning">План не сохранён</Badge> : locked ? <Badge icon={<Lock />}>Заблокировано</Badge> : written && <span className="muted">{plural(proof.rows, 'line')} · {prose.status === 'saved' ? 'Saved' : prose.status === 'error' ? 'Save failed' : 'Saving…'}</span>}
+            {cardDirty ? <Badge kind="warning">План не сохранён</Badge> : locked ? <Badge icon={<Lock />}>Заблокировано</Badge> : written && <span className="muted">{plural(proof.rows, 'line')} · {prose.status === 'saved' ? 'Сохранено' : prose.status === 'error' ? 'Save failed' : 'Saving…'}</span>}
           </div>
           {mode === 'plan' ? (
             <fieldset className="film-fields stack" disabled={locked || working}>

@@ -34,7 +34,7 @@ export function FilmRead() {
     return i >= 0 ? 'Сцена ' + (i + 1) + ' · ' + p.scenes[i].card.title : 'Сцена удалена';
   };
   if (!film.written) return (
-    <Empty icon={<Activity />} title="Прочитать первый черновик" actions={<Button variant="primary" onClick={() => go(p.scenes.length ? 'build' : 'dashboard')}>{p.scenes.length ? 'Open scene plan' : 'Open film desk'}</Button>}>
+    <Empty icon={<Activity />} title="Прочитать первый черновик" actions={<Button variant="primary" onClick={() => go(p.scenes.length ? 'build' : 'dashboard')}>{p.scenes.length ? 'Открыть план сцен' : 'Открыть рабочий стол сценариста'}</Button>}>
       As you draft, check the layout, listen for repeated lines and review the story across scenes.
     </Empty>
   );

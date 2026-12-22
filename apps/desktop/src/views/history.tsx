@@ -118,7 +118,7 @@ export function HistoryView({ id }: { id?: string }) {
                     <GitCommitHorizontal size={16} />
                     <h3>{log.find((c) => c.hash === sel)?.message}</h3>
                     <Button size="sm" className="more" icon={<RotateCcw />} onClick={() => revert(sel)} disabled={!!reverting}>
-                      {reverting ? 'Undoing…' : 'Undo this change'}
+                      {reverting ? 'Undoing…' : 'Отменить изменение'}
                     </Button>
                   </div>
                   {log.find((c) => c.hash === sel)?.body && <pre className="patch" style={{ marginBottom: 12 }}>{log.find((c) => c.hash === sel)?.body}</pre>}

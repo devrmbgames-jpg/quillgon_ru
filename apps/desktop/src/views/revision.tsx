@@ -103,7 +103,7 @@ export function RevisionReview({ chapter }: { chapter: string }) {
           </div>
           <div className="actions">
             <Button variant="ghost" icon={<X />} onClick={() => post(`/life/chapters/${chapter}/revision/discard`).then(() => (refresh(), go('build')))}>
-              Discard
+              Отклонить
             </Button>
             <Button variant="primary" icon={<CornerDownLeft />} kbd="⇧↵" onClick={() => void apply()} disabled={!!applying}>
               {applying ? 'Applying…' : 'Apply the round'}
@@ -121,7 +121,7 @@ export function RevisionReview({ chapter }: { chapter: string }) {
                 {r.plan.map((s, n) => (
                   <li key={n} className={cx(r.overruled.includes(n) && 'overruled')}>
                     <span>
-                      {s.text} {s.kind !== 'edit' && <Badge kind={s.kind === 'pushback' ? 'warning' : s.kind === 'rule' ? 'info' : 'accent'}>{KIND_ICON[s.kind]} {s.kind === 'rule' ? 'Rule for the book' : s.kind === 'question' ? 'Question' : 'My view'}</Badge>}
+                      {s.text} {s.kind !== 'edit' && <Badge kind={s.kind === 'pushback' ? 'warning' : s.kind === 'rule' ? 'info' : 'accent'}>{KIND_ICON[s.kind]} {s.kind === 'rule' ? 'Rule for the book' : s.kind === 'question' ? 'Вопрос' : 'My view'}</Badge>}
                     </span>
                     {s.kind === 'pushback' && (
                       <Button size="sm" variant="ghost" onClick={() => post<Revision>(`/life/chapters/${chapter}/revision/decide`, { overrule: n, keep: !r.overruled.includes(n) }).then(setR)}>
@@ -161,12 +161,12 @@ export function RevisionReview({ chapter }: { chapter: string }) {
                     {it.plan.length ? ` · plan ${it.plan.map((n) => n + 1).join(', ')}` : ''}
                     {it.reason ? ` · ${it.reason}` : ''}
                   </span>
-                  {it.status !== 'proposed' && <Badge kind={it.status === 'accepted' ? 'success' : 'outline'}>{it.status === 'accepted' ? 'Accepted' : 'Rejected'}</Badge>}
+                  {it.status !== 'proposed' && <Badge kind={it.status === 'accepted' ? 'success' : 'outline'}>{it.status === 'accepted' ? 'Принято' : 'Отклонено'}</Badge>}
                   <Button size="sm" variant={it.status === 'accepted' ? 'success' : 'ghost'} icon={<Check />} onClick={() => decide(it.id, 'accepted')}>
-                    Accept
+                    Принять
                   </Button>
                   <Button size="sm" variant="ghost" icon={it.status === 'rejected' ? <Undo2 /> : <X />} onClick={() => decide(it.id, it.status === 'rejected' ? 'proposed' : 'rejected')}>
-                    {it.status === 'rejected' ? 'Undo' : 'Reject'}
+                    {it.status === 'rejected' ? 'Отменить' : 'Отклонить'}
                   </Button>
                 </div>
                 <p className="change-text">

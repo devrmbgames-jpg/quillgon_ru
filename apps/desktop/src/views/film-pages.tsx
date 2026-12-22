@@ -93,7 +93,7 @@ export function FilmPages({ start }: { start: number }) {
     return () => window.removeEventListener('keydown', key);
   }, [number, count]);
   if (!film.pages) return (
-    <Empty icon={<FileText />} title="Первая страница" actions={<Button variant="primary" onClick={() => go(p.scenes.length ? 'build' : 'dashboard')}>{p.scenes.length ? 'Open scene plan' : 'Open film desk'}</Button>}>
+    <Empty icon={<FileText />} title="Первая страница" actions={<Button variant="primary" onClick={() => go(p.scenes.length ? 'build' : 'dashboard')}>{p.scenes.length ? 'Открыть план сцен' : 'Открыть рабочий стол сценариста'}</Button>}>
       Draft a scene or import a script. The pages here follow the same layout as your PDF.
     </Empty>
   );

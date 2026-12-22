@@ -43,7 +43,7 @@ export function NotebookView() {
           </div>
           <div className="actions">
             <Button variant="primary" icon={<Check />} disabled={!dirty} onClick={save}>
-              Save
+              Сохранить
             </Button>
           </div>
         </div>

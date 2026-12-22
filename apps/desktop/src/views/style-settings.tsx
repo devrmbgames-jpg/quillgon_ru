@@ -144,7 +144,7 @@ export function StyleSettings() {
           </Button>
           {dirty && (
             <Button variant="ghost" onClick={sheetDraft.reset}>
-              Discard
+              Отклонить
             </Button>
           )}
         </div>
@@ -227,7 +227,7 @@ function Dial({ label, enforced, hint, children }: { label: string; enforced?: b
       <div className="dial-label">
         <span>{label}</span>
         <span className={cx('dial-kind', enforced ? 'enforced' : 'guided')} title={enforced ? 'Checked automatically and fixed before you see the draft' : 'Aimed for and reported, but never forced'}>
-          {enforced ? 'Enforced' : 'Guided'}
+          {enforced ? 'Строгие правила' : 'Guided'}
         </span>
         {hint && <div className="faint dial-hint">{hint}</div>}
       </div>

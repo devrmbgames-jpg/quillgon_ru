@@ -100,7 +100,7 @@ export function VoiceSettings() {
 
       <div>
         <Button variant="primary" icon={<Check />} onClick={save}>
-          Save
+          Сохранить
         </Button>
       </div>
 
