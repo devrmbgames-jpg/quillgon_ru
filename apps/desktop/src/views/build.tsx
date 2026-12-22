@@ -634,15 +634,15 @@ function ProseStep({ job: _job }: { job: any }) {
   // A few minutes a scene: the draft, then tidying its wording and noting what happened in it.
   const minutes = (n: number) => {
     const m = Math.max(1, Math.round(n * 2.5));
-    return m < 60 ? `about ${m} minutes` : `about ${Math.round(m / 6) / 10} hours`;
+    return m < 60 ? `около ${m} мин` : `около ${Math.round(m / 6) / 10} ч`;
   };
-  const cost = p!.estimate.total_usd ? `about $${p!.estimate.total_usd.toFixed(2)}` : '';
+  const cost = p!.estimate.total_usd ? `около $${p!.estimate.total_usd.toFixed(2)}` : '';
   const write = async (chapter?: string) => {
     // The whole book is a long, paid job: say what it will take before it starts.
     if (!chapter && unwritten.length > 1) {
       const ok = await confirm({
-        title: `Write all ${plural(unwritten.length, 'remaining scene')}?`,
-        message: `This takes ${minutes(unwritten.length)}${cost ? ` and costs ${cost}` : ''}. You can keep using the app or leave it running, and you can stop it between scenes: everything already written is kept.`,
+        title: `Написать все оставшиеся сцены (${unwritten.length})?`,
+        message: `Это займёт ${minutes(unwritten.length)}${cost ? ` и будет стоить ${cost}` : ''}. Можно продолжать работу с приложением или оставить его открытым. При остановке между сценами написанный текст сохранится.`,
         confirmLabel: 'Начать писать',
         cancelLabel: 'Пока нет',
       });
@@ -651,7 +651,7 @@ function ProseStep({ job: _job }: { job: any }) {
     setBusy(chapter ?? 'all');
     try {
       const r = await run<{ scene: string; words: number }[]>(chapter ? '/pipeline/write-chapter' : '/pipeline/write-all', chapter ? { chapter } : {}, 'Написание');
-      toast({ kind: 'success', message: `Wrote ${plural(r.length, 'scene')}`, detail: `${r.reduce((n, x) => n + x.words, 0).toLocaleString('en')} words, each one tidied and checked against its plan.`, action: { label: 'Открыть рукопись', run: () => go('outline') } });
+      toast({ kind: 'success', message: `Написано: ${plural(r.length, 'scene')}`, detail: `${r.reduce((n, x) => n + x.words, 0).toLocaleString('ru-RU')} слов; текст отредактирован и проверен по плану.`, action: { label: 'Открыть рукопись', run: () => go('outline') } });
     } finally {
       setBusy(null);
     }
@@ -661,16 +661,16 @@ function ProseStep({ job: _job }: { job: any }) {
       {nothingWritten && (
         <div className="card stack">
           <div className="card-head">
-            <h3>{outlineRead ? 'The test reader has read your plan' : 'Before you write: a quick test read of the plan'}</h3>
+            <h3>{outlineRead ? 'Пробный читатель изучил ваш план' : 'Перед написанием: пробное чтение плана'}</h3>
             <span className="muted">
               {outlineRead
-                ? `Average interest ${outlineRead.mean} out of 5${outlineRead.boredom.length ? `, with ${plural(outlineRead.boredom.length, 'slow stretch', 'slow stretches')}` : ', no slow stretches'}, and ${plural(outlineRead.predictions, 'twist')} guessed early. If it dragged, change the scene plans now: that is far cheaper than rewriting finished scenes.`
+                ? `Средний интерес: ${outlineRead.mean} из 5${outlineRead.boredom.length ? `, затянуто: ${plural(outlineRead.boredom.length, 'slow stretch', 'slow stretches')}` : ', без затянутых участков'}. Предсказано заранее: ${plural(outlineRead.predictions, 'twist')}. Если темп проседает, исправить план сейчас дешевле, чем переписывать готовые сцены.`
                 : 'Необязательная проверка с расходом ресурсов ИИ. Пробный читатель изучает планы сцен. Если середина затянута или поворот очевиден уже по плану, в готовой книге это останется проблемой.'}
             </span>
           </div>
           <div className="btn-row">
             <Button icon={<Telescope />} onClick={readOutline} disabled={!!working || !!readingOutline}>
-              {readingOutline || busy === 'outline' ? 'Reading the plan…' : outlineRead ? 'Read it again' : 'Test-read the plan'}
+              {readingOutline || busy === 'outline' ? 'Чтение плана…' : outlineRead ? 'Прочитать снова' : 'Пробное чтение плана'}
             </Button>
             {outlineRead && (
               <Button variant="ghost" onClick={() => go('reader')}>
@@ -685,18 +685,18 @@ function ProseStep({ job: _job }: { job: any }) {
           <h3>Написать сцены</h3>
           <span className="muted">
             {unwritten.length
-              ? `Quillgon drafts each scene from its plan, tidies the wording, and notes what happened in it. ${plural(unwritten.length, 'scene')} left: ${minutes(unwritten.length)}${cost ? `, ${cost}` : ''}.`
+              ? `Quillgon пишет каждую сцену по плану, редактирует формулировки и фиксирует события. Осталось: ${plural(unwritten.length, 'scene')}, ${minutes(unwritten.length)}${cost ? `, ${cost}` : ''}.`
               : 'Все сцены написаны.'}
           </span>
         </div>
         <div className="btn-row">
           <Button variant="primary" icon={<Wand2 />} onClick={() => write()} disabled={!!working || !unwritten.length}>
-            {unwritten.length ? `Write all ${plural(unwritten.length, 'remaining scene')}` : 'Написание завершено'}
+            {unwritten.length ? `Написать оставшиеся сцены (${unwritten.length})` : 'Написание завершено'}
           </Button>
           {!!unwritten.length && !p!.life && <Button variant="ghost" onClick={() => go('settings', 'writing')}>Выбрать голос, воспоминания и темп</Button>}
           {!unwritten.length && (
             <Button icon={<Telescope />} onClick={() => go('build', 'complete')}>
-              Continue to review
+              Перейти к проверке
             </Button>
           )}
         </div>
@@ -775,7 +775,7 @@ function ReviewStep() {
     <StepError path="/quality/continuity" hidden={checkingNow} retry={check} />
     <Empty
       icon={<Telescope />}
-      title={p!.reader ? 'Read it again' : 'Read it like a stranger would'}
+      title={p!.reader ? 'Прочитать снова' : 'Read it like a stranger would'}
       actions={
         <>
           <Button variant="primary" icon={<Telescope />} onClick={read} disabled={working || checkingNow}>

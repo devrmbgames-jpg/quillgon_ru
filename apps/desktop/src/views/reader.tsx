@@ -68,7 +68,7 @@ export function ReaderReport() {
               <select className="select" style={{ width: 200 }} value={report?.id ?? ''} onChange={(e) => load(e.target.value)} aria-label="Какой отчёт показать">
                 {list.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {new Date(r.ran_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {r.scope}
+                    {new Date(r.ran_at).toLocaleString('ru-RU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {r.scope}
                   </option>
                 ))}
               </select>
@@ -122,7 +122,7 @@ export function ReaderReport() {
                   <small>из 5</small>
                 </span>
                 <span className="tile-foot">
-                  {plural(report.scenes.length, 'scene')} · {report.mode === 'outline' ? 'from the plan · ' : ''}
+                  {plural(report.scenes.length, 'scene')} · {report.mode === 'outline' ? 'по плану · ' : ''}
                   {ago(report.ran_at)}
                 </span>
               </div>
@@ -140,7 +140,7 @@ export function ReaderReport() {
                   <CircleHelp /> Confusion never cleared up
                 </span>
                 <span className="tile-value">{report.confusions.filter((c) => !c.resolved_in).length}</span>
-                <span className="tile-foot">{plural(report.confusions.length, 'confusing moment')} in total</span>
+                <span className="tile-foot">{plural(report.confusions.length, 'confusing moment')} всего</span>
               </div>
               <div className="tile">
                 <span className="tile-label">
@@ -263,7 +263,7 @@ export function ReaderReport() {
                         <AlertTriangle />
                         <div className="banner-body">
                           <span className="banner-title">
-                            Guessed in {sceneName(x.guessed_in)}, revealed in {sceneName(x.revealed_in)} ({plural(x.early_by, 'scene')} early)
+                            Угадано: {sceneName(x.guessed_in)}, раскрыто: {sceneName(x.revealed_in)} (раньше на {x.early_by})
                           </span>
                           <span className="serif" style={{ fontStyle: 'italic' }}>“{x.prediction}”</span>
                           <span className="faint">На самом деле: {x.statement}</span>
@@ -376,7 +376,7 @@ function TwistTable({ twists }: { twists: TwistCheck[] }) {
             <tr key={t.scene} onClick={() => go('scene', t.scene)} title={VERDICT[t.verdict].help}>
               <td>{sceneName(t.scene, true)}</td>
               <td style={{ maxWidth: 420 }}>{t.what}</td>
-              <td>{t.guessed ? <span style={{ color: 'var(--warning)' }}>in {sceneName(t.guessed.guessed_in)}, {plural(t.guessed.early_by, 'scene')} early</span> : <span className="faint">no</span>}</td>
+              <td>{t.guessed ? <span style={{ color: 'var(--warning)' }}>{sceneName(t.guessed.guessed_in)}, раньше на {t.guessed.early_by} сцен</span> : <span className="faint">нет</span>}</td>
               <td>
                 {t.fairness === null ? (
                   <span className="faint">—</span>

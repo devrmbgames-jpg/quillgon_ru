@@ -128,7 +128,7 @@ export function SceneEditor({ id }: { id: string }) {
       summary: [
         r.report.voiceFlags.length && plural(r.report.voiceFlags.length, 'fix to how a character speaks', 'fixes to how characters speak'),
         r.report.autoFixes && `${plural(r.report.autoFixes, 'automatic fix', 'automatic fixes')}`,
-        `${plural(kept.reduce((n, x) => n + x.applied, 0), 'wording change')} kept${r.report.rounds.some((x) => !x.kept) ? ` (${r.report.rounds.find((x) => !x.kept)!.why})` : ''}`,
+        `${plural(kept.reduce((n, x) => n + x.applied, 0), 'wording change')} сохранено${r.report.rounds.some((x) => !x.kept) ? ` (${r.report.rounds.find((x) => !x.kept)!.why})` : ''}`,
         `style rules broken: ${r.report.enforcedBefore} → ${r.report.enforcedAfter}`,
       ]
         .filter(Boolean)
@@ -300,7 +300,7 @@ export function SceneEditor({ id }: { id: string }) {
       const fixedNote = r.fixed?.length ? ` The writer fixed ${r.fixed.length === 1 ? 'a problem' : `${r.fixed.length} problems`} in its first draft.` : '';
       toast({
         kind: r.contradictions.length ? 'warning' : 'success',
-        message: `Wrote ${r.words} words`,
+        message: `Wrote ${r.words} слов`,
         detail: r.superseded ? 'You edited the draft while it was being polished, so your version was kept.' : (r.contradictions.length ? 'The text disagrees with the scene plan in places. See the warning above the text.' : 'The wording has been tidied and what changed in the story has been noted.') + fixedNote,
       });
     });
@@ -529,7 +529,7 @@ export function SceneEditor({ id }: { id: string }) {
           <Button size="sm" variant="ghost" iconOnly icon={<ArrowRight />} tip="Следующая сцена" disabled={!detail.next} onClick={() => detail.next && go('scene', detail.next)} />
           <SyncBadge state={sync} />
           <span className="faint num" style={{ fontSize: 'var(--fs-caption)' }}>
-            {words.toLocaleString('en')} words
+            {words.toLocaleString('ru-RU')} слов
           </span>
           {styleReport && (
             <button className={`style-chip ${styleReport.enforced ? 'bad' : 'ok'}`} onClick={() => setStyleOpen(!styleOpen)} aria-expanded={styleOpen} title="Проверено на соответствие стилю">
@@ -613,10 +613,10 @@ export function SceneEditor({ id }: { id: string }) {
                   <ReadingDisagreements key={id} scene={id} entries={detail.facts.contradictions} />
                   <div className="btn-row">
                     <Button size="sm" onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked} icon={<Wand2 />}>
-                      Fix the text
+                      Исправить текст
                     </Button>
                     <Button size="sm" variant="ghost" onClick={readBack} disabled={!!busy}>
-                      Update the plan instead
+                      Вместо этого обновить план
                     </Button>
                   </div>
                 </div>
@@ -634,7 +634,7 @@ export function SceneEditor({ id }: { id: string }) {
                 }
               >
                 {card.beats.length || card.outcome
-                  ? `${closely ? `The writer will follow the ${plural(card.beats.length, 'step')} in the scene plan.` : 'The writer will work towards the outcome in the scene plan and find its own way there.'} You will see the draft as it is written. After that the wording is tidied and what changed in the story is noted. Or just start typing.`
+                  ? `${closely ? `Писатель будет следовать плану сцены (${plural(card.beats.length, 'step')}).` : 'Писатель самостоятельно найдёт путь к результату, указанному в плане.'} Вы увидите черновик по мере написания. Затем текст будет отредактирован, а изменения сюжета зафиксированы. Можно также начать писать вручную.`
                   : 'Сначала задайте результат сцены или начните писать вручную.'}
               </Empty>
             ) : null}
@@ -643,10 +643,10 @@ export function SceneEditor({ id }: { id: string }) {
                 <AlertTriangle />
                 <div className="banner-body">
                   <span className="banner-title">Последние изменения не сохранены</span>
-                  <span>{prose.error}. The text stays here, and saving retries when you type.</span>
+                  <span>{prose.error}. Текст остаётся здесь. При вводе сохранение будет повторено.</span>
                   <div className="btn-row">
                     <Button size="sm" icon={<RefreshCw />} onClick={() => void prose.flush()} disabled={prose.status === 'saving'}>
-                      Retry now
+                      Повторить сейчас
                     </Button>
                   </div>
                 </div>
@@ -921,7 +921,7 @@ function StylePanel({ report, onJump, onClose, onSettings }: { report: StyleRepo
     <div className="style-panel">
       <div className="row">
         <strong className="grow">
-          {report.enforced ? `${plural(report.enforced, 'rule')} broken` : 'Нарушений стиля нет'}
+          {report.enforced ? `${plural(report.enforced, 'rule')} нарушено` : 'Нарушений стиля нет'}
           {report.guided > 0 && <span className="faint" style={{ fontWeight: 400 }}> · {plural(report.guided, 'suggestion')}</span>}
         </strong>
         <Button size="sm" variant="ghost" onClick={onSettings}>
@@ -930,7 +930,7 @@ function StylePanel({ report, onJump, onClose, onSettings }: { report: StyleRepo
         <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Закрыть" onClick={onClose} />
       </div>
       <div className="style-stats faint">
-        {report.stats.sentence_mean} words a sentence · {Math.round(report.stats.dialogue_share * 100)}% dialogue · {report.stats.adverbs_per_1000} adverbs per 1,000
+        {report.stats.sentence_mean} слов a sentence · {Math.round(report.stats.dialogue_share * 100)}% dialogue · {report.stats.adverbs_per_1000} adverbs per 1,000
       </div>
       {ordered.map(([rule, vs]) => (
         <div key={rule} className="style-group">

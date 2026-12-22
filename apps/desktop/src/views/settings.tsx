@@ -166,6 +166,12 @@ function BookSettings() {
 const TIERS = ['frontier', 'mid', 'small', 'reader'] as const;
 const AGENTS = ['interviewer', 'planner', 'writer', 'editor', 'reviser', 'extractor', 'humaniser', 'judge', 'critic', 'reader', 'continuity'] as const;
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+const AGENT_LABEL_RU: Record<(typeof AGENTS)[number], string> = {
+  interviewer: 'Интервьюер', planner: 'Планировщик', writer: 'Писатель', editor: 'Редактор',
+  reviser: 'Переработка', extractor: 'Извлечение фактов', humaniser: 'Литературная правка',
+  judge: 'Судья', critic: 'Критик', reader: 'Читатель', continuity: 'Проверка канона',
+};
+const EFFORT_LABEL_RU: Record<(typeof EFFORTS)[number], string> = { low: 'Низкая', medium: 'Средняя', high: 'Высокая', xhigh: 'Очень высокая', max: 'Максимальная' };
 
 function ModelSettings() {
   const { project: p } = useApp();
@@ -211,15 +217,15 @@ function ModelSettings() {
         </div>
         <p className="muted">
           {offline
-            ? 'Practice mode uses no AI and costs nothing: Quillgon fills in placeholder text so you can look around.'
+            ? 'Демонстрационный режим без ИИ и расходов: используется тестовый текст.'
             : TIERS.every((t) => tier(t).provider === 'codex')
-              ? 'Uses your ChatGPT plan. Sign in first by running “codex login” on this computer. Your plan’s limits apply, and nothing is charged per use.'
+              ? 'Используется подписка ChatGPT. Выполните codex login на этом компьютере. Действуют лимиты подписки, без отдельной оплаты за запросы.'
               : 'Quillgon использует указанный ключ OpenAI. Оплата по фактическому расходу.'}
         </p>
         {openAI && b.kind === 'novel' && (
           <div className="row wrap">
             <p className="muted grow">
-              Hybrid E uses Sol to plan, write, revise, proofread and review. Terra edits the lines and Luna records story facts.
+              Hybrid E использует Sol для планирования, написания, переработки, вычитки и проверки; Terra — для литературной правки, Luna — для фиксации фактов.
               {!hybrid && ' При сохранении будут сброшены модели, назначения агентов и уровни рассуждений этой книги.'}
             </p>
             {hybrid
@@ -247,7 +253,7 @@ function ModelSettings() {
         )}
         <Field
           label="Как ИИ следует планам сцен"
-          hint={(b.writing?.plan_use ?? 'freely') === 'freely' ? 'The AI is told what the scene is for, where it must end and what comes out in it, and finds its own way there. In our tests this gave clearly better scenes.' : 'The AI follows the steps in each scene plan, in order. Choose this if you have worked out the steps yourself and want them kept.'}
+          hint={(b.writing?.plan_use ?? 'freely') === 'freely' ? 'ИИ получает цель, результат и необходимые раскрытия сцены, а способ выбирает сам. В тестах это улучшило качество текста.' : 'ИИ последовательно выполняет пункты плана. Выберите этот режим, если хотите сохранить самостоятельно разработанный порядок.'}
         >
           <Segmented
             value={b.writing?.plan_use ?? 'freely'}
@@ -313,16 +319,16 @@ function ModelSettings() {
             <div className="section-title">Модели и глубина рассуждений по агентам</div>
             <div className="grid-3">
               {AGENTS.filter((a) => p?.film ? ['planner', 'writer', 'reader', 'reviser', 'judge'].includes(a) : a !== 'editor' || !p?.life).map((a) => (
-                <Field key={a} label={a}>
+                <Field key={a} label={`${AGENT_LABEL_RU[a]} (${a})`}>
                   <div className="row">
-                    <select className="select" aria-label={`${a} tier`} value={b.agents[a] ?? DEFAULT_AGENT_TIERS[a]} onChange={(e) => setB({ ...b, agents: { ...b.agents, [a]: e.target.value as never } })}>
+                    <select className="select" aria-label={`${AGENT_LABEL_RU[a]}: группа модели`} value={b.agents[a] ?? DEFAULT_AGENT_TIERS[a]} onChange={(e) => setB({ ...b, agents: { ...b.agents, [a]: e.target.value as never } })}>
                       {TIERS.map((t) => (
                         <option key={t}>{t}</option>
                       ))}
                     </select>
                     <select
                       className="select"
-                      aria-label={`${a} effort`}
+                      aria-label={`${AGENT_LABEL_RU[a]}: глубина рассуждений`}
                       value={b.efforts?.[a] ?? ''}
                       onChange={(e) => {
                         const efforts = { ...(b.efforts ?? {}) } as Record<string, string>;
@@ -331,10 +337,10 @@ function ModelSettings() {
                         setB({ ...b, efforts: efforts as Book['efforts'] });
                       }}
                     >
-                      <option value="">{DEFAULT_AGENT_EFFORT[a] ? `${DEFAULT_AGENT_EFFORT[a]} effort (default)` : 'Настройка группы'}</option>
+                      <option value="">{DEFAULT_AGENT_EFFORT[a] ? `${DEFAULT_AGENT_EFFORT[a]} (по умолчанию)` : 'Настройка группы'}</option>
                       {EFFORTS.map((x) => (
                         <option key={x} value={x}>
-                          {x} effort
+                          {EFFORT_LABEL_RU[x]} ({x})
                         </option>
                       ))}
                     </select>

@@ -40,7 +40,7 @@ export function Outline() {
         const n = r.impact.impacts.filter((i: any) => i.hop <= 2).length;
         toast({
           kind: n ? 'warning' : 'success',
-          message: n ? `Reordering affects ${plural(n, 'scene')}` : 'Порядок сцен изменён',
+          message: n ? `Изменение порядка затрагивает: ${plural(n, 'scene')}` : 'Порядок сцен изменён',
           detail: n ? 'Some characters now talk about things before they learn them.' : undefined,
           action: n
             ? { label: 'Посмотреть связанные изменения', run: () => post('/ripple/start', { change: r.change }).then(() => go('ripple')) }
@@ -105,7 +105,7 @@ export function Outline() {
                     <div className="outline-act-head" style={{ marginTop: i ? 28 : 0 }}>
                       <h2>{a.title || a.id}</h2>
                       <span className="faint">
-                        {plural(ids.length, 'scene')} · {words(ids).toLocaleString('en')} words
+                        {plural(ids.length, 'scene')} · {words(ids).toLocaleString('ru-RU')} слов
                       </span>
                     </div>
                   </HeaderRow>
@@ -121,7 +121,7 @@ export function Outline() {
                       <div className="outline-chapter-head" style={{ borderBottom: empty ? 0 : undefined }}>
                         <h3>{c.title || c.id}</h3>
                         <span className="summary grow">{c.summary}</span>
-                        <span className="faint num">{words(c.scenes).toLocaleString('en')} w</span>
+                        <span className="faint num">{words(c.scenes).toLocaleString('ru-RU')} сл.</span>
                         <Button size="sm" variant="ghost" iconOnly icon={<Plus />} tip="Добавить сцену в эту главу" onClick={() => addScene(c.id)} />
                       </div>
                       {empty && <div className="faint" style={{ padding: '12px 16px' }}>Сцен пока нет. Спланируйте их в разделе планирования или добавьте вручную.</div>}

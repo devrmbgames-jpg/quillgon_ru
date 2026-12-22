@@ -95,7 +95,7 @@ export const jobHint = (job: Pick<Job, 'name' | 'stage' | 'detail'>) => (job.sta
 /** "1m 05s" */
 export const elapsedText = (ms: number) => {
   const secs = Math.floor(ms / 1000);
-  return secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, '0')}s`;
+  return secs < 60 ? `${secs} с` : `${Math.floor(secs / 60)} мин ${String(secs % 60).padStart(2, '0')} с`;
 };
 
 /** The screen where a job's work shows up. */

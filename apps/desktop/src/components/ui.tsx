@@ -143,10 +143,10 @@ export function Working({ job, fallback }: { job?: Job | null; fallback?: string
       <span className="spinner" />
       <div className="working-text">
         <div className="stage">{job ? (job.stage === 'starting' && fallback ? fallback : stageName(job.stage, job.name)) : fallback ?? 'Выполнение…'}</div>
-        {(job?.detail || elapsed) && <div className="detail">{[job?.detail, elapsed && `running for ${elapsed}`].filter(Boolean).join(' · ')}</div>}
+        {(job?.detail || elapsed) && <div className="detail">{[job?.detail, elapsed && `выполняется ${elapsed}`].filter(Boolean).join(' · ')}</div>}
         {hint && <div className="detail">{hint}</div>}
         {counted && (
-          <div className="working-bar" role="progressbar" aria-valuemin={0} aria-valuemax={counted.total} aria-valuenow={counted.done} aria-label={`${counted.done} of ${counted.total} done`}>
+          <div className="working-bar" role="progressbar" aria-valuemin={0} aria-valuemax={counted.total} aria-valuenow={counted.done} aria-label={`Выполнено ${counted.done} из ${counted.total}`}>
             <span style={{ width: `${Math.round((counted.done / counted.total) * 100)}%` }} />
           </div>
         )}

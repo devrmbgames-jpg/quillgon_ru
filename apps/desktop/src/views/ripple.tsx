@@ -112,7 +112,7 @@ export function RippleReview() {
       toast({
         kind: d.state === 'capped' ? 'warning' : 'success',
         message: d.state === 'done' ? 'Knock-on changes complete' : d.state === 'capped' ? 'Достигнут предел шагов' : `Step ${d.rounds.length - 1} saved`,
-        detail: d.state === 'reviewing' ? `The accepted changes affect ${plural(d.rounds[d.rounds.length - 1].items.length, 'more scene')}. Step ${d.rounds.length} is ready.` : undefined,
+        detail: d.state === 'reviewing' ? `Принятые изменения затрагивают ещё ${d.rounds[d.rounds.length - 1].items.length} сцен. Шаг ${d.rounds.length} готов.` : undefined,
       });
       return d.state === 'reviewing' ? d : undefined;
     });
@@ -264,13 +264,13 @@ export function RippleReview() {
           )}
           {pendingProse > 0 && (
             <Button icon={<PenLine />} onClick={() => proposeProse()} disabled={!!busy}>
-              Revise the text for {plural(pendingProse, 'scene')}
+              Переработать текст сцен ({pendingProse})
             </Button>
           )}
           <Button variant="primary" icon={<Play />} onClick={apply} disabled={!!busy || blockers.length > 0} title={blockers.join('\n')}>
             Apply step {round!.n} <Kbd>⇧↵</Kbd>
           </Button>
-          {blockers.length > 0 && <span className="faint" style={{ fontSize: 'var(--fs-caption)' }}>{plural(blockers.length, 'decision')} left before this step can be applied.</span>}
+          {blockers.length > 0 && <span className="faint" style={{ fontSize: 'var(--fs-caption)' }}>{plural(blockers.length, 'decision')} осталось до применения шага.</span>}
         </div>
         {busy && <Working job={running} fallback={busy} />}
         {data.state === 'capped' && (
@@ -696,7 +696,7 @@ function ChangeAcrossBook({ onStarted }: { onStarted: (d: RippleData) => void })
     setBusy(true);
     try {
       const d = await post<RippleData>('/ripple/change', { text, ...body });
-      toast({ kind: 'success', message: `${plural(d.rounds[0]?.items.length ?? 0, 'scene')} to review` });
+      toast({ kind: 'success', message: `${plural(d.rounds[0]?.items.length ?? 0, 'scene')} для проверки` });
       onStarted(d);
     } catch (e) {
       fail('Не удалось начать изменение')(e);
@@ -729,7 +729,7 @@ function ChangeAcrossBook({ onStarted }: { onStarted: (d: RippleData) => void })
       </Field>
       {found && (
         <p className="muted" style={{ fontSize: 'var(--fs-caption)' }}>
-          {found.scenes.length ? `Affects ${plural(found.scenes.length, 'scene')}: ${found.scenes.map((x) => x.title).join(', ')}` : 'Ни одна сцена этого не упоминает.'}
+          {found.scenes.length ? `Затрагивает ${found.scenes.length} сцен: ${found.scenes.map((x) => x.title).join(', ')}` : 'Ни одна сцена этого не упоминает.'}
         </p>
       )}
       <div>

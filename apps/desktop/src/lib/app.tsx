@@ -105,8 +105,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       what.length
         ? confirm({
             title: 'Отклонить несохранённые изменения?',
-            message: `You have unsaved ${describeUnsaved(what)}. If you ${leaving} now they will be lost.`,
-            confirmLabel: `Discard and ${leaving}`,
+            message: `Несохранённые изменения: ${describeUnsaved(what)}. При ${leaving === 'close' ? 'закрытии окна' : 'выходе'} они будут потеряны.`,
+            confirmLabel: leaving === 'close' ? 'Отклонить и закрыть' : 'Отклонить и выйти',
             cancelLabel: 'Продолжить редактирование',
             danger: true,
           })
@@ -218,7 +218,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (e instanceof JobStoppedError) {
           markReported(e);
           toast({ kind: 'info', message: 'Остановлено', detail: 'Всё выполненное до остановки сохранено.' });
-        } else fail(label ? `${label} didn’t finish` : 'Что-то пошло не так')(e);
+        } else fail(label ? `${label}: не завершено` : 'Что-то пошло не так')(e);
         throw e;
       } finally {
         refresh();
@@ -254,7 +254,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 if (left.length && !(await confirmLeave(left, 'close'))) return;
                 // Closing quits the app, and the work with it.
                 const busy = runningWork();
-                if (busy && !(await confirm({ title: 'Quillgon ещё работает', message: `${busy} Closing now stops it. Anything already finished is kept.`, confirmLabel: 'Закрыть и остановить', cancelLabel: 'Продолжить работу', danger: true }))) return;
+                if (busy && !(await confirm({ title: 'Quillgon ещё работает', message: `${busy} Закрытие остановит работу. Всё уже выполненное сохранится.`, confirmLabel: 'Закрыть и остановить', cancelLabel: 'Продолжить работу', danger: true }))) return;
                 allowUnload();
                 window.close();
               })()

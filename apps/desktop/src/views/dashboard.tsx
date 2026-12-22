@@ -69,7 +69,7 @@ function lifeNext(p: Snapshot): { label: string; stage: string; view: Parameters
   const revising = chapters.find((c) => c.stage === 'revising');
   if (revising) return { label: `Review the changes to ${revising.title}`, stage: 'Правки', view: 'revision', id: revising.id };
   const notes = chapters.map((c) => ({ c, n: p.scenes.filter((s) => c.scenes.includes(s.id)).reduce((n, s) => n + s.notes, 0) })).find((x) => x.n > 0);
-  if (notes) return { label: `Answer ${plural(notes.n, 'note')} on ${notes.c.title}`, stage: 'Ваши заметки', view: 'scene', id: notes.c.scenes[0] };
+  if (notes) return { label: `Ответить на замечания (${notes.n}): ${notes.c.title}`, stage: 'Ваши заметки', view: 'scene', id: notes.c.scenes[0] };
   if (!life.stories.length) return { label: 'Начать первое интервью', stage: 'Сбор материала', view: 'sessions' };
   if (!chapters.length) return { label: 'Разделить книгу на главы', stage: 'Shaping', view: 'build' };
   const undrafted = chapters.find((c) => !c.scenes.length && (c.stories ?? []).length);
@@ -120,21 +120,21 @@ export function Dashboard() {
   if (p.life) {
     for (const c of p.structure.acts.flatMap((a) => a.chapters)) {
       const n = p.scenes.filter((s) => c.scenes.includes(s.id)).reduce((k, s) => k + s.notes, 0);
-      if (n) attention.push({ icon: <MessageSquareText size={16} style={{ color: 'var(--warning)' }} />, title: `${plural(n, 'question')} on ${c.title}`, sub: 'Заметки литературного помощника к черновику', onClick: () => go('scene', c.scenes[0]) });
+      if (n) attention.push({ icon: <MessageSquareText size={16} style={{ color: 'var(--warning)' }} />, title: `${plural(n, 'question')}: ${c.title}`, sub: 'Заметки литературного помощника к черновику', onClick: () => go('scene', c.scenes[0]) });
     }
     const queued = p.life.questions.filter((q) => q.status === 'queued' && !q.ask).length;
-    if (queued) attention.push({ icon: <Mic size={16} style={{ color: 'var(--accent)' }} />, title: `${plural(queued, 'question')} for your next session`, sub: p.life.questions.find((q) => q.status === 'queued' && !q.ask)?.text ?? '', onClick: () => go('sessions') });
+    if (queued) attention.push({ icon: <Mic size={16} style={{ color: 'var(--accent)' }} />, title: `Для следующего сеанса: ${plural(queued, 'question')}`, sub: p.life.questions.find((q) => q.status === 'queued' && !q.ask)?.text ?? '', onClick: () => go('sessions') });
   }
   for (const s of p.scenes.filter((s) => s.sync === 'conflict' || (!p.life && (s.sync === 'card_ahead' || s.sync === 'prose_ahead'))))
-    attention.push({ icon: <FileWarning size={16} style={{ color: s.sync === 'conflict' ? 'var(--danger)' : 'var(--warning)' }} />, title: `Scene ${s.index + 1}: ${s.card.title}`, sub: s.sync === 'prose_ahead' ? 'You edited the text. Open the scene to check what changed' : s.sync === 'card_ahead' ? 'План изменился после написания' : 'Изменены и план, и текст', onClick: () => go('scene', s.id), badge: <SyncBadge state={s.sync} compact /> });
+    attention.push({ icon: <FileWarning size={16} style={{ color: s.sync === 'conflict' ? 'var(--danger)' : 'var(--warning)' }} />, title: `Сцена ${s.index + 1}: ${s.card.title}`, sub: s.sync === 'prose_ahead' ? 'You edited the text. Open the scene to check what changed' : s.sync === 'card_ahead' ? 'План изменился после написания' : 'Изменены и план, и текст', onClick: () => go('scene', s.id), badge: <SyncBadge state={s.sync} compact /> });
   for (const s of p.scenes.filter((s) => s.contradictions.length))
-    attention.push({ icon: <AlertTriangle size={16} style={{ color: 'var(--warning)' }} />, title: `Scene ${s.index + 1}: the text disagrees with its plan`, sub: s.contradictions.map((c) => c.card_says).join('; '), onClick: () => go('scene', s.id) });
+    attention.push({ icon: <AlertTriangle size={16} style={{ color: 'var(--warning)' }} />, title: `Сцена ${s.index + 1}: the text disagrees with its plan`, sub: s.contradictions.map((c) => c.card_says).join('; '), onClick: () => go('scene', s.id) });
   for (const i of [...p.continuity.mechanical, ...p.continuity.model].slice(0, 6))
     attention.push({ icon: <CircleAlert size={16} style={{ color: i.severity === 'high' ? 'var(--danger)' : 'var(--warning)' }} />, title: i.message, sub: `Continuity${sceneName(i.scene)}`, onClick: () => i.scene && go('scene', i.scene) });
   for (const i of p.life ? [] : p.obligationIssues.filter((x) => x.severity !== 'low').slice(0, 4))
     attention.push({ icon: <Link2 size={16} style={{ color: i.severity === 'high' ? 'var(--danger)' : 'var(--warning)' }} />, title: i.message, sub: `Setups and payoffs${sceneName(i.scene)}`, onClick: () => go('threads', 'ledger') });
   for (const s of p.scenes.filter((s) => s.style?.enforced).slice(0, 4))
-    attention.push({ icon: <SpellCheck size={16} style={{ color: 'var(--warning)' }} />, title: `Scene ${s.index + 1}: ${plural(s.style!.enforced, 'style rule')} broken`, sub: 'Эти проблемы не удалось исправить автоматически; они подчёркнуты в сцене', onClick: () => go('scene', s.id) });
+    attention.push({ icon: <SpellCheck size={16} style={{ color: 'var(--warning)' }} />, title: `Сцена ${s.index + 1}: ${plural(s.style!.enforced, 'style rule')} нарушено`, sub: 'Эти проблемы не удалось исправить автоматически; они подчёркнуты в сцене', onClick: () => go('scene', s.id) });
   for (const e of p.issues.filter((i) => i.severity === 'error').slice(0, 4))
     attention.push({ icon: <CircleAlert size={16} style={{ color: 'var(--danger)' }} />, title: e.message, sub: `${e.file}${e.path ? ` › ${e.path}` : ''}`, onClick: () => go('settings') });
 
@@ -156,9 +156,9 @@ export function Dashboard() {
             <h1>{p.book.title}</h1>
             {p.intent.premise && <p className="book-premise">{p.intent.premise}</p>}
             {p.life ? (
-              <div className="book-metadata"><span>{plural(chapters.length, 'chapter')}</span><span>{plural(p.life.stories.length, 'story', 'stories')} gathered</span><span>{plural(p.life.sessions.length, 'session')}</span>{lifeYears(p) && <span>{lifeYears(p)}</span>}</div>
+              <div className="book-metadata"><span>{plural(chapters.length, 'chapter')}</span><span>{plural(p.life.stories.length, 'story', 'stories')} собрано</span><span>{plural(p.life.sessions.length, 'session')}</span>{lifeYears(p) && <span>{lifeYears(p)}</span>}</div>
             ) : (
-              <div className="book-metadata"><span>{plural(chapters.length, 'chapter')}</span><span>{plural(t.scenes, 'scene')}</span><span>{p.book.pov_mode.replaceAll('-', ' ')} · {p.book.tense} tense</span></div>
+              <div className="book-metadata"><span>{plural(chapters.length, 'chapter')}</span><span>{plural(t.scenes, 'scene')}</span><span>{({ first: 'первое лицо', 'third-limited': 'третье лицо (ограниченная)', 'third-omniscient': 'третье лицо (всеведущий)', multiple: 'несколько точек зрения' } as Record<string, string>)[p.book.pov_mode] ?? p.book.pov_mode} · {p.book.tense === 'past' ? 'прошедшее время' : 'настоящее время'}</span></div>
             )}
             <div className="btn-row">
               <Button variant="primary" size="lg" icon={<PenLine />} onClick={() => resume ? go('scene', resume.id) : go(next.view, next.id)}>{resume ? 'Continue writing' : next.label}</Button>
@@ -167,9 +167,9 @@ export function Dashboard() {
           </div>
         </section>
         <div className="manuscript-progress">
-          <div><strong>{t.words.toLocaleString('en')}</strong><span> of {p.book.target_words.toLocaleString('en')} words</span></div>
+          <div><strong>{t.words.toLocaleString('ru-RU')}</strong><span> из {p.book.target_words.toLocaleString('ru-RU')} слов</span></div>
           <div className="progress-track" role="progressbar" aria-label="Целевой объём рукописи" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }} /></div>
-          <span>{progress}% of your goal</span>
+          <span>{progress}% от цели</span>
           <span className="progress-scenes">{p.life ? `${p.life.stories.filter((s) => s.status === 'enough').length} of ${p.life.stories.length} stories ready to write` : `${written} of ${t.scenes} scenes written`}</span>
         </div>
         <div className="desk-columns">
@@ -179,14 +179,14 @@ export function Dashboard() {
               <span className="eyebrow">{lastScene === resume.id ? 'PICK UP WHERE YOU LEFT OFF' : 'OPEN YOUR MANUSCRIPT'}</span>
               <span className="resume-title">{resume.card.title || 'Сцена без названия'}<ArrowRight size={20} /></span>
               <span className="resume-excerpt">{resume.excerpt || resume.card.purpose || 'Следующая страница — ваша.'}</span>
-              <span className="resume-meta">Сцена {String(resume.index + 1).padStart(2, '0')}<span>·</span>{resume.words.toLocaleString('en')} words<SyncBadge state={resume.sync} compact /></span>
+              <span className="resume-meta">Сцена {String(resume.index + 1).padStart(2, '0')}<span>·</span>{resume.words.toLocaleString('ru-RU')} слов<SyncBadge state={resume.sync} compact /></span>
             </button>}
             <div className="chapter-list">
               {chapters.slice(0, 5).map((c, i) => {
                 const scenes = p.scenes.filter((s) => c.scenes.includes(s.id));
                 return <button className="chapter-row" key={c.id} onClick={() => scenes[0] ? go('scene', scenes[0].id) : go('outline')}>
                   <span className="chapter-number">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="grow"><strong>{c.title || c.id}</strong><small>{plural(c.scenes.length, 'scene')} · {scenes.reduce((n, s) => n + s.words, 0).toLocaleString('en')} words</small></span>
+                  <span className="grow"><strong>{c.title || c.id}</strong><small>{plural(c.scenes.length, 'scene')} · {scenes.reduce((n, s) => n + s.words, 0).toLocaleString('ru-RU')} слов</small></span>
                   <span className="chapter-dots" aria-label={`${scenes.filter(s => s.sync !== 'unwritten').length} scenes written`}>{scenes.map(s => <i key={s.id} className={s.sync !== 'unwritten' ? 'written' : ''} />)}</span><ArrowRight size={15} />
                 </button>;
               })}

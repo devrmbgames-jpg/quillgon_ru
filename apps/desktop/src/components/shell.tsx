@@ -49,11 +49,11 @@ import { usePrompt } from './confirm';
 import { menuKeyDown, useEscape } from '../lib/layers';
 
 /** What the author sees for a version of the book: the default one is the main version. */
-const versionName = (b: string) => (b === 'main' ? 'Main version' : b);
+const versionName = (b: string) => (b === 'main' ? 'Основная версия' : b);
 /** A scene by its place in the book, never by its id. */
 const sceneName = (scenes: { id: string }[], id: string | undefined | null, capital = false) => {
   const n = scenes.findIndex((s) => s.id === id);
-  return n < 0 ? (capital ? 'This scene' : 'this scene') : `${capital ? 'Сцена' : 'scene'} ${n + 1}`;
+  return n < 0 ? (capital ? 'Эта сцена' : 'эта сцена') : `${capital ? 'Сцена' : 'сцена'} ${n + 1}`;
 };
 
 type NavEntry = { view: View; label: string; icon: typeof LayoutDashboard; shortcut: string };
@@ -126,7 +126,7 @@ export function Sidebar({ rail, onToggle }: { rail: boolean; onToggle: () => voi
       <button className="book-switch" onClick={() => project.film ? go('dashboard') : go('settings', 'book')} title={project.dir}>
         <span className="eyebrow">{project.film ? 'CURRENT SCREENPLAY' : 'CURRENT MANUSCRIPT'}</span><span className="book-title">{project.book.title}</span>
         <span className="faint" style={{ fontSize: 'var(--fs-caption)' }}>
-          {project.film ? plural(project.film.pages, 'page') : plural(project.totals.words, 'word')} · {project.book.genre || (project.film ? 'screenplay' : project.life ? 'life story' : 'novel')}
+          {project.film ? plural(project.film.pages, 'page') : plural(project.totals.words, 'word')} · {project.book.genre || (project.film ? 'сценарий' : project.life ? 'история жизни' : 'роман')}
         </span>
       </button>
       <button className="sidebar-search" onClick={() => setPalette(true)} title="Поиск и команды"><Search size={15} /><span>Найти что угодно</span><Kbd>{keys('K')}</Kbd></button>
@@ -394,7 +394,7 @@ export function ThemeToggle() {
 /** "45s", "3m 05s". */
 function elapsed(ms: number): string {
   const s = Math.floor(ms / 1000);
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  return s < 60 ? `${s} с` : `${Math.floor(s / 60)} мин ${String(s % 60).padStart(2, '0')} с`;
 }
 
 const AGENT_LABEL: Record<string, string> = {
@@ -403,12 +403,12 @@ const AGENT_LABEL: Record<string, string> = {
   'planner.plot-points': 'Сюжетные повороты',
   'writer.write': 'Написание',
   'extractor.extract': 'Фиксация изменений сюжета',
-  'reviser.revise-lines': 'Small fixes',
+  'reviser.revise-lines': 'Точечные исправления',
   'reviser.revise-prose': 'Переписывание',
-  'reviser.revise-card': 'Revising a scene plan',
+  'reviser.revise-card': 'Переработка плана сцены',
   'humaniser.line-edit': 'Литературная правка',
-  'judge.pairwise': 'Comparing two versions',
-  'voice.voice': 'Checking how characters speak',
+  'judge.pairwise': 'Сравнение двух вариантов',
+  'voice.voice': 'Проверка речи персонажей',
   'muse.talk': 'Творческий помощник',
   'muse.expand': 'Творческий помощник',
 };
@@ -433,7 +433,7 @@ function HealthSection() {
     <section>
       <h3 className="issues-head">Работа ИИ за последние 7 дней</h3>
       <p className="secondary-text" style={{ marginBottom: 8 }}>
-        {plural(h.calls, 'request')} to the AI: {h.counts.failed} failed, {h.counts.lowered} ran with less effort, {h.counts.slow} were slow. On its own it fixed {plural(h.counts.fixes, 'draft')} and made {plural(h.counts.repairs, 'repair')}.
+        Запросы к ИИ: {h.calls}; ошибок: {h.counts.failed}, снижено усилие: {h.counts.lowered}, медленных: {h.counts.slow}. Исправлено: {plural(h.counts.fixes, 'draft')}; выполнено: {plural(h.counts.repairs, 'repair')}.
       </p>
       {rows.length ? (
         <div className="list">
@@ -616,23 +616,23 @@ export function StatusBar() {
         </span>
       ) : saveProblem ? (
         <span className="item" role="status" title={saveProblem}>
-          <CloudOff style={{ color: 'var(--danger)' }} /> Last save failed
+          <CloudOff style={{ color: 'var(--danger)' }} /> Последнее сохранение не удалось
         </span>
       ) : (
         <span className="item">
-          <Cloud /> {savedAt ? `Saved ${ago(savedAt)}` : 'Все изменения сохранены'}
+          <Cloud /> {savedAt ? `Сохранено ${ago(savedAt)}` : 'Все изменения сохранены'}
         </span>
       )}
       <span className="grow" />
       {project.film ? (
         <>
-          <button type="button" className="item" onClick={() => go('build')}>{project.film.written} of {project.totals.scenes} scenes drafted</button>
-          <button type="button" className="item" onClick={() => go('outline')}>{project.film.pages} / {project.film.target} pages</button>
+          <button type="button" className="item" onClick={() => go('build')}>Написано сцен: {project.film.written} из {project.totals.scenes}</button>
+          <button type="button" className="item" onClick={() => go('outline')}>{project.film.pages} / {project.film.target} стр.</button>
         </>
       ) : <>
       <button type="button" className="item" title="Сцены, в которых план и текст расходятся" onClick={() => setShowIssues(true)}>
         {out ? <AlertTriangle style={{ color: 'var(--warning)' }} /> : <ShieldCheck style={{ color: 'var(--success)' }} />}
-        {out ? (out === 1 ? '1 scene doesn’t match its plan' : `${out} scenes don’t match their plans`) : 'Every scene matches its plan'}
+        {out ? (out === 1 ? 'Одна сцена не соответствует плану' : `Несоответствий плану: ${out}`) : 'Все сцены соответствуют планам'}
       </button>
       <button type="button" className="item" title="Открытые нарушения согласованности" onClick={() => setShowIssues(true)}>
         <CircleAlert style={{ color: issues ? 'var(--danger)' : undefined }} />
@@ -644,9 +644,9 @@ export function StatusBar() {
         </button>
       )}
       {showIssues && <IssuesDrawer onClose={() => setShowIssues(false)} />}
-      <span className="item">{project.totals.words.toLocaleString('en')} / {project.book.target_words.toLocaleString('en')} words</span>
+      <span className="item">{project.totals.words.toLocaleString('ru-RU')} / {project.book.target_words.toLocaleString('ru-RU')} слов</span>
       </>}
-      <span className="item">${project.costs.total_usd.toFixed(2)} spent</span>
+      <span className="item">${project.costs.total_usd.toFixed(2)} израсходовано</span>
     </footer>
   );
 }
