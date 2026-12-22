@@ -90,7 +90,10 @@ export async function initProject(dir: string, opts: InitOptions) {
     ? { samples: '# Образцы авторского стиля\n', banned: '# Запрещённые выражения\n\nДобавляйте по одной фразе на пункт списка.\n' }
     : { samples: '# Voice samples\n', banned: DEFAULT_BANNED });
   store.saveStyleSheet(russian ? { spelling: 'ru', quotes: 'guillemets', em_dashes: 'allow', exclamations: 'allow', dialogue_share: { min: 0, max: 1 } } : {});
-  if (russian && kind === 'novel') fs.writeFileSync(path.join(root, 'narrator.md'), '# Профиль рассказчика\n\nОпишите авторскую перспективу, голос, знания и границы смены POV.\n');
+  if (russian && kind === 'novel') {
+    fs.writeFileSync(path.join(root, 'narrator.md'), '# Профиль рассказчика\n\nОпишите авторскую перспективу, голос, знания и границы смены POV.\n');
+    fs.writeFileSync(path.join(root, 'style', 'dictionary.yaml'), '# Имена и термины: перечисляйте нужные словоформы.\nwords: []\nignore_rules: []\n');
+  }
   for (const d of dirs.filter((x) => x !== 'style')) {
     const keep = path.join(root, d, '.gitkeep');
     if (!fs.readdirSync(path.join(root, d)).length) fs.writeFileSync(keep, '');

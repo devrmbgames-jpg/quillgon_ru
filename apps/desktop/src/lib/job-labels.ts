@@ -6,6 +6,7 @@ import type { Job } from './types';
  * line on how long that usually takes where the wait is long.
  */
 const JOBS: Record<string, { title: string; hint?: string }> = {
+  orthography: { title: 'Орфография и грамматика' },
   'film-verify': { title: 'Checking story evidence on the current pages' },
   'film-plan': { title: 'Planning the film' },
   'film-write': { title: 'Writing the screenplay', hint: 'Each finished scene is saved. You can stop and resume.' },
@@ -47,6 +48,7 @@ const JOBS: Record<string, { title: string; hint?: string }> = {
 };
 
 const STAGES: Record<string, string> = {
+  orthography: 'Проверка орфографии и грамматики',
   'film-outline': 'Разработка персонажей и эпизодов',
   'film-plan': 'Планирование сцен',
   'film-challenge': 'Проверка сюжетных решений до написания',

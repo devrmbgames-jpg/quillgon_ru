@@ -238,6 +238,8 @@ export const OrthographySettings = z.object({
   quotation_marks: z.literal('guillemets').optional(),
   nested_quotes: z.literal('double-low-high').optional(),
   preserve_author_punctuation: z.boolean().optional(),
+  checker: z.enum(['off', 'languagetool']).optional(),
+  languagetool_port: z.number().int().min(1024).max(65535).optional(),
 });
 
 export const Book = z.object({

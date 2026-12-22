@@ -4,6 +4,7 @@ import { get, post, put } from '../lib/api';
 import { useApp } from '../lib/app';
 import type { Fingerprint, RuleSuggestion, StyleSheet } from '../lib/types';
 import { bookLanguage } from '@quillgon/core/schemas';
+import type { OrthographyReport } from '@quillgon/core';
 import { cx, plural } from '../lib/util';
 import { Badge, Button, Field, ListEditor, Segmented } from '../components/ui';
 import { useDraft } from '../hooks/use-draft';
@@ -14,7 +15,7 @@ import { useUnsavedChanges } from '../lib/unsaved';
  * write and repaired before the draft reaches you; guided ones are measured and nudged.
  */
 export function StyleSettings() {
-  const { project: p, toast, refresh, markSaved, fail } = useApp();
+  const { project: p, toast, refresh, markSaved, fail, job } = useApp();
   const russian = !!p && bookLanguage(p.book) === 'ru-RU';
   // Drafts follow the server copy only while untouched, so a refresh never wipes edits.
   const sheetDraft = useDraft<StyleSheet>(p!.style.sheet);
@@ -25,6 +26,14 @@ export function StyleSettings() {
   const { value: banned, set: setBanned } = bannedDraft;
   useUnsavedChanges(dirty, 'style settings');
   useUnsavedChanges(samplesDraft.dirty || bannedDraft.dirty, 'writing samples and banned phrases');
+  const [spellingReport, setSpellingReport] = useState<OrthographyReport | null>(null);
+  const [checkingSpelling, setCheckingSpelling] = useState(false);
+  const checkSpelling = async () => {
+    setCheckingSpelling(true);
+    try { setSpellingReport(await job<OrthographyReport>('/style/orthography', {}, 'Орфография и грамматика')); }
+    catch (e) { fail('Не удалось проверить орфографию')(e); }
+    finally { setCheckingSpelling(false); }
+  };
   const [fit, setFit] = useState<{ fingerprint: Fingerprint; suggested: StyleSheet } | null>(null);
   const [learned, setLearned] = useState<{ edits: number; suggestions: RuleSuggestion[] } | null>(null);
   useEffect(() => {
@@ -153,6 +162,24 @@ export function StyleSettings() {
         </div>
       </div>
 
+      <div className="card stack">
+        <h3>Орфография и грамматика</h3>
+        <p className="muted">Отдельная проверка через локальный LanguageTool. Имена и вымышленные термины можно добавить в style/dictionary.yaml. Все исправления остаются предложениями, рукопись не меняется.</p>
+        <div className="btn-row">
+          <Button icon={<ScanText />} onClick={checkSpelling} disabled={checkingSpelling || p!.book.orthography?.checker !== 'languagetool'}>
+            {checkingSpelling ? 'Проверка…' : 'Проверить рукопись'}
+          </Button>
+        </div>
+        {p!.book.orthography?.checker !== 'languagetool' && <p className="faint">Включите LanguageTool в разделе «Книга».</p>}
+        {spellingReport && <>
+          <p>Проверено сцен: {spellingReport.scenes}. Замечаний: {spellingReport.findings.length}. Полный отчёт: reports/orthography-latest.json.</p>
+          <div className="list">
+            {spellingReport.findings.slice(0, 80).map((f, i) => <div key={i} className="list-item" style={{ cursor: 'default' }}>
+              <span className="grow"><strong>{f.scene}: {f.text || '(пунктуация)'}</strong><br />{f.message}{f.replacements.length > 0 && <span className="muted"> → {f.replacements.join(', ')}</span>}</span>
+            </div>)}
+          </div>
+        </>}
+      </div>
       {learned && (learned.suggestions.length > 0 || learned.edits > 0) && (
         <div className="card">
           <div className="card-head">

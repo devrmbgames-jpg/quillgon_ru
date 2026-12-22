@@ -28,6 +28,7 @@ import {
   recordEdit,
   Ripple,
   runStyleCheck,
+  runOrthographyCheck,
   suggestRules,
   suggestSheet,
   SchemaError,
@@ -1059,6 +1060,7 @@ export class NovelServer {
       return checkStyle(String(body.text ?? ''), p.style.sheet, { book: p.book, banned: p.style.banned });
     });
     r('POST', '/api/style/check-all', ({ engine }) => runStyleCheck(engine.store));
+    r('POST', '/api/style/orthography', ({ engine, server, body }) => server.job('orthography', (progress) => runOrthographyCheck(engine.store, typeof body.scene === 'string' ? body.scene : undefined, progress)));
     r('POST', '/api/style/fingerprint', ({ engine, body }) => {
       const text = String(body.text ?? engine.store.project.style.samples);
       const fp = fingerprint(text);

@@ -149,8 +149,17 @@ function BookSettings() {
               </select>
             </Field>
           </div>
-          <p className="muted">Русская пунктуация сохраняется при генерации и редактуре. Внешние кавычки — «ёлочки», вложенные — „лапки“. Орфографические правила передаются модели; отдельный словарный анализатор настраивается дополнительно.</p>
+          <p className="muted">Русская пунктуация сохраняется при генерации и редактуре. Внешние кавычки — «ёлочки», вложенные — „лапки“. Орфографические правила передаются модели.</p>
         </>}
+        <div className="section-title">Локальная проверка грамматики</div>
+        <Field label="LanguageTool" hint="Необязательно. Запустите собственный локальный сервер, облачные запросы не выполняются. Проверка не расходует квоту Codex и не переписывает текст.">
+          <select className="select" value={b.orthography?.checker ?? 'off'} onChange={(e) => setB({ ...b, orthography: { ...b.orthography, checker: e.target.value as NonNullable<Book['orthography']>['checker'] } })}>
+            <option value="off">Выключено</option><option value="languagetool">Локальный LanguageTool</option>
+          </select>
+        </Field>
+        {b.orthography?.checker === 'languagetool' && <Field label="Порт на 127.0.0.1" hint="Пользовательские термины: style/dictionary.yaml">
+          <input className="input num" type="number" min={1024} max={65535} value={b.orthography?.languagetool_port ?? 8081} onChange={(e) => setB({ ...b, orthography: { ...b.orthography, languagetool_port: Number(e.target.value) } })} />
+        </Field>}
         <div>
           <Button variant="primary" icon={<Check />} onClick={() => save(() => put('/book', { book: b }))}>
             Сохранить

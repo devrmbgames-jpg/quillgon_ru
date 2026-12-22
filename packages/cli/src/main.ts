@@ -32,6 +32,7 @@ import {
   Thread,
   costSummary,
   checkStyle,
+  runOrthographyCheck,
   fingerprint,
   obligationIssues,
   readEdits,
@@ -522,6 +523,22 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         if (enforced) process.exitCode = 1;
       }
       store.close();
+    },
+  },
+
+  spell: {
+    help: 'spell [scene|all] [--json]   Проверить орфографию и грамматику локальным LanguageTool (текст не изменяется)',
+    async run() {
+      const e = openEngine();
+      try {
+        const scene = args[0] && args[0] !== 'all' ? args[0] : undefined;
+        const report = await runOrthographyCheck(e.store, scene, flags.json ? () => undefined : progress);
+        if (flags.json) say(JSON.stringify(report, null, 2));
+        else {
+          for (const f of report.findings) say(f.scene + ':' + f.offset + ' ' + f.message + ' «' + f.text + '»' + (f.replacements.length ? ' → ' + f.replacements.join(', ') : ''));
+          say('Проверено сцен: ' + report.scenes + '; замечаний: ' + report.findings.length + '. Отчёт: reports/orthography-latest.json');
+        }
+      } finally { e.store.close(); }
     },
   },
 
