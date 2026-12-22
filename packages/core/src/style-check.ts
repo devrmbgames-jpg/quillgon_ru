@@ -1,8 +1,8 @@
-import type { Book, StyleSheet } from './schemas/index.js';
+import { bookLanguage, type Book, type StyleSheet } from './schemas/index.js';
 import type { BannedPattern } from './style.js';
 import { findBannedPatterns } from './style.js';
 import { ADVERB_RE, FILTER_RE, fingerprint, isAdverb, spellingFixes, type Fingerprint } from './style-sheet.js';
-import { countWords, narrationMask, paragraphs, quotedSpans, sentences } from './text.js';
+import { countWords, narrationMask, paragraphs, quotedSpans, sentences, literalPhraseRegex, dialogueDashPositions, hasCyrillic } from './text.js';
 
 /**
  * Style checks on every word.
@@ -35,20 +35,18 @@ const FANCY_TAGS = new Set(
 const SIMPLE_TAGS = new Set(['said', 'asked', 'told', 'called', 'replied', 'whispered', 'shouted', 'says', 'asks', 'answered', 'added']);
 const SAID_ONLY = new Set(['said', 'asked', 'says', 'asks']);
 
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const wordRe = (phrase: string) => new RegExp(`${/^\w/.test(phrase) ? '\\b' : ''}${escapeRe(phrase).replace(/\s+/g, '\\s+')}${/\w$/.test(phrase) ? '\\b' : ''}`, 'gi');
-
-export function checkStyle(text: string, sheet: StyleSheet, opts: { book?: Pick<Book, 'pov_mode' | 'tense'>; banned?: BannedPattern[] } = {}): StyleReport {
+export function checkStyle(text: string, sheet: StyleSheet, opts: { book?: Pick<Book, 'pov_mode' | 'tense'> & Partial<Pick<Book, 'language' | 'title' | 'orthography'>>; banned?: BannedPattern[] } = {}): StyleReport {
   const v: StyleViolation[] = [];
   const add = (x: StyleViolation) => v.push(x);
+  const russian = sheet.spelling === 'ru' || (opts.book?.language ? bookLanguage(opts.book) === 'ru-RU' : bookLanguage(opts.book ?? {}) === 'ru-RU' || hasCyrillic(text));
   const narration = narrationMask(text);
   const words = Math.max(1, countWords(text));
 
   // never / prefer
-  for (const w of sheet.never) for (const m of text.matchAll(wordRe(w))) add({ rule: 'never', kind: 'enforced', start: m.index!, end: m.index! + m[0].length, text: m[0], message: `“${m[0]}” is on the never list` });
+  for (const w of sheet.never) for (const m of text.matchAll(literalPhraseRegex(w))) add({ rule: 'never', kind: 'enforced', start: m.index!, end: m.index! + m[0].length, text: m[0], message: `“${m[0]}” is on the never list` });
   for (const p of sheet.prefer)
-    for (const m of text.matchAll(wordRe(p.avoid))) {
-      const fix = m[0][0] === m[0][0].toUpperCase() ? p.use[0].toUpperCase() + p.use.slice(1) : p.use;
+    for (const m of text.matchAll(literalPhraseRegex(p.avoid))) {
+      const fix = m[0][0] === m[0][0].toUpperCase() ? (p.use[0] ?? '').toUpperCase() + p.use.slice(1) : p.use;
       add({ rule: 'prefer', kind: 'enforced', start: m.index!, end: m.index! + m[0].length, text: m[0], message: `Use “${p.use}”, not “${p.avoid}”`, fix });
     }
 
@@ -57,13 +55,14 @@ export function checkStyle(text: string, sheet: StyleSheet, opts: { book?: Pick<
   for (const h of findBannedPatterns(text, opts.banned ?? [])) if (!v.some((x) => x.start <= h.index && x.end >= h.index + h.match.length)) add({ rule: 'banned', kind: 'enforced', start: h.index, end: h.index + h.match.length, text: h.match, message: `Banned pattern: ${h.label}` });
 
   // spelling
-  if (sheet.spelling !== 'any')
+  if (!russian && (sheet.spelling === 'uk' || sheet.spelling === 'us'))
     for (const f of spellingFixes(text, sheet.spelling))
       add({ rule: 'spelling', kind: 'enforced', start: f.start, end: f.end, text: f.found, message: `${sheet.spelling === 'uk' ? 'British' : 'American'} spelling: “${f.fix}”`, fix: f.fix });
 
   // punctuation
-  const dashes = [...text.matchAll(/—/g)];
-  if (sheet.em_dashes === 'ban') for (const m of dashes) add({ rule: 'em-dash', kind: 'enforced', start: m.index!, end: m.index! + 1, text: '—', message: 'No em dashes' });
+  const protectedDashes = russian ? dialogueDashPositions(text) : new Set<number>();
+  const dashes = [...text.matchAll(/—/g)].filter((m) => !protectedDashes.has(m.index!));
+  if (sheet.em_dashes === 'ban') for (const m of dashes) add({ rule: 'em-dash', kind: russian ? 'guided' : 'enforced', start: m.index!, end: m.index! + 1, text: '—', message: russian ? 'Избегайте необязательных тире вне прямой речи' : 'No em dashes' });
   if (sheet.em_dashes === 'limit') {
     const allowed = Math.floor((sheet.em_dashes_per_1000 * words) / 1000);
     for (const m of dashes.slice(Math.max(1, allowed))) add({ rule: 'em-dash', kind: 'enforced', start: m.index!, end: m.index! + 1, text: '—', message: `Too many em dashes (at most ${sheet.em_dashes_per_1000} per 1,000 words)` });
@@ -78,9 +77,11 @@ export function checkStyle(text: string, sheet: StyleSheet, opts: { book?: Pick<
     for (const q of quotedSpans(p.text)) {
       const open = p.text[q.start];
       const isSingle = open === "'" || open === '‘';
-      if (sheet.quotes === 'single' && !isSingle) add({ rule: 'quotes', kind: 'enforced', start: p.start + q.start, end: p.start + q.end, text: p.text.slice(q.start, q.end), message: 'Use single quotation marks for dialogue' });
-      if (sheet.quotes === 'double' && isSingle) add({ rule: 'quotes', kind: 'enforced', start: p.start + q.start, end: p.start + q.end, text: p.text.slice(q.start, q.end), message: 'Use double quotation marks for dialogue' });
-      if (sheet.dialogue_tags !== 'any') {
+      if (open === '—' || open === '–') continue;
+      if (sheet.quotes === 'guillemets' && open !== '«') add({ rule: 'quotes', kind: 'guided', start: p.start + q.start, end: p.start + q.end, text: p.text.slice(q.start, q.end), message: 'Используйте внешние кавычки «ёлочки»' });
+      if (!russian && sheet.quotes === 'single' && !isSingle) add({ rule: 'quotes', kind: 'enforced', start: p.start + q.start, end: p.start + q.end, text: p.text.slice(q.start, q.end), message: 'Use single quotation marks for dialogue' });
+      if (!russian && sheet.quotes === 'double' && isSingle) add({ rule: 'quotes', kind: 'enforced', start: p.start + q.start, end: p.start + q.end, text: p.text.slice(q.start, q.end), message: 'Use double quotation marks for dialogue' });
+      if (!russian && sheet.dialogue_tags !== 'any') {
         const after = p.text.slice(q.end, q.end + 40);
         const m = after.match(/^\s*(?:(?:he|she|they|I|we|you|[A-Z][a-z]+)\s+([a-z]+)|([a-z]+)\s+(?:he|she|they|[A-Z][a-z]+))\b/);
         const verb = m?.[1] ?? m?.[2];
@@ -101,21 +102,21 @@ export function checkStyle(text: string, sheet: StyleSheet, opts: { book?: Pick<
     if (s.words > sheet.sentence_words.max) add({ rule: 'sentence-length', kind: 'enforced', start: s.start, end: s.end, text: s.text.slice(0, 80), message: `${s.words}-word sentence (max ${sheet.sentence_words.max})` });
 
   // point of view and tense (narration only, italics excluded)
-  if (opts.book && opts.book.pov_mode !== 'first')
+  if (!russian && opts.book && opts.book.pov_mode !== 'first' && opts.book.pov_mode !== 'custom')
     for (const m of narration.matchAll(/\b(I|me|my|mine|myself)\b/g))
       add({ rule: 'pov', kind: 'enforced', start: m.index!, end: m.index! + m[0].length, text: m[0], message: 'First person in third-person narration' });
-  if (opts.book?.tense === 'past')
+  if (!russian && opts.book?.tense === 'past')
     for (const m of narration.matchAll(/\b(is|are|am|isn['’]t|aren['’]t|has|doesn['’]t|does)\b/g))
       add({ rule: 'tense', kind: 'guided', start: m.index!, end: m.index! + m[0].length, text: m[0], message: 'Present tense in past-tense narration?' });
-  if (sheet.contractions === 'avoid-in-narration')
+  if (!russian && sheet.contractions === 'avoid-in-narration')
     for (const m of narration.matchAll(/\b\w+['’](?:t|re|ve|ll|d|m)\b/g))
       add({ rule: 'contraction', kind: 'guided', start: m.index!, end: m.index! + m[0].length, text: m[0], message: 'Contraction in narration' });
 
   // rates (guided): flag each instance only when over budget
-  const adverbs = [...narration.matchAll(ADVERB_RE)].filter((m) => isAdverb(m[1]));
+  const adverbs = russian ? [] : [...narration.matchAll(ADVERB_RE)].filter((m) => isAdverb(m[1]));
   if ((adverbs.length / words) * 1000 > sheet.adverbs_per_1000_max)
     for (const m of adverbs) add({ rule: 'adverb', kind: 'guided', start: m.index!, end: m.index! + m[0].length, text: m[0], message: `Adverbs over budget (${Math.round((adverbs.length / words) * 1000)} per 1,000; max ${sheet.adverbs_per_1000_max})` });
-  const filters = [...narration.matchAll(FILTER_RE)];
+  const filters = russian ? [] : [...narration.matchAll(FILTER_RE)];
   if ((filters.length / words) * 1000 > sheet.filter_words_per_1000_max)
     for (const m of filters) add({ rule: 'filter-word', kind: 'guided', start: m.index!, end: m.index! + m[0].length, text: m[0], message: 'Filter words over budget: show it directly' });
 

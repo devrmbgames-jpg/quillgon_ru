@@ -722,8 +722,8 @@ export type IdeaBoard = z.infer<typeof IdeaBoard>;
  * every word by code; "guided" ones are measured and judged. See style-check.ts.
  */
 export const StyleSheet = z.object({
-  spelling: z.enum(['any', 'uk', 'us']).default('any'),
-  quotes: z.enum(['any', 'single', 'double']).default('any'),
+  spelling: z.enum(['any', 'uk', 'us', 'ru']).default('any'),
+  quotes: z.enum(['any', 'single', 'double', 'guillemets']).default('any'),
   dialogue_tags: z.enum(['any', 'simple', 'said-only']).default('any'),
   em_dashes: z.enum(['allow', 'limit', 'ban']).default('limit'),
   em_dashes_per_1000: z.number().min(0).default(3),

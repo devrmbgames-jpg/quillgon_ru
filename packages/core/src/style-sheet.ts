@@ -1,6 +1,6 @@
-import { StyleSheet } from './schemas/index.js';
+import { StyleSheet, bookLanguage, preserveBookPunctuation } from './schemas/index.js';
 import type { Project } from './project.js';
-import { countWords, narrationMask, paragraphs, segments, sentences } from './text.js';
+import { countWords, narrationMask, paragraphs, segments, sentences, hasCyrillic, dialogueDashPositions } from './text.js';
 
 /**
  * The style sheet as plain rules. `forWriter` leaves out the literal never-list: naming a
@@ -10,20 +10,29 @@ import { countWords, narrationMask, paragraphs, segments, sentences } from './te
 export function styleRules(p: Project, opts: { forWriter?: boolean } = {}): string[] {
   const s = p.style.sheet;
   const r: string[] = [];
-  if (s.spelling !== 'any') r.push(`${s.spelling === 'uk' ? 'British' : 'American'} spelling throughout (${s.spelling === 'uk' ? 'colour, realise, grey, travelled' : 'color, realize, gray, traveled'}).`);
-  if (s.quotes !== 'any') r.push(`Dialogue in ${s.quotes} quotation marks.`);
-  if (s.dialogue_tags === 'said-only') r.push('Dialogue tags: "said" or "asked" only, or no tag. Never whispered, hissed, exclaimed and the like.');
-  if (s.dialogue_tags === 'simple') r.push('Dialogue tags: plain verbs only (said, asked, told, called, replied, whispered, shouted).');
-  // Agents never write em dashes, whatever the sheet allows; the sheet's setting checks the author's own prose.
-  r.push('No em dashes.');
+  const russian = bookLanguage(p.book) === 'ru-RU' || s.spelling === 'ru';
+  if (russian) {
+    r.push('Соблюдай нормы русского литературного языка, авторский словарь, согласование, орфографию и пунктуацию.');
+    r.push('Сохраняй тире прямой речи и слова автора. Не заменяй нормативные тире запятыми.');
+    if (s.quotes === 'guillemets') r.push('Внешние кавычки «ёлочки», вложенные „лапки“.');
+    if (s.em_dashes === 'ban') r.push('Избегай факультативных тире в повествовании; обязательные тире и оформление диалогов сохраняй.');
+    if (s.em_dashes === 'limit') r.push('Ограничивай необязательные тире в повествовании; на разделители прямой речи лимит не распространяется.');
+    if (s.dialogue_tags !== 'any') r.push('Предпочитай простые естественные глаголы речи; не заменяй их механически.');
+  } else {
+    if (s.spelling === 'uk' || s.spelling === 'us') r.push(`${s.spelling === 'uk' ? 'British' : 'American'} spelling throughout (${s.spelling === 'uk' ? 'colour, realise, grey, travelled' : 'color, realize, gray, traveled'}).`);
+    if (s.quotes !== 'any') r.push(`Dialogue in ${s.quotes} quotation marks.`);
+    if (s.dialogue_tags === 'said-only') r.push('Dialogue tags: "said" or "asked" only, or no tag. Never whispered, hissed, exclaimed and the like.');
+    if (s.dialogue_tags === 'simple') r.push('Dialogue tags: plain verbs only (said, asked, told, called, replied, whispered, shouted).');
+    if (!preserveBookPunctuation(p.book)) r.push('No em dashes.');
+  }
   if (s.semicolons === 'ban') r.push('No semicolons.');
   if (s.semicolons === 'dialogue-only') r.push('No semicolons in narration.');
   if (s.exclamations === 'ban') r.push('No exclamation marks.');
   if (s.exclamations === 'dialogue-only') r.push('Exclamation marks only inside dialogue.');
-  if (s.contractions === 'avoid-in-narration') r.push('No contractions in narration (dialogue may use them).');
+  if (!russian && s.contractions === 'avoid-in-narration') r.push('No contractions in narration (dialogue may use them).');
   r.push(`Sentences average ${s.sentence_words.mean_min}–${s.sentence_words.mean_max} words; never more than ${s.sentence_words.max}.`);
   r.push(`Paragraphs of at most ${s.paragraph_sentences_max} sentences.`);
-  r.push(`Few -ly adverbs (at most ${s.adverbs_per_1000_max} per 1,000 words) and few filter words such as "she felt", "he saw", "she noticed".`);
+  if (!russian) r.push(`Few -ly adverbs (at most ${s.adverbs_per_1000_max} per 1,000 words) and few filter words such as "she felt", "he saw", "she noticed".`);
   if (s.never.length && !opts.forWriter) r.push(`Never use: ${s.never.map((w) => `"${w}"`).join(', ')}.`);
   for (const x of s.prefer) r.push(`Write "${x.use}", not "${x.avoid}".`);
   r.push(...s.guidance);
@@ -46,8 +55,8 @@ export interface Fingerprint {
   semicolons_per_1000: number;
   narration_exclamations_per_1000: number;
   narration_contractions_per_1000: number;
-  quotes: 'single' | 'double' | 'mixed' | 'none';
-  spelling: 'uk' | 'us' | 'unknown';
+  quotes: 'single' | 'double' | 'guillemets' | 'dash' | 'mixed' | 'none';
+  spelling: 'uk' | 'us' | 'ru' | 'unknown';
   top_openers: { opener: string; share: number }[];
 }
 
@@ -120,6 +129,7 @@ export function sampleProse(text: string): string {
 
 export function fingerprint(raw: string): Fingerprint {
   const text = sampleProse(raw);
+  const russian = hasCyrillic(text);
   const sents = sentences(text);
   const words = countWords(text);
   const per1000 = (n: number) => (words ? Math.round((n / words) * 1000 * 10) / 10 : 0);
@@ -130,22 +140,26 @@ export function fingerprint(raw: string): Fingerprint {
   let dialogueChars = 0;
   let singles = 0;
   let doubles = 0;
+  let guillemets = 0;
+  let dashes = 0;
   const paras = paragraphs(text);
   for (const p of paras)
     for (const s of segments(p.text)) {
       if (!s.dialogue) continue;
       dialogueChars += s.text.length;
       if (/^['‘]/.test(s.text)) singles++;
+      else if (/^«/.test(s.text)) guillemets++;
+      else if (/^[—–]/.test(s.text)) dashes++;
       else doubles++;
     }
   const narration = narrationMask(text);
   const paraSents = paras.map((p) => sents.filter((s) => s.start >= p.start && s.end <= p.end).length).sort((a, b) => a - b);
-  const adverbs = [...narration.matchAll(ADVERB_RE)].filter((m) => isAdverb(m[1])).length;
+  const adverbs = russian ? 0 : [...narration.matchAll(ADVERB_RE)].filter((m) => isAdverb(m[1])).length;
   const uk = spellingFixes(text, 'us').length;
   const us = spellingFixes(text, 'uk').length;
   const openers = new Map<string, number>();
   for (const s of sents) {
-    const w = s.text.replace(/^['‘"“]/, '').match(/^[A-Za-z']+/)?.[0]?.toLowerCase();
+    const w = s.text.replace(/^['‘"“«„—–]\s*/, '').match(/^[\p{L}']+/u)?.[0]?.toLowerCase();
     if (w) openers.set(w, (openers.get(w) ?? 0) + 1);
   }
   return {
@@ -153,17 +167,17 @@ export function fingerprint(raw: string): Fingerprint {
     sentence_mean: Math.round(mean * 10) / 10,
     sentence_sd: Math.round(sd * 10) / 10,
     sentence_p95: pct(lens, 0.95),
-    dialogue_share: text.length ? Math.round((dialogueChars / text.replace(/\s+/g, ' ').length) * 100) / 100 : 0,
+    dialogue_share: text.length ? Math.min(1, Math.round((dialogueChars / text.replace(/\s+/g, ' ').length) * 100) / 100) : 0,
     paragraph_sentences_mean: paraSents.length ? Math.round((paraSents.reduce((a, b) => a + b, 0) / paraSents.length) * 10) / 10 : 0,
     paragraph_sentences_p90: pct(paraSents, 0.9),
     adverbs_per_1000: per1000(adverbs),
-    filter_words_per_1000: per1000([...narration.matchAll(FILTER_RE)].length),
-    em_dashes_per_1000: per1000((text.match(/—/g) ?? []).length),
+    filter_words_per_1000: per1000(russian ? 0 : [...narration.matchAll(FILTER_RE)].length),
+    em_dashes_per_1000: per1000(russian ? Math.max(0, (text.match(/—/g) ?? []).length - [...dialogueDashPositions(text)].filter((i) => text[i] === '—').length) : (text.match(/—/g) ?? []).length),
     semicolons_per_1000: per1000((narration.match(/;/g) ?? []).length),
     narration_exclamations_per_1000: per1000((narration.match(/!/g) ?? []).length),
     narration_contractions_per_1000: per1000([...narration.matchAll(CONTRACTION_RE)].length),
-    quotes: singles + doubles === 0 ? 'none' : singles > doubles * 3 ? 'single' : doubles > singles * 3 ? 'double' : 'mixed',
-    spelling: uk > us * 2 && uk >= 2 ? 'uk' : us > uk * 2 && us >= 2 ? 'us' : 'unknown',
+    quotes: dashes > 0 && !guillemets && !singles && !doubles ? 'dash' : guillemets > 0 && !dashes && !singles && !doubles ? 'guillemets' : dashes || guillemets ? 'mixed' : singles + doubles === 0 ? 'none' : singles > doubles * 3 ? 'single' : doubles > singles * 3 ? 'double' : 'mixed',
+    spelling: russian ? 'ru' : uk > us * 2 && uk >= 2 ? 'uk' : us > uk * 2 && us >= 2 ? 'us' : 'unknown',
     top_openers: [...openers.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
@@ -174,15 +188,16 @@ export function fingerprint(raw: string): Fingerprint {
 /** A style sheet set from the author's own writing, with sensible bands around it. */
 export function suggestSheet(fp: Fingerprint, base: StyleSheet = StyleSheet.parse({})): StyleSheet {
   const round = (n: number) => Math.round(n * 10) / 10;
+  const russian = fp.spelling === 'ru' || base.spelling === 'ru';
   return StyleSheet.parse({
     ...base,
-    spelling: fp.spelling === 'unknown' ? base.spelling : fp.spelling,
-    quotes: fp.quotes === 'single' || fp.quotes === 'double' ? fp.quotes : base.quotes,
-    em_dashes: fp.em_dashes_per_1000 === 0 ? 'ban' : 'limit',
+    spelling: russian ? 'ru' : fp.spelling === 'unknown' ? base.spelling : fp.spelling,
+    quotes: russian ? 'guillemets' : fp.quotes === 'single' || fp.quotes === 'double' ? fp.quotes : base.quotes,
+    em_dashes: russian ? 'allow' : fp.em_dashes_per_1000 === 0 ? 'ban' : 'limit',
     em_dashes_per_1000: round(Math.max(1, fp.em_dashes_per_1000 * 1.5)),
     semicolons: fp.semicolons_per_1000 === 0 ? 'dialogue-only' : 'allow',
     exclamations: fp.narration_exclamations_per_1000 === 0 ? 'dialogue-only' : 'allow',
-    contractions: fp.narration_contractions_per_1000 < 1 ? 'avoid-in-narration' : 'any',
+    contractions: russian ? 'any' : fp.narration_contractions_per_1000 < 1 ? 'avoid-in-narration' : 'any',
     sentence_words: {
       mean_min: round(Math.max(4, fp.sentence_mean - Math.max(3, fp.sentence_sd * 0.5))),
       mean_max: round(fp.sentence_mean + Math.max(3, fp.sentence_sd * 0.5)),
@@ -190,7 +205,7 @@ export function suggestSheet(fp: Fingerprint, base: StyleSheet = StyleSheet.pars
     },
     dialogue_share: { min: round(Math.max(0, fp.dialogue_share - 0.25)), max: round(Math.min(1, fp.dialogue_share + 0.25)) },
     paragraph_sentences_max: Math.max(3, fp.paragraph_sentences_p90 + 2),
-    adverbs_per_1000_max: round(Math.max(3, fp.adverbs_per_1000 * 1.5)),
-    filter_words_per_1000_max: round(Math.max(2, fp.filter_words_per_1000 * 1.5)),
+    adverbs_per_1000_max: russian ? base.adverbs_per_1000_max : round(Math.max(3, fp.adverbs_per_1000 * 1.5)),
+    filter_words_per_1000_max: russian ? base.filter_words_per_1000_max : round(Math.max(2, fp.filter_words_per_1000 * 1.5)),
   });
 }

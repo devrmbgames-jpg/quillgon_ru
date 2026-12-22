@@ -2,6 +2,7 @@ import { editingReference } from '../craft.js';
 import type { AgentSuite, SpanEdit, VoiceFlag } from '../agents/contracts.js';
 import { rangesFrom, rateFindings, referenceText, similes, type RateFinding } from '../style-rates.js';
 import { countWords } from '../text.js';
+import { bookLanguage } from '../schemas/index.js';
 import type { GraphStore } from '../store.js';
 import { dialogue } from '../context.js';
 import { findBannedPatterns, type BannedHit } from '../style.js';
@@ -82,6 +83,7 @@ export async function runStylePasses(
   opts: { repair?: boolean } = {},
 ): Promise<{ prose: string; report: StylePassReport }> {
   const p = store.project;
+  const russian = bookLanguage(p.book) === 'ru-RU' || p.style.sheet.spelling === 'ru';
   const card = store.scene(sceneId).card;
   const sheet = p.style.sheet;
   const check = (t: string) => checkStyle(t, sheet, { book: p.book, banned: p.style.banned });
@@ -126,7 +128,7 @@ export async function runStylePasses(
         voices: lines.length ? voices : [],
         lines,
       });
-      const plain = withoutOrnament(out.edits);
+      const plain = russian ? out.edits : withoutOrnament(out.edits);
       const candidate = applySpanEdits(text, plain);
       if (!candidate.applied.length) {
         rounds.push({ edits: out.edits.length, applied: 0, enforcedBefore: before.enforced, enforcedAfter: before.enforced, kept: false, why: out.edits.length ? 'no edit could be applied safely' : 'nothing to change' });
@@ -143,11 +145,11 @@ export async function runStylePasses(
       } else if (after.enforced === before.enforced) {
         progress('judge', 'Judging the edit against the original, both ways');
         const verdict = await judgeBothWays(agents, {
-          task: 'Two versions of the same scene. Which would a good editor keep: the one that is plainer, more exact and closer to the reference voice, without changing what happens?',
+          task: russian ? 'Какая версия лучше соответствует авторскому голосу, русскому литературному языку и заданным правилам, не меняя события и смысл?' : 'Two versions of the same scene. Which would a good editor keep: the one that is plainer, more exact and closer to the reference voice, without changing what happens?',
           criteria: [
             'Same events and facts',
             'Closer to the reference voice',
-            'Plainer and more exact: fewer figures of speech, fewer stock phrases, nothing explained that the scene already shows',
+            russian ? 'Сохраняет авторские метафоры, ритм и оформление прямой речи; исправляет только реальные недостатки' : 'Plainer and more exact: fewer figures of speech, fewer stock phrases, nothing explained that the scene already shows',
             'Specific rather than generic',
             'Each character still sounds like themselves',
           ],

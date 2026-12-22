@@ -2,7 +2,7 @@ import { diffWords } from 'diff';
 import type { StyleSheet } from './schemas/index.js';
 import type { GraphStore } from './store.js';
 import { ADVERB_RE, isAdverb } from './style-sheet.js';
-import { sentences } from './text.js';
+import { sentences, hasCyrillic } from './text.js';
 
 /**
  * Learn the author's style from their edits. Every hand edit to prose is diffed; patterns
@@ -23,6 +23,7 @@ export interface EditRecord {
 
 export function diffEdit(scene: string, before: string, after: string): EditRecord | null {
   if (before === after) return null;
+  const russian = hasCyrillic(before) || hasCyrillic(after);
   const parts = diffWords(before, after);
   const subs: [string, string][] = [];
   const removedAdverbs: string[] = [];
@@ -30,13 +31,13 @@ export function diffEdit(scene: string, before: string, after: string): EditReco
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i];
     if (p.removed) {
-      for (const m of p.value.matchAll(ADVERB_RE)) if (isAdverb(m[1])) removedAdverbs.push(m[1].toLowerCase());
-      removedDashes += (p.value.match(/—/g) ?? []).length;
+      if (!russian) for (const m of p.value.matchAll(ADVERB_RE)) if (isAdverb(m[1])) removedAdverbs.push(m[1].toLowerCase());
+      if (!russian) removedDashes += (p.value.match(/—/g) ?? []).length;
       const next = parts[i + 1];
       const a = p.value.trim();
       const b = next?.added ? next.value.trim() : '';
       // A one-word swap is the clearest signal of a preference.
-      if (next?.added && /^[A-Za-z’'-]+$/.test(a) && /^[A-Za-z’'-]+$/.test(b) && a.toLowerCase() !== b.toLowerCase()) subs.push([a.toLowerCase(), b.toLowerCase()]);
+      if (next?.added && /^[\p{L}’'-]+$/u.test(a) && /^[\p{L}’'-]+$/u.test(b) && a.toLowerCase() !== b.toLowerCase()) subs.push([a.toLowerCase(), b.toLowerCase()]);
     }
   }
   if (!subs.length && !removedAdverbs.length && !removedDashes && Math.abs(before.length - after.length) < 3) return null;
@@ -75,7 +76,7 @@ export function readEdits(store: GraphStore): EditRecord[] {
 }
 
 /** Turn repeated edit patterns into rules the sheet does not have yet. */
-export function suggestRules(edits: EditRecord[], sheet: StyleSheet, dismissed: string[] = []): RuleSuggestion[] {
+export function suggestRules(edits: EditRecord[], sheet: StyleSheet, dismissed: string[] = [], russian = sheet.spelling === 'ru'): RuleSuggestion[] {
   const out: RuleSuggestion[] = [];
   const subCount = new Map<string, number>();
   for (const e of edits) for (const [a, b] of e.substitutions) subCount.set(`${a}→${b}`, (subCount.get(`${a}→${b}`) ?? 0) + 1);
@@ -85,13 +86,13 @@ export function suggestRules(edits: EditRecord[], sheet: StyleSheet, dismissed: 
     out.push({ id: `prefer:${avoid}:${use}`, title: `Write “${use}”, not “${avoid}”`, evidence: `You changed it ${n} times`, patch: { prefer: [...sheet.prefer, { avoid, use }] } });
   }
   const adverbs = edits.flatMap((e) => e.removed_adverbs);
-  if (adverbs.length >= 5) {
+  if (!russian && adverbs.length >= 5) {
     const next = Math.max(2, Math.round(sheet.adverbs_per_1000_max * 0.6));
     if (next < sheet.adverbs_per_1000_max)
       out.push({ id: `adverbs:${next}`, title: `Fewer adverbs (at most ${next} per 1,000 words)`, evidence: `You cut ${adverbs.length} adverbs, e.g. ${[...new Set(adverbs)].slice(0, 4).join(', ')}`, patch: { adverbs_per_1000_max: next } });
   }
   const dashes = edits.reduce((n, e) => n + e.removed_dashes, 0);
-  if (dashes >= 3 && sheet.em_dashes !== 'ban')
+  if (!russian && dashes >= 3 && sheet.em_dashes !== 'ban')
     out.push({ id: 'em-dashes:ban', title: 'No em dashes', evidence: `You removed ${dashes} em dashes`, patch: { em_dashes: 'ban' } });
   const splits = edits.filter((e) => e.sentences_after > e.sentences_before && Math.abs(e.words_after - e.words_before) <= 3).length;
   if (splits >= 3) {

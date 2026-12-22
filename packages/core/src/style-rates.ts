@@ -1,5 +1,5 @@
 import { cosine } from './embed.js';
-import { countWords, narrationMask, paragraphs, sentences } from './text.js';
+import { countWords, narrationMask, paragraphs, sentences, hasCyrillic, dialogueDashPositions } from './text.js';
 import { sampleProse } from './style-sheet.js';
 import type { Project } from './project.js';
 import { sceneOrder } from './project.js';
@@ -84,7 +84,7 @@ export function proseRates(text: string): ProseRates {
   const paras = paragraphs(text).map((p) => countWords(p.text)).filter((w) => w > 0);
   return {
     words,
-    em_dashes: per1k(count(text, /—/g)),
+    em_dashes: per1k(Math.max(0, count(text, /—/g) - (hasCyrillic(text) ? [...dialogueDashPositions(text)].filter((i) => text[i] === '—').length : 0))),
     triads: per1k(count(narration, RE.triad)),
     antithesis: per1k(RE.antithesis.reduce((n, re) => n + count(text, re), 0)),
     trailing_participles: per1k(count(narration, RE.trailing)),
@@ -165,10 +165,13 @@ export const RATES_MIN_WORDS = 300;
 
 export function rateFindings(text: string, ranges: RateRanges, measured = false): RateFinding[] {
   const r = proseRates(text);
+  const russian = hasCyrillic(text);
   if (r.words < RATES_MIN_WORDS) return [];
   const against = measured ? "the author's pages" : 'the usual range';
   const out: RateFinding[] = [];
   for (const key of Object.keys(ranges) as RateKey[]) {
+    // English lexical heuristics do not measure Russian prose. Keep language-neutral rhythm.
+    if (russian && key !== 'sentence_cv' && key !== 'paragraph_cv') continue;
     const range = ranges[key];
     const value = r[key];
     const spread = key === 'sentence_cv' || key === 'paragraph_cv';
@@ -181,11 +184,11 @@ export function rateFindings(text: string, ranges: RateRanges, measured = false)
 // ------------------------------------------------------------------ per-model lexicon
 
 const STOPWORDS = new Set(
-  'a an and are as at be been but by for from had has have he her hers him his i if in into is it its me my no not of on or our she so than that the their them then there they this to too up us was we were what when where which who will with would you your said says say just like out over back down off now one all any some about could did do does get got go going know more only own same should through very can after before again once here how why still even'.split(' '),
+  'a an and are as at be been but by for from had has have he her hers him his i if in into is it its me my no not of on or our she so than that the their them then there they this to too up us was we were what when where which who will with would you your said says say just like out over back down off now one all any some about could did do does get got go going know more only own same should through very can after before again once here how why still even и в во на не что это как но а за из к с со у о об по от до для был была были быть он она они оно его её ее их мы вы ты я же бы ли или уже ещё еще то тот эта этот эти там тут так всё все'.split(' '),
 );
 
 function grams(text: string, n: number): string[] {
-  const toks = (text.toLowerCase().match(/[a-z][a-z'’]*/g) ?? []).map((w) => w.replace(/’/g, "'"));
+  const toks = (text.toLowerCase().match(/[\p{L}][\p{L}'’]*/gu) ?? []).map((w) => w.replace(/’/g, "'"));
   const out: string[] = [];
   for (let i = 0; i + n <= toks.length; i++) {
     const g = toks.slice(i, i + n);
