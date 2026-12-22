@@ -28,6 +28,7 @@ import {
 } from './schemas/index.js';
 import { fromYaml, parseFrontmatter, toYaml, withFrontmatter, wordCount } from './util.js';
 import { parseBannedPatterns, type BannedPattern } from './style.js';
+import { preserveBookPunctuation } from './schemas/index.js';
 
 export interface ProseFile {
   meta: ProseMeta;
@@ -363,7 +364,7 @@ export function loadProject(dir: string): LoadResult {
   const bannedRaw = readIf(root, paths.banned) ?? '';
   let banned: BannedPattern[] = [];
   try {
-    banned = parseBannedPatterns(bannedRaw);
+    banned = parseBannedPatterns(bannedRaw, { preservePunctuation: preserveBookPunctuation(book) });
   } catch (e) {
     issues.push({ severity: 'error', file: paths.banned, path: '', message: (e as Error).message });
   }

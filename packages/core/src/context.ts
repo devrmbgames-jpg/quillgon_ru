@@ -122,7 +122,7 @@ export interface DialogueLine {
 }
 
 export { quotedSpans } from './text.js';
-import { quotedSpans } from './text.js';
+import { quotedSpans, literalPhraseRegex, hasCyrillic } from './text.js';
 
 /**
  * Pull dialogue from prose and attribute it to speakers. Heuristic: a character's name
@@ -140,8 +140,8 @@ export function dialogue(p: Project, sceneId: string, prose: string): DialogueLi
   /** Set by a narrative paragraph that names exactly one character: they usually speak next. */
   let actor: string | null = null;
   const namedIn = (text: string) =>
-    cast.filter((c) => c.names.some((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text)));
-  const paras = prose.split(/\n\s*\n/);
+    cast.filter((c) => c.names.some((n) => literalPhraseRegex(n, 'gu').test(text)));
+  const paras = prose.split(hasCyrillic(prose) && /^[ \t]*[—–][ \t]+/m.test(prose) ? /\n+/ : /\n\s*\n/);
   paras.forEach((para, pi) => {
     const spans = quotedSpans(para);
     const lines = spans.map((s) => s.text.trim()).filter((l) => l.length > 1);

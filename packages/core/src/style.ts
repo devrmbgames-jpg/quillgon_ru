@@ -1,3 +1,5 @@
+import { literalPhraseRegex } from './text.js';
+
 /**
  * style/banned-patterns.md format, one pattern per list item:
  *
@@ -23,9 +25,7 @@ export interface BannedHit {
   line: number;
 }
 
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-export function parseBannedPatterns(text: string): BannedPattern[] {
+export function parseBannedPatterns(text: string, opts: { preservePunctuation?: boolean } = {}): BannedPattern[] {
   const out: BannedPattern[] = [];
   for (const rawLine of text.split(/\r?\n/)) {
     const m = rawLine.match(/^\s*[-*]\s+(.*)$/);
@@ -44,6 +44,8 @@ export function parseBannedPatterns(text: string): BannedPattern[] {
       label = labelled[1].trim();
       item = labelled[2];
     }
+    // The stock English template includes a blanket em-dash ban. Never carry it into a Russian book.
+    if (opts.preservePunctuation && label === 'em-dash' && item === '/—/') continue;
     let regex: RegExp;
     const re = item.match(/^\/(.*)\/([a-z]*)$/);
     if (re) {
@@ -56,9 +58,7 @@ export function parseBannedPatterns(text: string): BannedPattern[] {
       }
     } else {
       const phrase = item.replace(/^"(.*)"$/, '$1').trim();
-      const start = /^\w/.test(phrase) ? '\\b' : '';
-      const end = /\w$/.test(phrase) ? '\\b' : '';
-      regex = new RegExp(`${start}${escapeRe(phrase).replace(/\s+/g, '\\s+')}${end}`, 'gi');
+      regex = literalPhraseRegex(phrase);
     }
     out.push({ label: label || item.replace(/^"(.*)"$/, '$1'), source: item, regex, allowance });
   }

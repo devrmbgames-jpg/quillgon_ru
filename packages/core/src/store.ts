@@ -44,6 +44,7 @@ import { ProjectIndex } from './index-db.js';
 import { DirtyTreeError, Repo } from './git.js';
 import { cardHash, proseHash, projectSync, sceneSync } from './sync.js';
 import { parseBannedPatterns } from './style.js';
+import { preserveBookPunctuation } from './schemas/index.js';
 import { timestamp, toYaml, wordCount } from './util.js';
 
 export interface OpenOptions {
@@ -183,6 +184,7 @@ export class GraphStore {
     const book = parseOrThrow(Book, value, paths.book);
     this.write(paths.book, toYaml(book));
     this.project.book = book;
+    this.project.style.banned = parseBannedPatterns(this.project.style.bannedRaw, { preservePunctuation: preserveBookPunctuation(book) });
     this.after('book');
     return book;
   }
@@ -335,7 +337,7 @@ export class GraphStore {
 
   saveStyle(value: { samples?: string; banned?: string }) {
     if (value.banned !== undefined) {
-      const banned = parseBannedPatterns(value.banned);
+      const banned = parseBannedPatterns(value.banned, { preservePunctuation: preserveBookPunctuation(this.project.book) });
       this.write(paths.banned, value.banned);
       this.project.style.banned = banned;
       this.project.style.bannedRaw = value.banned;
