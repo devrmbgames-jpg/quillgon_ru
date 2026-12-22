@@ -53,7 +53,7 @@ const versionName = (b: string) => (b === 'main' ? 'Main version' : b);
 /** A scene by its place in the book, never by its id. */
 const sceneName = (scenes: { id: string }[], id: string | undefined | null, capital = false) => {
   const n = scenes.findIndex((s) => s.id === id);
-  return n < 0 ? (capital ? 'This scene' : 'this scene') : `${capital ? 'Scene' : 'scene'} ${n + 1}`;
+  return n < 0 ? (capital ? 'This scene' : 'this scene') : `${capital ? 'Сцена' : 'scene'} ${n + 1}`;
 };
 
 type NavEntry = { view: View; label: string; icon: typeof LayoutDashboard; shortcut: string };
@@ -93,7 +93,7 @@ const LIFE_NAV: NavEntry[] = [
 
 /** The sidebar for this kind of book, split into the workspace and review groups. */
 export function navFor(kind: string | undefined): { all: NavEntry[]; workspace: NavEntry[]; review: NavEntry[]; reviewLabel: string } {
-  if (kind === 'screenplay') return { all: FILM_NAV, workspace: FILM_NAV.slice(0, 3), review: FILM_NAV.slice(3), reviewLabel: 'Performance' };
+  if (kind === 'screenplay') return { all: FILM_NAV, workspace: FILM_NAV.slice(0, 3), review: FILM_NAV.slice(3), reviewLabel: 'Производительность' };
   if (kind === 'life-story' || kind === 'memoir') return { all: LIFE_NAV, workspace: LIFE_NAV.slice(0, 4), review: LIFE_NAV.slice(4), reviewLabel: 'Жизнь и проверка' };
   return { all: NAV, workspace: NAV.slice(0, 3), review: NAV.slice(3), reviewLabel: 'Сюжет и проверка' };
 }
@@ -136,10 +136,10 @@ export function Sidebar({ rail, onToggle }: { rail: boolean; onToggle: () => voi
           <NavItem key={n.view} {...n} current={route.view === n.view || (n.view === 'outline' && route.view === 'scene')} count={counts[n.view]} onClick={() => go(n.view)} />
         ))}
         {!rail && project.structure.acts.length > 0 && <div className="manuscript-tree">
-          <div className="nav-group">{project.film ? 'Sequences' : 'Chapters'}</div>
+          <div className="nav-group">{project.film ? 'Эпизоды' : 'Главы'}</div>
           {project.structure.acts.flatMap(a => a.chapters).map((c, index) => <details key={c.id} open={route.view === 'scene' && c.scenes.includes(route.id ?? '') || undefined}>
             <summary><ChevronRight size={12} /><span className="tree-number">{String(index + 1).padStart(2, '0')}</span><span>{c.title || `Chapter ${index + 1}`}</span></summary>
-            {c.scenes.map(id => { const scene = project.scenes.find(s => s.id === id); return scene ? <button key={id} aria-current={route.view === 'scene' && route.id === id ? 'page' : undefined} onClick={() => go('scene', id)}><span className={`tree-dot ${scene.sync === 'unwritten' ? '' : 'written'}`} /><span>{scene.card.title || 'Untitled scene'}</span></button> : null; })}
+            {c.scenes.map(id => { const scene = project.scenes.find(s => s.id === id); return scene ? <button key={id} aria-current={route.view === 'scene' && route.id === id ? 'page' : undefined} onClick={() => go('scene', id)}><span className={`tree-dot ${scene.sync === 'unwritten' ? '' : 'written'}`} /><span>{scene.card.title || 'Сцена без названия'}</span></button> : null; })}
           </details>)}
         </div>}
         <div className="nav-group">{nav.reviewLabel}</div>
@@ -148,10 +148,10 @@ export function Sidebar({ rail, onToggle }: { rail: boolean; onToggle: () => voi
         ))}
       </nav>
       <div className="sidebar-foot">
-        <NavItem view="books" label={project.film ? 'Your projects' : 'Your books'} icon={Library} current={false} onClick={() => go('books')} />
+        <NavItem view="books" label={project.film ? 'Your projects' : 'Ваши книги'} icon={Library} current={false} onClick={() => go('books')} />
         <NavItem view="history" label="История" icon={History} current={route.view === 'history'} onClick={() => go('history')} />
         <NavItem view="settings" label="Настройки" icon={Settings} current={route.view === 'settings'} onClick={() => go('settings')} />
-        <button className="nav-item" onClick={onToggle} aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={`${rail ? 'Expand' : 'Collapse'} sidebar (${mod}\\)`}>
+        <button className="nav-item" onClick={onToggle} aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={`${rail ? 'Развернуть' : 'Свернуть'} sidebar (${mod}\\)`}>
           <PanelLeft />
           <span className="label">Свернуть</span>
         </button>
@@ -177,7 +177,7 @@ const TITLES: Record<View, string> = {
   dashboard: 'Рабочий стол',
   build: 'Планирование сюжета',
   outline: 'Рукопись',
-  scene: 'Scene',
+  scene: 'Сцена',
   ripple: 'Связанные изменения',
   threads: 'Сюжетные линии',
   characters: 'Персонажи',
@@ -189,7 +189,7 @@ const TITLES: Record<View, string> = {
   timeline: 'Хронология',
   notebook: 'Заметки литературного помощника',
   share: 'Перед публикацией',
-  revision: 'Revision',
+  revision: 'Правки',
 };
 
 /**
@@ -272,7 +272,7 @@ export function TopBar() {
     if (!name) return;
     try {
       await post('/branches', { name: name.trim().replace(/\s+/g, '-') });
-      toast({ kind: 'success', message: `Now exploring “${name}”`, detail: 'Changes here stay in this what-if until you bring them into the main version.' });
+      toast({ kind: 'success', message: `Now exploring “${name}”`, detail: 'Эти изменения останутся в альтернативной версии до объединения с основной.' });
       refresh();
     } catch (e) {
       toast({ kind: 'error', message: 'Не удалось создать вариант', detail: (e as Error).message });
@@ -316,7 +316,7 @@ export function TopBar() {
       <div className="spacer" /><WorkChip /><ThemeToggle />
       {project.mode === 'offline' && (
         <span className="badge warning" title="Демонстрационный режим: ИИ не используется, вместо текста подставляются примеры. Режим можно изменить в настройках.">
-          <CloudOff /> Practice mode
+          <CloudOff /> Демонстрационный режим
         </span>
       )}
       <div ref={ref} style={{ position: 'relative' }}>
@@ -398,19 +398,19 @@ function elapsed(ms: number): string {
 }
 
 const AGENT_LABEL: Record<string, string> = {
-  'planner.cards': 'Scene plans',
-  'planner.structures': 'Structure',
-  'planner.plot-points': 'Plot points',
-  'writer.write': 'Writing',
-  'extractor.extract': 'Noting what changed in the story',
+  'planner.cards': 'Планы сцен',
+  'planner.structures': 'Структура',
+  'planner.plot-points': 'Сюжетные повороты',
+  'writer.write': 'Написание',
+  'extractor.extract': 'Фиксация изменений сюжета',
   'reviser.revise-lines': 'Small fixes',
-  'reviser.revise-prose': 'Rewriting',
+  'reviser.revise-prose': 'Переписывание',
   'reviser.revise-card': 'Revising a scene plan',
-  'humaniser.line-edit': 'Tidying the wording',
+  'humaniser.line-edit': 'Литературная правка',
   'judge.pairwise': 'Comparing two versions',
   'voice.voice': 'Checking how characters speak',
-  'muse.talk': 'Thinking partner',
-  'muse.expand': 'Thinking partner',
+  'muse.talk': 'Творческий помощник',
+  'muse.expand': 'Творческий помощник',
 };
 const agentLabel = (a?: string) => (a ? (AGENT_LABEL[a] ?? '') : '');
 
@@ -481,7 +481,7 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
     try {
       if (what === 'rewrite') {
         const r = await run<{ fixed: boolean }>('/issues/rewrite', body, `Rewriting ${sceneName(p.scenes, i.scene)}`);
-        toast(r.fixed ? { kind: 'success', message: `Rewrote ${sceneName(p.scenes, i.scene)}`, detail: 'The issue is fixed.' } : { kind: 'warning', message: `Rewrote ${sceneName(p.scenes, i.scene)}`, detail: 'The issue is still there. Open the scene to look at it.' });
+        toast(r.fixed ? { kind: 'success', message: `Rewrote ${sceneName(p.scenes, i.scene)}`, detail: 'Проблема исправлена.' } : { kind: 'warning', message: `Rewrote ${sceneName(p.scenes, i.scene)}`, detail: 'Проблема остаётся. Откройте сцену для проверки.' });
       } else {
         await post(`/issues/${what}`, body);
         toast({ kind: 'success', message: what === 'dismiss' ? 'Marked as not a problem' : `The plan now matches ${sceneName(p.scenes, i.scene)}` });
@@ -519,7 +519,7 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <Button icon={<ShieldCheck />} onClick={check} disabled={checking}>
-          {checking ? 'Checking…' : 'Check continuity again'}
+          {checking ? 'Проверка…' : 'Check continuity again'}
         </Button>
       }
     >
@@ -545,14 +545,14 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
                     <div className="issue-actions">
                       {c.prose && (
                         <Button size="sm" disabled={!!acting} onClick={() => act(i, 'keep-prose')} title={c.prose}>
-                          Keep the text
+                          Сохранить текст
                         </Button>
                       )}
                       <Button size="sm" disabled={!!acting} onClick={() => act(i, 'rewrite')} title={c.plan}>
-                        {busy ? 'Working…' : c.prose ? 'Keep the plan' : 'Rewrite the scene'}
+                        {busy ? 'Выполнение…' : c.prose ? 'Keep the plan' : 'Rewrite the scene'}
                       </Button>
                       <Button size="sm" variant="ghost" disabled={!!acting} onClick={() => act(i, 'dismiss')} title="Скрыть: это не проблема">
-                        Not a problem
+                        Не проблема
                       </Button>
                     </div>
                     <p className="issue-help">{[c.prose, c.plan].filter(Boolean).join(' ')}</p>
@@ -574,7 +574,7 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
                   <SyncBadge state={s.sync} compact />
                   <span className="grow">
                     <div className="primary-text">{sceneName(p.scenes, s.id, true)} · {s.card.title}</div>
-                    <div className="secondary-text">{s.sync === 'prose_ahead' ? 'You edited the text. Open the scene and use “Check what changed” so the rest of the book knows' : s.sync === 'card_ahead' ? 'Plan changed since this was written' : 'Plan and text both changed'}</div>
+                    <div className="secondary-text">{s.sync === 'prose_ahead' ? 'You edited the text. Open the scene and use “Check what changed” so the rest of the book knows' : s.sync === 'card_ahead' ? 'План изменился после написания' : 'Изменены и план, и текст'}</div>
                   </span>
                   <ChevronRight size={14} className="faint" />
                 </button>
@@ -668,7 +668,7 @@ export function Toasts() {
               {t.action.label}
             </Button>
           )}
-          <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Dismiss" onClick={() => dismiss(t.id)} />
+          <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Скрыть" onClick={() => dismiss(t.id)} />
         </div>
       ))}
     </div>
@@ -726,20 +726,20 @@ export function CommandPalette() {
               </Command.Item>
             ))}
             <Command.Item value="go history" onSelect={run(() => go('history'))}>
-              <History /> History
+              <History /> История
             </Command.Item>
             <Command.Item value="go settings" onSelect={run(() => go('settings'))}>
-              <Settings /> Settings
+              <Settings /> Настройки
             </Command.Item>
           </Command.Group>
-          <Command.Group heading="Actions">
+          <Command.Group heading="Действия">
             {project.film ? (
               <Command.Item value="screenplay table read dialogue" onSelect={run(() => go('reader'))}>
                 <Activity /> Review the screenplay
               </Command.Item>
             ) : <>
             <Command.Item value="run reader test read simulated first reader" onSelect={run(() => job('/quality/reader', {}, 'Пробное чтение').then(() => (toast({ kind: 'success', message: 'Пробное чтение завершено' }), go('reader')), quiet))}>
-              <Activity /> Run the test reader
+              <Activity /> Запустить пробное чтение
             </Command.Item>
             <Command.Item value="check continuity" onSelect={run(() => job('/quality/continuity', {}, 'Проверка согласованности').then(() => toast({ kind: 'success', message: 'Согласованность проверена' }), quiet))}>
               <ShieldCheck /> Check continuity
@@ -749,7 +749,7 @@ export function CommandPalette() {
             </Command.Item>
             </>}
             <Command.Item value="focus mode distraction free" onSelect={run(() => setFocus(!focus))}>
-              <Focus /> {focus ? 'Leave' : 'Enter'} focus mode
+              <Focus /> {focus ? 'Выйти' : 'Enter'} focus mode
               <span className="end">
                 <Kbd>{mod}</Kbd>
                 <Kbd>.</Kbd>
@@ -759,7 +759,7 @@ export function CommandPalette() {
               <Command.Item value="export PDF Final Draft Fountain" onSelect={run(() => go('outline'))}>
                 <Download /> Preview and export the script
               </Command.Item>
-            ) : <Command.Item value="export manuscript markdown" onSelect={run(() => get('/export?format=md').then((r: any) => toast({ kind: 'success', message: 'Экспортировано', detail: r.file }), fail('Export failed')))}>
+            ) : <Command.Item value="export manuscript markdown" onSelect={run(() => get('/export?format=md').then((r: any) => toast({ kind: 'success', message: 'Экспортировано', detail: r.file }), fail('Ошибка экспорта')))}>
               <Download /> Export the manuscript as a text file
             </Command.Item>}
             <Command.Item value="theme light" onSelect={run(() => theme('light'))}>
@@ -772,7 +772,7 @@ export function CommandPalette() {
               <Sun /> Follow system theme
             </Command.Item>
           </Command.Group>
-          <Command.Group heading="Scenes">
+          <Command.Group heading="Сцены">
             {project.scenes.map((s) => (
               <Command.Item key={s.id} value={`scene ${s.id} ${s.card.title} ${s.card.purpose}`} onSelect={run(() => go('scene', s.id))}>
                 <FileText /> <span className="faint">{sceneName(project.scenes, s.id, true)}</span> {s.card.title}

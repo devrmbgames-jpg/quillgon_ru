@@ -42,7 +42,7 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
       pick(await put<KeyStatus[]>(`/keys/${provider}`, { key: value }));
       setValue('');
       setEditing(false);
-      toast({ kind: 'success', message: `${status?.label ?? 'API'} key saved`, detail: 'Quillgon сразу начнёт использовать ключ. Проверка ключа не определяет доступный баланс.' });
+      toast({ kind: 'success', message: `${status?.label ?? 'API'}: ключ сохранён`, detail: 'Quillgon сразу начнёт использовать ключ. Проверка ключа не определяет доступный баланс.' });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -69,11 +69,11 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
   return (
     <div className={compact ? 'stack' : 'card stack'}>
       <div className="row">
-        {!compact && <h3 className="grow">{label} API key</h3>}
-        {compact && <strong className="grow">{label} API key</strong>}
+        {!compact && <h3 className="grow">{label} — API-ключ</h3>}
+        {compact && <strong className="grow">{label} — API-ключ</strong>}
         {has ? (
           <Badge kind="success" icon={<Check />}>
-            {status!.source === 'app' ? 'Saved' : 'Configured'} · ends {status!.hint}
+            {status!.source === 'app' ? 'Сохранено' : 'Настроено'} · последние символы: {status!.hint}
           </Badge>
         ) : (
           <Badge kind="warning">Не настроено</Badge>
@@ -82,24 +82,24 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
       {has && !editing && (
         <div className="row">
           <span className="muted grow">
-            {status!.source === 'app' ? 'Saved on this computer and used for every book.' : `Using a key set up outside Quillgon on this computer (${status!.variable}).`}
+            {status!.source === 'app' ? 'Сохранено на этом компьютере и используется для всех книг.' : `Используется ключ, настроенный вне Quillgon на этом компьютере (${status!.variable}).`}
           </span>
           <Button size="sm" onClick={() => setEditing(true)} disabled={busy}>
-            Replace
+            Заменить
           </Button>
           {status!.source === 'app' && (
             <Button size="sm" variant="ghost" onClick={remove} disabled={busy}>
-              Remove
+              Удалить
             </Button>
           )}
         </div>
       )}
       {has && !editing && !compact && provider === 'openai' && (
         <p className="muted" style={{ margin: 0 }}>
-          Check this API organisation’s{' '}
+          Проверьте для этой организации API{' '}
           <a href="https://platform.openai.com/settings/organization/analytics/spend" target="_blank" rel="noreferrer">расход по ключу</a>{' '}
-          and <a href="https://platform.openai.com/settings/organization/billing/credit-grants" target="_blank" rel="noreferrer">начисленные кредиты</a>.
-          Quillgon estimates costs before credits.
+          и <a href="https://platform.openai.com/settings/organization/billing/credit-grants" target="_blank" rel="noreferrer">начисленные кредиты</a>.
+          Quillgon оценивает расходы до учёта кредитов.
         </p>
       )}
       {showInput && (
@@ -110,24 +110,24 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
               type="password"
               autoComplete="off"
               spellCheck={false}
-              aria-label={`${label} API key`}
+              aria-label={`${label} — API-ключ`}
               placeholder={provider === 'openai' ? 'sk-…' : 'sk-ant-…'}
               value={value}
               onChange={(e) => (setValue(e.target.value), setError(null))}
               onKeyDown={(e) => e.key === 'Enter' && value.trim() && !busy && void save()}
             />
             <Button variant="primary" icon={<KeyRound />} onClick={save} disabled={!value.trim() || busy}>
-              {busy ? 'Checking…' : 'Save key'}
+              {busy ? 'Проверка…' : 'Сохранить ключ'}
             </Button>
             {editing && (
               <Button variant="ghost" onClick={() => (setEditing(false), setValue(''), setError(null))} disabled={busy}>
-                Cancel
+                Отмена
               </Button>
             )}
           </div>
           {provider === 'openai' && !!value && (
             <p className="muted" aria-live="polite" style={{ margin: 0 }}>
-              {value.replace(/\s/g, '').length} characters entered. Paste the full secret once, including the prefix.
+              {value.replace(/\s/g, '').length} символов введено. Вставьте полный ключ, включая префикс.
             </p>
           )}
           {error && (
@@ -136,15 +136,15 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
             </p>
           )}
           <p className="muted" style={{ margin: 0 }}>
-            An API key is a password that lets Quillgon use {label}’s AI on your account. Create one at{' '}
+            API-ключ позволяет Quillgon использовать ИИ {label} от имени вашего аккаунта. Создайте ключ на{' '}
             <a href={WHERE[provider].url} target="_blank" rel="noreferrer">
               {WHERE[provider].host}
             </a>{' '}
-            and paste it here. Quillgon checks the key with {label} and keeps it on this computer, outside your book. {provider === 'openai' ? <>
-              OpenAI bills the API organisation that owns this key. Eligible ChatGPT subscribers can{' '}
+            и вставьте сюда. Quillgon проверит ключ у {label} и сохранит его на компьютере, вне папки книги. {provider === 'openai' ? <>
+              OpenAI списывает средства с организации API, которой принадлежит ключ. Пользователи ChatGPT с соответствующим правом могут{' '}
               <a href="https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions" target="_blank" rel="noreferrer">
-                claim API credits
-              </a>{' '}in ChatGPT Settings → Billing. Check the organisation before linking.
+                получить кредиты API
+              </a>{' '}в ChatGPT Settings → Billing. Проверьте организацию перед привязкой.
             </> : 'Anthropic оплачивается за использование API отдельно от подписки Claude.'}
           </p>
         </>

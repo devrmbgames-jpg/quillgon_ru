@@ -67,14 +67,14 @@ function lifeNext(p: Snapshot): { label: string; stage: string; view: Parameters
   if (active) return { label: 'Продолжить сеанс', stage: 'Ваше интервью', view: 'sessions', id: active.id };
   const chapters = p.structure.acts.flatMap((a) => a.chapters);
   const revising = chapters.find((c) => c.stage === 'revising');
-  if (revising) return { label: `Review the changes to ${revising.title}`, stage: 'Revision', view: 'revision', id: revising.id };
+  if (revising) return { label: `Review the changes to ${revising.title}`, stage: 'Правки', view: 'revision', id: revising.id };
   const notes = chapters.map((c) => ({ c, n: p.scenes.filter((s) => c.scenes.includes(s.id)).reduce((n, s) => n + s.notes, 0) })).find((x) => x.n > 0);
   if (notes) return { label: `Answer ${plural(notes.n, 'note')} on ${notes.c.title}`, stage: 'Ваши заметки', view: 'scene', id: notes.c.scenes[0] };
-  if (!life.stories.length) return { label: 'Начать первое интервью', stage: 'Gathering', view: 'sessions' };
+  if (!life.stories.length) return { label: 'Начать первое интервью', stage: 'Сбор материала', view: 'sessions' };
   if (!chapters.length) return { label: 'Разделить книгу на главы', stage: 'Shaping', view: 'build' };
   const undrafted = chapters.find((c) => !c.scenes.length && (c.stories ?? []).length);
-  if (undrafted && p.book.life.pen !== 'interviewer') return { label: `Draft ${undrafted.title}`, stage: 'Drafting', view: 'build' };
-  return { label: 'Начать сеанс', stage: 'Gathering', view: 'sessions' };
+  if (undrafted && p.book.life.pen !== 'interviewer') return { label: `Draft ${undrafted.title}`, stage: 'Написание', view: 'build' };
+  return { label: 'Начать сеанс', stage: 'Сбор материала', view: 'sessions' };
 }
 
 function nextStep(p: Snapshot): { label: string; view: Parameters<ReturnType<typeof useApp>['go']>[0]; id?: string } {
@@ -116,7 +116,7 @@ export function Dashboard() {
   };
   const attention: { icon: React.ReactNode; title: string; sub: string; onClick: () => void; badge?: React.ReactNode }[] = [];
   if (p.ripple)
-    attention.push({ icon: <Waves size={16} style={{ color: 'var(--accent)' }} />, title: 'Связанные изменения ожидают проверки', sub: p.ripple.description, onClick: () => go('ripple'), badge: <Badge kind="accent">Step {p.ripple.round}</Badge> });
+    attention.push({ icon: <Waves size={16} style={{ color: 'var(--accent)' }} />, title: 'Связанные изменения ожидают проверки', sub: p.ripple.description, onClick: () => go('ripple'), badge: <Badge kind="accent">Шаг {p.ripple.round}</Badge> });
   if (p.life) {
     for (const c of p.structure.acts.flatMap((a) => a.chapters)) {
       const n = p.scenes.filter((s) => c.scenes.includes(s.id)).reduce((k, s) => k + s.notes, 0);
@@ -126,7 +126,7 @@ export function Dashboard() {
     if (queued) attention.push({ icon: <Mic size={16} style={{ color: 'var(--accent)' }} />, title: `${plural(queued, 'question')} for your next session`, sub: p.life.questions.find((q) => q.status === 'queued' && !q.ask)?.text ?? '', onClick: () => go('sessions') });
   }
   for (const s of p.scenes.filter((s) => s.sync === 'conflict' || (!p.life && (s.sync === 'card_ahead' || s.sync === 'prose_ahead'))))
-    attention.push({ icon: <FileWarning size={16} style={{ color: s.sync === 'conflict' ? 'var(--danger)' : 'var(--warning)' }} />, title: `Scene ${s.index + 1}: ${s.card.title}`, sub: s.sync === 'prose_ahead' ? 'You edited the text. Open the scene to check what changed' : s.sync === 'card_ahead' ? 'Plan changed since this was written' : 'Plan and text both changed', onClick: () => go('scene', s.id), badge: <SyncBadge state={s.sync} compact /> });
+    attention.push({ icon: <FileWarning size={16} style={{ color: s.sync === 'conflict' ? 'var(--danger)' : 'var(--warning)' }} />, title: `Scene ${s.index + 1}: ${s.card.title}`, sub: s.sync === 'prose_ahead' ? 'You edited the text. Open the scene to check what changed' : s.sync === 'card_ahead' ? 'План изменился после написания' : 'Изменены и план, и текст', onClick: () => go('scene', s.id), badge: <SyncBadge state={s.sync} compact /> });
   for (const s of p.scenes.filter((s) => s.contradictions.length))
     attention.push({ icon: <AlertTriangle size={16} style={{ color: 'var(--warning)' }} />, title: `Scene ${s.index + 1}: the text disagrees with its plan`, sub: s.contradictions.map((c) => c.card_says).join('; '), onClick: () => go('scene', s.id) });
   for (const i of [...p.continuity.mechanical, ...p.continuity.model].slice(0, 6))
@@ -150,7 +150,7 @@ export function Dashboard() {
       <div className="page-inner desk-inner">
         <div className="desk-heading"><span className="eyebrow">ВАШ РАБОЧИЙ СТОЛ</span><span className="desk-edition">{p.book.genre || 'Работа в процессе'}</span></div>
         <section className="book-intro">
-          <div className="book-cover" aria-hidden="true"><span>QUILLGON / РУКОПИСЬ</span><div className="cover-rule" /><strong>{p.book.title}</strong><div className="cover-ornament">Q</div><small>{p.book.genre || (p.life ? 'A life story' : 'A novel')}</small></div>
+          <div className="book-cover" aria-hidden="true"><span>QUILLGON / РУКОПИСЬ</span><div className="cover-rule" /><strong>{p.book.title}</strong><div className="cover-ornament">Q</div><small>{p.book.genre || (p.life ? 'История жизни' : 'Роман')}</small></div>
           <div className="book-intro-copy">
             <span className="eyebrow">{p.book.stage === 'complete' ? 'IN REVIEW' : 'WORK IN PROGRESS'}</span>
             <h1>{p.book.title}</h1>
@@ -179,7 +179,7 @@ export function Dashboard() {
               <span className="eyebrow">{lastScene === resume.id ? 'PICK UP WHERE YOU LEFT OFF' : 'OPEN YOUR MANUSCRIPT'}</span>
               <span className="resume-title">{resume.card.title || 'Сцена без названия'}<ArrowRight size={20} /></span>
               <span className="resume-excerpt">{resume.excerpt || resume.card.purpose || 'Следующая страница — ваша.'}</span>
-              <span className="resume-meta">Scene {String(resume.index + 1).padStart(2, '0')}<span>·</span>{resume.words.toLocaleString('en')} words<SyncBadge state={resume.sync} compact /></span>
+              <span className="resume-meta">Сцена {String(resume.index + 1).padStart(2, '0')}<span>·</span>{resume.words.toLocaleString('en')} words<SyncBadge state={resume.sync} compact /></span>
             </button>}
             <div className="chapter-list">
               {chapters.slice(0, 5).map((c, i) => {

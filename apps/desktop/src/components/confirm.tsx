@@ -26,8 +26,8 @@ type Request =
   | { kind: 'prompt'; opts: PromptOptions; resolve: (value: string | null) => void };
 
 interface Dialogs {
-  confirm: (opts: ConfirmOptions) => Promise<boolean>;
-  prompt: (opts: PromptOptions) => Promise<string | null>;
+  confirm: (opts: ConfirmOptions) => Обещание<boolean>;
+  prompt: (opts: PromptOptions) => Обещание<string | null>;
 }
 
 const Ctx = createContext<Dialogs | null>(null);
@@ -101,7 +101,7 @@ function PromptDialog({ opts, onDone }: { opts: PromptOptions; onDone: (value: s
       footer={
         <>
           <Button variant="ghost" onClick={() => onDone(null)}>
-            Cancel
+            Отмена
           </Button>
           <Button variant="primary" type="submit" form={formId}>
             {opts.confirmLabel ?? 'OK'}

@@ -216,7 +216,7 @@ export function Welcome() {
                         <div className="primary-text serif">{r.title}</div>
                         <div className="secondary-text">{r.dir}</div>
                       </span>
-                      {r.kind && r.kind !== 'novel' && <Badge kind="accent">{r.kind === 'screenplay' ? 'Screenplay' : r.kind === 'memoir' ? 'Memoir' : 'Life story'}</Badge>}
+                      {r.kind && r.kind !== 'novel' && <Badge kind="accent">{r.kind === 'screenplay' ? 'Screenplay' : r.kind === 'memoir' ? 'Memoir' : 'История жизни'}</Badge>}
                       <span className="end faint">{ago(r.opened)}</span>
                     </button>
                   ))}
@@ -226,11 +226,11 @@ export function Welcome() {
                 <input className="input grow" value={openPath} onChange={(e) => setOpenPath(e.target.value)} placeholder="Папка проекта" aria-label="Папка книги" onKeyDown={(e) => e.key === 'Enter' && openPath && open(openPath)} />
                 {window.quillgon?.chooseFolder ? (
                   <Button icon={<FolderOpen />} onClick={choose}>
-                    Browse
+                    Обзор
                   </Button>
                 ) : (
                   <Button icon={<ArrowRight />} disabled={!openPath} onClick={() => open(openPath)}>
-                    Open
+                    Открыто
                   </Button>
                 )}
               </div>
@@ -241,7 +241,7 @@ export function Welcome() {
                 <span className="serif" style={{ color: 'var(--text)' }}>Книга хранителя приливов</span> is a short Cornish mystery, already written. A safe place to try things: change a detail and see what else in the story it affects.
               </p>
               <Button onClick={sample} disabled={busy} icon={<BookOpen />}>
-                Open the sample novella
+                Открыть пример повести
               </Button>
             </div>
           </div>

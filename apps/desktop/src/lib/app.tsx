@@ -39,13 +39,13 @@ interface AppState {
   openDir: string | null;
   route: Route;
   go: (r: Route | View, id?: string) => void;
-  refresh: () => Promise<void>;
+  refresh: () => Обещание<void>;
   toast: (t: Omit<Toast, 'id'>) => void;
   toasts: Toast[];
   dismiss: (id: number) => void;
   jobs: Job[];
   /** Run a background job with status-bar progress and error toasts. */
-  job: <T = any>(path: string, body?: unknown, label?: string) => Promise<T>;
+  job: <T = any>(path: string, body?: unknown, label?: string) => Обещание<T>;
   /** Jobs that failed and have not been retried or dismissed, newest last. */
   failures: Failure[];
   noteFailure: (f: Omit<Failure, 'at'>) => void;
@@ -73,7 +73,7 @@ export function markReported<E>(e: E): E {
   return e;
 }
 export const isReported = (e: unknown) => !!(e && typeof e === 'object' && (e as Record<symbol, unknown>)[REPORTED]);
-export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'string' ? e : 'Unknown error');
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'string' ? e : 'Неизвестная ошибка');
 
 function parseHash(): Route {
   const h = location.hash.replace(/^#\/?/, '');
@@ -104,10 +104,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (what = unsavedChanges('navigate'), leaving = 'leave') =>
       what.length
         ? confirm({
-            title: 'Discard unsaved changes?',
+            title: 'Отклонить несохранённые изменения?',
             message: `You have unsaved ${describeUnsaved(what)}. If you ${leaving} now they will be lost.`,
             confirmLabel: `Discard and ${leaving}`,
-            cancelLabel: 'Keep editing',
+            cancelLabel: 'Продолжить редактирование',
             danger: true,
           })
         : Promise.resolve(true),
@@ -217,8 +217,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!(e instanceof JobStoppedError)) noteFailure({ path, about: body as Record<string, unknown>, message: errorMessage(e) });
         if (e instanceof JobStoppedError) {
           markReported(e);
-          toast({ kind: 'info', message: 'Stopped', detail: 'Everything finished before you stopped it is kept.' });
-        } else fail(label ? `${label} didn’t finish` : 'Something went wrong')(e);
+          toast({ kind: 'info', message: 'Остановлено', detail: 'Всё выполненное до остановки сохранено.' });
+        } else fail(label ? `${label} didn’t finish` : 'Что-то пошло не так')(e);
         throw e;
       } finally {
         refresh();
@@ -234,7 +234,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         e.preventDefault();
         return;
       }
-      fail('Something went wrong')(e.reason);
+      fail('Что-то пошло не так')(e.reason);
     };
     window.addEventListener('unhandledrejection', h);
     return () => window.removeEventListener('unhandledrejection', h);
@@ -254,7 +254,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 if (left.length && !(await confirmLeave(left, 'close'))) return;
                 // Closing quits the app, and the work with it.
                 const busy = runningWork();
-                if (busy && !(await confirm({ title: 'Quillgon is still working', message: `${busy} Closing now stops it. Anything already finished is kept.`, confirmLabel: 'Close and stop', cancelLabel: 'Keep working', danger: true }))) return;
+                if (busy && !(await confirm({ title: 'Quillgon ещё работает', message: `${busy} Closing now stops it. Anything already finished is kept.`, confirmLabel: 'Закрыть и остановить', cancelLabel: 'Продолжить работу', danger: true }))) return;
                 allowUnload();
                 window.close();
               })()

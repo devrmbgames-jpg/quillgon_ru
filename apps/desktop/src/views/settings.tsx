@@ -62,7 +62,7 @@ export function SettingsView({ tab }: { tab?: string }) {
 
 function useSaver() {
   const { toast, refresh, markSaved } = useApp();
-  return async (fn: () => Promise<unknown>, msg = 'Saved') => {
+  return async (fn: () => Обещание<unknown>, msg = 'Сохранено') => {
     try {
       await fn();
       markSaved();
@@ -109,7 +109,7 @@ function BookSettings() {
         </div>
         <div>
           <Button variant="primary" icon={<Check />} onClick={() => save(() => put('/book', { book: b }))}>
-            Save
+            Сохранить
           </Button>
         </div>
       </div>
@@ -136,7 +136,7 @@ function BookSettings() {
         </div>
         <div>
           <Button icon={<Check />} onClick={() => save(() => put('/book', { book: b }))}>
-            Save
+            Сохранить
           </Button>
         </div>
       </div>
@@ -148,13 +148,13 @@ function BookSettings() {
         <p className="mono muted">{p!.dir}</p>
         <div className="btn-row">
           <Button icon={<Download />} onClick={() => save(() => get('/export?format=md'), 'Экспортировано в export/')}>
-            Export Markdown
+            Экспорт Markdown
           </Button>
           <Button icon={<Download />} onClick={() => save(() => get('/export?format=docx'), 'Экспортировано в .docx')}>
-            Export .docx
+            Экспорт .docx
           </Button>
           <Button icon={<Download />} onClick={() => save(() => get('/export?format=epub'), 'Экспортировано в .epub')}>
-            Export .epub
+            Экспорт .epub
           </Button>
         </div>
         <span className="faint">Для .docx и .epub необходим Pandoc.</span>
@@ -370,7 +370,7 @@ function ModelSettings() {
         )}
         <div>
           <Button variant="primary" icon={<Check />} onClick={() => save(() => put('/book', { book: b }))}>
-            Save
+            Сохранить
           </Button>
         </div>
       </div>
@@ -440,15 +440,15 @@ function PromptSettings() {
           ))}
         </select>
       </div>
-      <p className="muted">Plain Markdown. Edits are saved to prompts/{sel}.md in your book and used instead of the built-in prompt. The intent and its hard rules are always added on top.</p>
+      <p className="muted">Обычный Markdown. Правки сохраняются в prompts/{sel}.md в папке книги и используются вместо встроенного промпта. Замысел и обязательные правила добавляются всегда.</p>
       <textarea className="textarea prompt-editor" value={text} onChange={(e) => setText(e.target.value)} />
       <div className="btn-row">
         <Button variant="primary" icon={<Check />} onClick={() => save(() => put(`/prompts/${sel}`, { text }).then(load), 'Промпт сохранён')}>
-          Save prompt
+          Сохранить промпт
         </Button>
         {cur?.overridden && (
           <Button variant="ghost" icon={<RotateCcw />} onClick={() => save(() => put(`/prompts/${sel}`, { reset: true }).then(load), 'Восстановить встроенный')}>
-            Reset to built-in
+            Восстановить встроенный
           </Button>
         )}
       </div>
@@ -499,7 +499,7 @@ function Appearance() {
         <input type="range" min={50} max={80} value={measure} onChange={(e) => setMeasure(Number(e.target.value))} />
       </Field>
       <div className="prose-readonly" style={{ maxWidth: `${measure}ch` }}>
-        <p>The water below them made small sounds against the wall, nothing more. She found she was crying, and that she did not mind.</p>
+        <p>Вода тихо плескалась у стены. Она заметила, что плачет, и не стала вытирать слёзы.</p>
       </div>
     </div>
   );
@@ -533,7 +533,7 @@ function LifeSettingsCard() {
           <select className="select" value={l.session_minutes} onChange={(e) => setL({ ...l, session_minutes: Number(e.target.value) })}>
             {[15, 20, 30, 45, 60].map((m) => (
               <option key={m} value={m}>
-                About {m} minutes
+                О чём {m} minutes
               </option>
             ))}
           </select>
@@ -547,7 +547,7 @@ function LifeSettingsCard() {
       </div>
       <div>
         <Button icon={<Check />} onClick={() => save(() => put('/life/settings', { life: l }))}>
-          Save
+          Сохранить
         </Button>
       </div>
     </div>

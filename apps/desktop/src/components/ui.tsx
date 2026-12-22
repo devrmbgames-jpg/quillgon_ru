@@ -104,7 +104,7 @@ export function StatusBadge({ status, lock }: { status: string; lock?: string })
       {status === 'draft' && <Badge>Черновик</Badge>}
       {(status === 'locked' || (lock && lock !== 'none')) && (
         <Badge kind="info" icon={<Lock />}>
-          {lock && lock !== 'none' && lock !== 'both' ? (lock === 'card' ? 'Plan locked' : 'Text locked') : 'Locked'}
+          {lock && lock !== 'none' && lock !== 'both' ? (lock === 'card' ? 'План заблокирован' : 'Текст заблокирован') : 'Заблокировано'}
         </Badge>
       )}
     </span>
@@ -142,7 +142,7 @@ export function Working({ job, fallback }: { job?: Job | null; fallback?: string
     <div className="working" role="status" aria-live="polite">
       <span className="spinner" />
       <div className="working-text">
-        <div className="stage">{job ? (job.stage === 'starting' && fallback ? fallback : stageName(job.stage, job.name)) : fallback ?? 'Working…'}</div>
+        <div className="stage">{job ? (job.stage === 'starting' && fallback ? fallback : stageName(job.stage, job.name)) : fallback ?? 'Выполнение…'}</div>
         {(job?.detail || elapsed) && <div className="detail">{[job?.detail, elapsed && `running for ${elapsed}`].filter(Boolean).join(' · ')}</div>}
         {hint && <div className="detail">{hint}</div>}
         {counted && (
@@ -172,7 +172,7 @@ export function StopButton({ job, compact }: { job: Job; compact?: boolean }) {
         stopJob(job.id).catch(() => setAsked(false));
       }}
     >
-      <Square /> {stopping ? 'Stopping…' : 'Stop'}
+      <Square /> {stopping ? 'Stopping…' : 'Остановить'}
     </button>
   );
 }
@@ -194,7 +194,7 @@ export function JobError({ failure, onRetry, onDismiss }: { failure?: { message:
       </div>
       {onRetry && (
         <Button size="sm" onClick={onRetry}>
-          Try again
+          Повторить
         </Button>
       )}
       {onDismiss && <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Скрыть" onClick={onDismiss} />}
