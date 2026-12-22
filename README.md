@@ -244,6 +244,8 @@ Anthropic (`ANTHROPIC_API_KEY`) and OpenAI-compatible Chat Completions endpoints
 2. Choose **Codex subscription** when creating a book, or in Settings → Models, then save. CLI: `pnpm quillgon init my-book --title "My book" --codex`.
 3. Leave the model blank to use your Codex account's default, or enter a model available to your plan.
 
+For GPT-6.3 Astra with ChatGPT sign-in, Codex CLI 0.177.1 or later is required; Quillgon's SDK dependency uses 0.179.0 or later within its pinned release series. If `QUILLGON_CODEX_PATH` is set, that external executable takes precedence over the SDK's binary. Check the version of the actual executable and update it too. See [OpenAI's CLI requirements](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt). A model-catalog error does not by itself establish that the account lacks access to a model.
+
 Quillgon calls the official local [Codex SDK](https://developers.openai.com/codex/sdk). Codex manages sign-in and token refresh; Quillgon does not read or copy your authentication tokens. Each request runs in a fresh empty directory with read-only access, shell and web search disabled, and no MCP servers. The supplied story context is sent to OpenAI. Codex sessions may persist locally under your Codex home.
 
 Your subscription's usage limits, available models, workspace rules, and data policies apply. Quillgon logs token usage with **$0 API cost** for Codex; this does not mean unlimited usage or a free subscription. Authentication or quota errors never fall back to API billing. API credentials are excluded from the Codex child process and ChatGPT authentication is required.

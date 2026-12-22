@@ -64,6 +64,17 @@ describe('Codex temporary directory cleanup', () => {
     expect(console.warn).toHaveBeenCalledWith(expect.any(String), directory, expect.objectContaining({ code }));
   });
 
+  it('explains catalog rejection without changing the model or provider', async () => {
+    mocks.run.mockRejectedValueOnce(new Error('{"error":{"code":"model_not_found","subreason":"model_not_in_accessible_catalog"}}'));
+    await expect(new CodexBackend().call({ ...request, config: { ...request.config, model: 'gpt-6.3-astra' } })).rejects.toMatchObject({
+      name: 'BackendError',
+      transient: false,
+      message: expect.stringContaining('CLI 0.177.1 или новее'),
+    });
+    expect(mocks.run).toHaveBeenCalledTimes(1);
+    expect(mocks.rm).toHaveBeenCalledTimes(1);
+  });
+
   it('preserves the original model error when cleanup fails as well', async () => {
     mocks.run.mockRejectedValueOnce(new Error('original model failure'));
     mocks.rm.mockRejectedValueOnce(Object.assign(new Error('directory locked'), { code: 'EBUSY' }));

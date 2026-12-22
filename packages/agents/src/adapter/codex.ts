@@ -54,6 +54,15 @@ export class CodexBackend implements Backend {
       if ((error as Error).name === 'TimeoutError' || /aborted|timed? ?out/i.test(message)) {
         throw new BackendError(`Codex subscription: no answer after 15 minutes (${message}). Quillgon will not fall back to API billing.`, false);
       }
+      if (/model_not_in_accessible_catalog|model_not_found/i.test(message)) {
+        const runtime = process.env.QUILLGON_CODEX_PATH
+          ? `Проверьте версию внешнего CLI (QUILLGON_CODEX_PATH: ${process.env.QUILLGON_CODEX_PATH}).`
+          : 'Проверьте установленные зависимости Codex SDK (pnpm install --frozen-lockfile).';
+        throw new BackendError(
+          `Codex отклонил модель «${req.config.model || 'по умолчанию'}». Это может быть связано с версией CLI, каталогом моделей или выбранным аккаунтом/рабочим пространством. Для GPT-6.3 Astra требуется CLI 0.177.1 или новее. ${runtime} Модель и способ оплаты не изменены. Исходная ошибка: ${message}`,
+          false,
+        );
+      }
       const auth = /log ?in|auth|unauthori[sz]ed|401|403|token|credential/i.test(message);
       throw new BackendError(
         `Codex subscription: ${message}.${auth ? ' Run codex login and sign in with ChatGPT on this computer.' : ''} Your plan's model access and usage limits apply; Quillgon will not fall back to API billing.`,
