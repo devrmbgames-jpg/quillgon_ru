@@ -2,6 +2,7 @@ import type { AgentSuite, CritiqueOutput, ShapeFinding, StructureAlternative } f
 import type { GraphStore } from '../store.js';
 import type { Project } from '../project.js';
 import { sceneOrder } from '../project.js';
+import { bookLanguage } from '../schemas/index.js';
 import { cosine, LocalEmbedder } from '../embed.js';
 import { obligationIssues } from '../obligations.js';
 import { cardProblems, deferral } from './plan-lint.js';
@@ -27,8 +28,8 @@ export function planText(p: Project): string {
       for (const s of ch.scenes) if (p.scenes.has(s)) lines.push(`- ${s}: ${synopsis(p, s)}`);
     }
   }
-  if (p.threads.size) lines.push('', '## Threads', ...[...p.threads.values()].map((t) => `- ${t.title || t.id} (${t.kind}): ${t.description} [set up ${t.setup_scene ?? t.setup_chapter ?? '?'}, paid off ${t.payoff_scene ?? t.payoff_chapter ?? '?'}]`));
-  if (p.obligations.size) lines.push('', '## Setups and payoffs', ...[...p.obligations.values()].map((o) => `- ${o.description} [${o.setup_scene ?? '?'} → ${o.payoff_scene ?? 'unpaid'}]`));
+  if (p.threads.size) lines.push('', '## Сюжетные линии', ...[...p.threads.values()].map((t) => `- ${t.title || t.id} (${t.kind}): ${t.description} [подготовка ${t.setup_scene ?? t.setup_chapter ?? '?'}, реализация ${t.payoff_scene ?? t.payoff_chapter ?? '?'}]`));
+  if (p.obligations.size) lines.push('', '## Подготовленные события и их реализация', ...[...p.obligations.values()].map((o) => `- ${o.description} [${o.setup_scene ?? '?'} → ${o.payoff_scene ?? 'не реализовано'}]`));
   return lines.join('\n');
 }
 
@@ -37,13 +38,16 @@ export function alternativeText(alt: StructureAlternative): string {
     `# ${alt.label} (${alt.kind})`,
     alt.rationale,
     ...alt.acts.flatMap((a) => [`## ${a.title}`, ...a.chapters.map((c) => `- ${c.title}: ${c.summary}`)]),
-    '## Threads',
+    '## Сюжетные линии',
     ...alt.threads.map((t) => `- ${t.title} (${t.kind}): ${t.description} [${t.setup_chapter ?? '?'} → ${t.payoff_chapter ?? '?'}]`),
   ].join('\n');
 }
 
 /** Structural checks that need no model. */
 export function mechanicalShape(p: Project): ShapeFinding[] {
+  // English narrative heuristics are not verified defects in Russian prose.
+  // Canon and obligation checks remain available independently of this review.
+  if (bookLanguage(p.book) === 'ru-RU') return [];
   const out: ShapeFinding[] = [];
   // Plot points and chapter summaries that leave a choice to the author: the scenes planned
   // from them inherit the gap and play it off-page.
@@ -132,12 +136,12 @@ export function cardsText(p: Project, sceneIds: string[]): string {
       const c = p.scenes.get(s)!.card;
       return [
         `### ${s}: ${c.title}`,
-        `POV ${c.pov}; present: ${c.characters.join(', ') || '—'}; at ${c.location}`,
-        `Purpose: ${c.purpose}`,
+        `Точка зрения ${c.pov}; участники: ${c.characters.join(', ') || '—'}; место: ${c.location}`,
+        `Задача: ${c.purpose}`,
         ...c.beats.map((b, i) => `${i + 1}. ${b}`),
-        `Unsaid: ${c.unsaid || '—'}`,
-        `Ends on: ${c.ending ?? '—'}`,
-        `Outcome: ${c.outcome}`,
+        `Подтекст: ${c.unsaid || '—'}`,
+        `Завершение: ${c.ending ?? '—'}`,
+        `Исход: ${c.outcome}`,
       ].join('\n');
     })
     .join('\n\n');
@@ -149,6 +153,7 @@ export function cardsText(p: Project, sceneIds: string[]): string {
  * one size. These are decided here; no line edit removes them afterwards.
  */
 export function mechanicalCards(p: Project, sceneIds: string[]): ShapeFinding[] {
+  if (bookLanguage(p.book) === 'ru-RU') return [];
   const out: ShapeFinding[] = [];
   const cards = sceneIds.filter((s) => p.scenes.has(s)).map((s) => p.scenes.get(s)!.card);
   if (cards.length < 2) return out;

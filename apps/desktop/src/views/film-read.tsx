@@ -59,7 +59,7 @@ export function FilmRead() {
           {report && (
             <>
               <div className="film-coverage">
-                {([['Сильнейший момент', report.coverage.strongest], ['Арка персонажа', report.coverage.arc], ['Финал', report.coverage.ending]]).map(([label, text]) => (
+                {([['Замечания к арке персонажа', report.coverage.arc], ['Замечания к финалу', report.coverage.ending]]).filter(([, text]) => text?.trim()).map(([label, text]) => (
                   <div key={label}><h3>{label}</h3><p>{text}</p></div>
                 ))}
               </div>

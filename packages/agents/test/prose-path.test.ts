@@ -358,3 +358,15 @@ describe('blind novel reader context', () => {
     expect(questions.join(' ')).not.toContain(secret.statement);
   });
 });
+
+
+describe('review reports contain only problems', () => {
+  it('discards generic praise and accepts an empty critique', async () => {
+    const book = Book.parse({ title: 'Проверка', language: 'ru-RU' });
+    const intent = Intent.parse({});
+    const b = backend(() => JSON.stringify({ findings: [], strengths: ['Замечательная книга.'] }));
+    const suite = new ModelSuite(new ModelAdapter({ openai: b }, () => book), { book: () => book, intent: () => intent });
+    const result = await suite.critique({ intent, level: 'book', plan: 'План романа', characters: [] });
+    expect(result).toEqual({ findings: [], strengths: [] });
+  });
+});

@@ -235,9 +235,10 @@ export const FilmRehearsal = z.object({
 export type FilmRehearsal = z.infer<typeof FilmRehearsal>;
 
 export const FilmCoverage = z.object({
-  strongest: field,
-  arc: field,
-  ending: field,
+  // Legacy report field, retained for loading old reviews.
+  strongest: z.string().default(''),
+  arc: z.string().default(''),
+  ending: z.string().default(''),
   priorities: z.array(z.object({
     scene: Id, category: z.enum(['listening', 'voice', 'subtext', 'pacing', 'action', 'continuity', 'payoff']),
     quote: field, problem: field, direction: field,

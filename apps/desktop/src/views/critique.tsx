@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Gauge, ScanSearch, ShieldCheck, ThumbsUp } from 'lucide-react';
+import { Gauge, ScanSearch, ShieldCheck } from 'lucide-react';
 import { get } from '../lib/api';
 import { useApp } from '../lib/app';
 import { StepError } from '../components/step-error';
@@ -9,24 +9,24 @@ import { ago, cx, plural } from '../lib/util';
 import { Badge, Button, Working } from '../components/ui';
 
 export const FINDING: Record<ShapeFinding['kind'], string> = {
-  'theme-stated': 'Theme stated, not shown',
-  'single-track': 'Only one storyline',
-  'flat-escalation': 'Stakes don’t rise',
-  'tidy-resolution': 'Everything resolves at once',
-  'no-moral-ambiguity': 'No one is in the wrong for a good reason',
-  archetype: 'A stock character',
+  'theme-stated': 'Тема заявлена, но не раскрыта',
+  'single-track': 'Недостаток развития сюжетных линий',
+  'flat-escalation': 'Недостаточно развития ставок',
+  'tidy-resolution': 'Слишком резкая развязка',
+  'no-moral-ambiguity': 'Неубедительная мотивация сторон',
+  archetype: 'Шаблонный персонаж',
   rushed: 'Слишком поспешно',
-  'sagging-middle': 'Sagging middle',
-  'passive-protagonist': 'Things just happen to the main character',
+  'sagging-middle': 'Провисание середины',
+  'passive-protagonist': 'Недостаток инициативы героя',
   coincidence: 'Разрешено случайностью',
-  'unpaid-setup': 'Setup never paid off',
-  'acceptance-ending': 'Ends on a quiet realisation',
-  'protagonist-solves-all': 'The main character resolves everything',
-  'ideas-debated': 'People debate instead of wanting',
-  'rumour-device': 'News arrives as hearsay',
-  'same-shape-scenes': 'Scenes all built the same way',
-  'no-subtext': 'Nothing left unsaid',
-  'generic-beat': 'Could be any book',
+  'unpaid-setup': 'Не реализована подготовленная деталь',
+  'acceptance-ending': 'Проблема завершения сцены',
+  'protagonist-solves-all': 'Необоснованная роль главного героя',
+  'ideas-debated': 'Неестественная дискуссия',
+  'rumour-device': 'Неубедительная передача сведений',
+  'same-shape-scenes': 'Однообразие сцен',
+  'no-subtext': 'Проблема подтекста',
+  'generic-beat': 'Недостаток индивидуальности',
   overplanned: 'Излишне подробный план',
   other: 'Заметка',
 };
@@ -98,7 +98,7 @@ export function PlanCritique() {
         <h3>Проверка плана</h3>
         <span className="muted grow">Выявляет слабые места плана до написания текста.</span>
         <Button size="sm" icon={<ScanSearch />} onClick={go} disabled={working || !p?.scenes.length}>
-          {c ? 'Проверить снова' : 'Check the plan'}
+          {c ? 'Проверить снова' : 'Проверить план'}
         </Button>
       </div>
       {working && <Working job={running ?? revising} fallback="Чтение плана" />}
@@ -110,20 +110,11 @@ export function PlanCritique() {
           {serious > 0 && unwritten > 0 && (
             <div className="row" style={{ gap: 12, marginTop: 12 }}>
               <Button size="sm" variant="primary" onClick={revise} disabled={working}>
-                Revise the plan to fix these
+                Исправить замечания
               </Button>
               <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>
                 Rewrites the plans of the scenes named above that are not yet written, then checks again. Written scenes are left alone, and the change can be undone from History.
               </span>
-            </div>
-          )}
-          {c.strengths.length > 0 && (
-            <div className="strengths">
-              {c.strengths.map((s, i) => (
-                <div key={i} className="row muted" style={{ gap: 8 }}>
-                  <ThumbsUp size={13} style={{ color: 'var(--success)' }} /> {s}
-                </div>
-              ))}
             </div>
           )}
           <p className="faint" style={{ fontSize: 'var(--fs-label)', marginTop: 8 }}>Проверено {ago(c.ran_at)}</p>
