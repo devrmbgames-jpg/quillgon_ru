@@ -140,12 +140,12 @@ describe('a named actor omitted by an earlier extraction', () => {
     } finally { store.close(); }
   });
 
-  it('keeps the block without earlier evidence, a clear name, a listener, or a confident extraction', async () => {
-    for (const opts of [{ absent: true }, { noListener: true }, { ambiguous: true }, { low: true }]) {
-      const { store, preview } = await missedActor(opts);
-      try {
-        expect((await preview(quote)).blockers.join()).toContain(fact);
-      } finally { store.close(); }
-    }
-  });
+  it.each([
+    { absent: true }, { noListener: true }, { ambiguous: true }, { low: true },
+  ])('keeps the knowledge block when evidence is incomplete (%j)', async (opts) => {
+    const { store, preview } = await missedActor(opts);
+    try {
+      expect((await preview(quote)).blockers.join()).toContain(fact);
+    } finally { store.close(); }
+  }, 60000);
 });

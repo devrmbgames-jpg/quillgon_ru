@@ -9,6 +9,20 @@ export const FIXTURE = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 export function copyFixture(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'novella-'));
   fs.cpSync(FIXTURE, dir, { recursive: true, filter: (src) => !src.includes(`${path.sep}.engine`) });
+  // Existing Windows checkouts can still contain CRLF even after attributes
+  // change. Normalize only the temporary test copy, never an author's book.
+  const normalize = (root: string) => {
+    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+      const file = path.join(root, entry.name);
+      if (entry.isDirectory()) normalize(file);
+      else if (entry.isFile() && /\.(?:md|ya?ml|jsonl?|txt|fountain)$/i.test(entry.name)) {
+        const original = fs.readFileSync(file, 'utf8');
+        const lf = original.replace(/\r\n/g, '\n');
+        if (lf !== original) fs.writeFileSync(file, lf);
+      }
+    }
+  };
+  normalize(dir);
   return dir;
 }
 

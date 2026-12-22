@@ -1,11 +1,22 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Window } from 'happy-dom';
 import { ago, cx, deepEqual, factLabel, firstName, hue, loadPref, money, plural, savePref } from './util';
 
 describe('util', () => {
+  // Recent Node releases expose their own localStorage global, which can shadow
+  // happy-dom's Storage and be undefined unless Node is given a disk file.
+  // Use real, isolated DOM Storage instead of the host's storage.
+  const storageWindow = new Window({ url: 'http://localhost/' });
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', storageWindow.localStorage);
+    storageWindow.localStorage.clear();
+  });
   afterEach(() => {
     vi.useRealTimers();
-    localStorage.clear();
+    storageWindow.localStorage.clear();
+    vi.unstubAllGlobals();
   });
+  afterAll(() => storageWindow.happyDOM.close());
 
   it('plural', () => {
     expect(plural(1, 'scene')).toBe('1 сцена');

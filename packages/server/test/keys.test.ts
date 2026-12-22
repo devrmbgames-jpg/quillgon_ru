@@ -26,12 +26,16 @@ describe('API keys entered in the app', () => {
     expect(cleanKey('Bearer sk-abc\n123')).toBe('sk-abc123');
   });
 
-  it('checks, saves privately, and uses a key at once', async () => {
+  it('checks, saves and uses a key at once without exposing it in status', async () => {
     const status = await saveKey('openai', ' sk-test-key-1234 ', ok);
     expect(process.env.OPENAI_API_KEY).toBe('sk-test-key-1234');
     expect(status.find((s) => s.provider === 'openai')).toMatchObject({ source: 'app', hint: '1234' });
     const file = path.join(home, 'keys.json');
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(fs.statSync(file).isFile()).toBe(true);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ openai: 'sk-test-key-1234' });
+    // POSIX mode bits do not describe Windows NTFS ACLs. Keep the exact check
+    // where it is meaningful; on Windows verify persistence and masking.
+    if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o777).toBe(0o600);
     // Status never carries the key itself.
     expect(JSON.stringify(keyStatus())).not.toContain('sk-test-key-1234');
   });

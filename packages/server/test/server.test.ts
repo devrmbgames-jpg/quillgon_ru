@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GraphStore } from '@quillgon/core';
+import { stripPromptNotes } from '../../agents/src/agents/define.js';
 import { NovelServer } from '../src/index.js';
 import { copyFixture } from '../../core/test/helpers.js';
 
@@ -173,8 +174,17 @@ describe('server API', () => {
   it('exposes editable prompts', async () => {
     const prompts = await api('GET', '/api/prompts');
     expect(prompts.map((p: any) => p.name)).toContain('writer');
-    await api('PUT', '/api/prompts/reader', { text: '# Reader\nBe brief.' });
-    expect((await api('GET', '/api/prompts')).find((p: any) => p.name === 'reader')).toMatchObject({ overridden: true, text: '# Reader\nBe brief.' });
+    const custom = '# Reader\nBe brief.';
+    await api('PUT', '/api/prompts/reader', { text: custom });
+    try {
+      const reader = (await api('GET', '/api/prompts')).find((p: any) => p.name === 'reader');
+      expect(reader.overridden).toBe(true);
+      expect(reader.text).toMatch(/^<!-- quillgon-agent: Пробный читатель/);
+      expect(stripPromptNotes(reader.text)).toBe(custom);
+      expect(fs.readFileSync(path.join(server.engine!.store.dir, 'prompts', 'reader.md'), 'utf8')).toBe(custom);
+    } finally {
+      await api('PUT', '/api/prompts/reader', { reset: true });
+    }
   });
 });
 

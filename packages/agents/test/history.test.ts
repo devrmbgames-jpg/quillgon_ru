@@ -88,6 +88,33 @@ describe('minimal regeneration', () => {
   });
 });
 
+describe('portable manuscript line endings', () => {
+  it('restores exact LF bytes even when Git core.autocrlf is true', async () => {
+    const { dir, store } = await fixtureEngine();
+    try {
+      await store.repo.git.raw(['config', '--local', 'core.autocrlf', 'true']);
+      const cardPath = paths.card('s02');
+      const prosePath = paths.prose('s02');
+      const card = read(dir, cardPath);
+      const prose = read(dir, prosePath);
+      expect(card).not.toContain('\r\n');
+      expect(prose).not.toContain('\r\n');
+      const attributes = await store.repo.git.raw(['check-attr', 'eol', '--', cardPath, prosePath]);
+      expect(attributes).toContain(cardPath + ': eol: lf');
+      expect(attributes).toContain(prosePath + ': eol: lf');
+      store.saveCard({ ...store.scene('s02').card, purpose: 'A different purpose.' });
+      store.saveProse('s02', store.scene('s02').prose!.body + '\n\nA new paragraph.', 'author');
+      const changed = await store.commit('Edit card and prose');
+      expect(changed).toBeTruthy();
+      await store.revertCommits([changed!], 'Restore original text');
+      store.reload();
+      expect(read(dir, cardPath)).toBe(card);
+      expect(read(dir, prosePath)).toBe(prose);
+      expect((await store.repo.git.status()).isClean()).toBe(true);
+    } finally { store.close(); }
+  }, 60000);
+});
+
 describe('opening an existing repository', () => {
   it('adds the index and exports to .gitignore', async () => {
     const dir = copyFixture();

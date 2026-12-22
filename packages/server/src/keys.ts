@@ -4,7 +4,8 @@ import path from 'node:path';
 
 /**
  * API keys the author enters in the app, in one place. They live on this computer only
- * (QUILLGON_HOME/keys.json, readable by the owner alone), never in a book: books are git
+ * (QUILLGON_HOME/keys.json, mode 0600 on POSIX; inherited filesystem ACLs on Windows),
+ * never in a book: books are git
  * repositories and get shared. A saved key is put into this process's environment under the
  * usual variable, so every caller that reads OPENAI_API_KEY (writing, covers, dictation)
  * uses it at once, with no restart. A key in the launch environment still works when none

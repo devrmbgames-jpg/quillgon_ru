@@ -68,6 +68,13 @@ export class Repo {
   async init() {
     if (this.isRepo()) return this.ensureIgnored();
     await this.git.init(['-b', 'main']);
+    // Git for Windows often defaults to core.autocrlf=true. The engine writes LF;
+    // pin the book's text format so a checkout/revert cannot silently alter bytes.
+    // Do not overwrite an existing author's attributes or global Git configuration.
+    const attributes = path.join(this.dir, '.gitattributes');
+    if (!fs.lstatSync(attributes, { throwIfNoEntry: false })) {
+      fs.writeFileSync(attributes, "# Keep manuscript text stable through Git on Windows, macOS and Linux.\n*.md text eol=lf\n*.yaml text eol=lf\n*.yml text eol=lf\n*.json text eol=lf\n*.jsonl text eol=lf\n*.txt text eol=lf\n*.fountain text eol=lf\n", { flag: 'wx' });
+    }
     this.ensureIgnored();
     await this.ensureIdentity();
   }

@@ -358,7 +358,8 @@ describe('a structural alternative', () => {
       expect(store.sceneSync('three').state).toBe('in_sync');
       expect(mechanicalContinuity(store.project)).toEqual([]);
     } finally { store.close(); }
-  });
+  }, 60000);
+
 
   it('keeps later knowledge and whole-book conflicts out of the second reading', async () => {
     const { store, engine, agents } = await novel(plan({ writes: [page('one')] }));
