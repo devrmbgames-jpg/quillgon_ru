@@ -65,7 +65,7 @@ export function RippleReview() {
   const item = items.find((i) => i.scene === sel) ?? null;
 
   const act = useCallback(
-    async (label: string, fn: () => Promise<RippleData | void>) => {
+    async (label: string, fn: () => Обещание<RippleData | void>) => {
       setBusy(label);
       try {
         const d = await fn();
@@ -89,7 +89,7 @@ export function RippleReview() {
   const applying = useResumable('/ripple/apply', undefined, reloadRipple);
   const reverting = useResumable('/ripple/revert', undefined, reloadRipple);
   const running = proposing ?? proposingProse ?? applying ?? reverting;
-  const busy = localBusy ?? (proposing ? 'Review' : proposingProse ? 'Text revision' : applying ? 'Apply' : reverting ? 'Undo' : null);
+  const busy = localBusy ?? (proposing ? 'Проверить' : proposingProse ? 'Правка текста' : applying ? 'Применить' : reverting ? 'Отменить' : null);
 
   const accept = (scene: string, card?: SceneCard) => act('Принять', () => post('/ripple/accept', { scene, card }));
   const reject = (scene: string) => act('Отклонить', () => post('/ripple/reject', { scene }));
@@ -111,7 +111,7 @@ export function RippleReview() {
       const d = await runJob<RippleData>('/ripple/apply', {}, 'Применить этот шаг');
       toast({
         kind: d.state === 'capped' ? 'warning' : 'success',
-        message: d.state === 'done' ? 'Knock-on changes complete' : d.state === 'capped' ? 'Stopped at the step limit' : `Step ${d.rounds.length - 1} saved`,
+        message: d.state === 'done' ? 'Knock-on changes complete' : d.state === 'capped' ? 'Достигнут предел шагов' : `Step ${d.rounds.length - 1} saved`,
         detail: d.state === 'reviewing' ? `The accepted changes affect ${plural(d.rounds[d.rounds.length - 1].items.length, 'more scene')}. Step ${d.rounds.length} is ready.` : undefined,
       });
       return d.state === 'reviewing' ? d : undefined;
@@ -120,7 +120,7 @@ export function RippleReview() {
   // "scene 12" for a scene id: its place in the book, never the raw id.
   const sceneName = (id: string | null | undefined, cap = false) => {
     const i = p ? p.scenes.findIndex((s) => s.id === id) : -1;
-    return i < 0 ? (cap ? 'A scene' : 'a scene') : `${cap ? 'Scene' : 'scene'} ${i + 1}`;
+    return i < 0 ? (cap ? 'A scene' : 'a scene') : `${cap ? 'Сцена' : 'scene'} ${i + 1}`;
   };
 
   const blockers = useMemo(() => {
@@ -200,12 +200,12 @@ export function RippleReview() {
                     <span className="grow">
                       <div className="primary-text" style={{ fontWeight: 400 }}>{r.description}</div>
                       <div className="secondary-text">
-                        {r.state === 'done' ? 'Finished' : r.state === 'reverted' ? 'Undone' : r.state === 'capped' ? 'Stopped at the step limit' : 'Stopped early'} · {plural(r.rounds, 'step')} · {ago(r.created)}
+                        {r.state === 'done' ? 'Завершено' : r.state === 'reverted' ? 'Отменено' : r.state === 'capped' ? 'Достигнут предел шагов' : 'Остановлено досрочно'} · {plural(r.rounds, 'step')} · {ago(r.created)}
                       </div>
                     </span>
                     {r.state === 'done' && (
                       <Button size="sm" variant="ghost" icon={<RotateCcw />} onClick={() => void revertRipple(r.id)}>
-                        Undo
+                        Отменить
                       </Button>
                     )}
                   </div>
@@ -259,7 +259,7 @@ export function RippleReview() {
         <div className="stack" style={{ gap: 8 }}>
           {pendingCards > 0 && (
             <Button icon={<Wand2 />} onClick={() => proposeOne()} disabled={!!busy}>
-              Review {plural(pendingCards, 'scene')}
+              Проверить {plural(pendingCards, 'scene')}
             </Button>
           )}
           {pendingProse > 0 && (
@@ -292,7 +292,7 @@ export function RippleReview() {
                   <span className="faint">{sceneName(l.scene, true)}</span> {p.scenes.find((s) => s.id === l.scene)?.card.title}
                 </span>
                 <Button size="sm" variant="ghost" icon={<Plus />} onClick={() => act('Включить', () => post('/ripple/expand', { scene: l.scene }))}>
-                  Include
+                  Включить
                 </Button>
               </div>
             ))}
@@ -404,7 +404,7 @@ function ItemDetail(props: {
         <span className="faint" style={{ fontSize: 'var(--fs-caption)' }}>{Math.round(it.confidence * 100)}% confidence</span>
         <span className="grow" />
         <Button size="sm" variant="ghost" icon={<Eye />} onClick={props.onOpen}>
-          Open scene
+          Открыть сцену
         </Button>
       </div>
       <h2 className="serif" style={{ fontSize: 'var(--fs-title-m)' }}>{it.title}</h2>
@@ -474,7 +474,7 @@ function ItemDetail(props: {
             <span className="mono">{it.error}</span>
             <div className="btn-row">
               <Button size="sm" onClick={props.onPropose} disabled={busy}>
-                Try again
+                Повторить
               </Button>
               <Button size="sm" variant="ghost" onClick={props.onReject} disabled={busy}>
                 Skip this scene
@@ -528,10 +528,10 @@ function ItemDetail(props: {
       {it.status === 'proposed' && (
         <div className="decision-bar">
           <Button variant="success" icon={<Check />} kbd="A" onClick={props.onAccept} disabled={busy}>
-            Accept
+            Принять
           </Button>
           <Button variant="danger" icon={<X />} kbd="R" onClick={props.onReject} disabled={busy}>
-            Reject
+            Отклонить
           </Button>
           <Button variant="ghost" icon={<PenLine />} onClick={props.onEdit} disabled={busy}>
             Edit, then accept
@@ -542,7 +542,7 @@ function ItemDetail(props: {
         <div className="row" style={{ marginBottom: 16 }}>
           <span className="muted">{it.status === 'accepted' ? 'Plan change accepted.' : 'Plan change rejected; this scene stays as it is.'}</span>
           <Button size="sm" variant="ghost" icon={<Undo2 />} onClick={props.onReopen} disabled={busy}>
-            Undo
+            Отменить
           </Button>
         </div>
       )}
@@ -550,7 +550,7 @@ function ItemDetail(props: {
       {it.prose.status !== 'none' && (
         <div style={{ marginTop: 12 }}>
           <div className="section-title">
-            The text <span className="grow" />
+            Текст <span className="grow" />
             {it.prose.status === 'proposed' && (
               <span className="segmented">
                 <button aria-pressed={props.proseMode === 'inline'} onClick={() => props.setProseMode('inline')}>
@@ -589,7 +589,7 @@ function ItemDetail(props: {
                   Accept the new text
                 </Button>
                 <Button variant="danger" icon={<X />} kbd="R" onClick={props.onRejectProse} disabled={busy}>
-                  Reject
+                  Отклонить
                 </Button>
               </div>
             </>
@@ -611,12 +611,12 @@ function EditCardDialog({ card, onClose, onSave }: { card: SceneCard; onClose: (
   const [c, setC] = useState(card);
   return (
     <Dialog
-      title={`Edit the proposal for “${card.title || 'Untitled scene'}”`}
+      title={`Edit the proposal for “${card.title || 'Сцена без названия'}”`}
       onClose={onClose}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            Отмена
           </Button>
           <Button variant="primary" icon={<Check />} onClick={() => onSave(c)}>
             Accept with edits

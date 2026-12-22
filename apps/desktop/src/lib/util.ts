@@ -6,16 +6,40 @@ export function hue(id: string): number {
   return palette[h % palette.length];
 }
 
-export const plural = (n: number, s: string, p = `${s}s`) => `${n.toLocaleString('en')} ${n === 1 ? s : p}`;
+const RU_NOUNS: Record<string, readonly [string, string, string]> = {
+  scene: ['сцена', 'сцены', 'сцен'], chapter: ['глава', 'главы', 'глав'], act: ['акт', 'акта', 'актов'],
+  word: ['слово', 'слова', 'слов'], page: ['страница', 'страницы', 'страниц'], story: ['рассказ', 'рассказа', 'рассказов'],
+  session: ['сеанс', 'сеанса', 'сеансов'], note: ['заметка', 'заметки', 'заметок'], question: ['вопрос', 'вопроса', 'вопросов'],
+  'style rule': ['правило стиля', 'правила стиля', 'правил стиля'], rule: ['правило', 'правила', 'правил'],
+  suggestion: ['рекомендация', 'рекомендации', 'рекомендаций'], step: ['шаг', 'шага', 'шагов'],
+  'remaining scene': ['оставшаяся сцена', 'оставшиеся сцены', 'оставшихся сцен'], 'more scene': ['дополнительная сцена', 'дополнительные сцены', 'дополнительных сцен'],
+  'affected scene': ['затронутая сцена', 'затронутые сцены', 'затронутых сцен'], decision: ['решение', 'решения', 'решений'],
+  'slow stretch': ['затянутый участок', 'затянутых участка', 'затянутых участков'], twist: ['поворот', 'поворота', 'поворотов'],
+  'automatic fix': ['автоматическая правка', 'автоматические правки', 'автоматических правок'], 'wording change': ['правка формулировки', 'правки формулировок', 'правок формулировок'],
+  'fix to how a character speaks': ['правка речи персонажа', 'правки речи персонажей', 'правок речи персонажей'],
+  request: ['запрос', 'запроса', 'запросов'], draft: ['черновик', 'черновика', 'черновиков'], repair: ['исправление', 'исправления', 'исправлений'],
+  issue: ['проблема', 'проблемы', 'проблем'], 'AI error': ['ошибка ИИ', 'ошибки ИИ', 'ошибок ИИ'], 'Ошибка ИИ': ['ошибка ИИ', 'ошибки ИИ', 'ошибок ИИ'],
+  thing: ['пункт', 'пункта', 'пунктов'], 'confusing moment': ['неясный момент', 'неясных момента', 'неясных моментов'],
+  'other part': ['другой фрагмент', 'других фрагмента', 'других фрагментов'], file: ['файл', 'файла', 'файлов'],
+  character: ['персонаж', 'персонажа', 'персонажей'], thread: ['сюжетная линия', 'сюжетные линии', 'сюжетных линий'],
+  event: ['событие', 'события', 'событий'], change: ['изменение', 'изменения', 'изменений'], minute: ['минута', 'минуты', 'минут'],
+  call: ['вызов', 'вызова', 'вызовов'], warning: ['предупреждение', 'предупреждения', 'предупреждений'],
+};
+const pluralRules = new Intl.PluralRules('ru');
+export const plural = (n: number, s: string, p = `${s}s`) => {
+  const forms = RU_NOUNS[s];
+  const category = pluralRules.select(n);
+  return `${n.toLocaleString('ru-RU')} ${forms ? forms[category === 'one' ? 0 : category === 'few' ? 1 : 2] : n === 1 ? s : p}`;
+};
 
 export function ago(iso: string | number | null | undefined): string {
-  if (!iso) return 'never';
+  if (!iso) return 'никогда';
   const d = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (d < 10) return 'just now';
-  if (d < 60) return `${Math.round(d)}s ago`;
-  if (d < 3600) return `${Math.round(d / 60)}m ago`;
-  if (d < 86400) return `${Math.round(d / 3600)}h ago`;
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (d < 10) return 'только что';
+  if (d < 60) return `${Math.round(d)} с назад`;
+  if (d < 3600) return `${Math.round(d / 60)} мин назад`;
+  if (d < 86400) return `${Math.round(d / 3600)} ч назад`;
+  return new Date(iso).toLocaleDateString('ru-RU', { month: 'short', day: 'numeric' });
 }
 
 export const money = (n: number) => (n < 0.01 && n > 0 ? '<$0.01' : `$${n.toFixed(2)}`);

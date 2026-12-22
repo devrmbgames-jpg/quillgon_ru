@@ -101,7 +101,7 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
     <section className="card stack second-draft" aria-label="Второй черновик">
       <div className="row wrap">
         <Feather size={17} />
-        <h3 className="grow">{session ? 'Editorial letter' : 'Second draft'}</h3>
+        <h3 className="grow">{session ? 'Editorial letter' : 'Второй черновик'}</h3>
         {session && <span className="muted num">About ${session.spent.toFixed(3)} of ${session.options.budgetUSD.toFixed(2)}</span>}
         {session && <Button variant="ghost" disabled={working} onClick={() => finish(false)}>Оставить оригинал</Button>}
       </div>

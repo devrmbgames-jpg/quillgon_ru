@@ -177,7 +177,7 @@ function EventEditor({ event, onDone }: { event: Event | null; onDone: () => voi
   return (
     <div className="card stack">
       <div className="card-head">
-        <h3 className="grow">{event ? 'Edit' : 'Add a date'}</h3>
+        <h3 className="grow">{event ? 'Изменить' : 'Add a date'}</h3>
         {event && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} tip="Удалить" onClick={() => del(`/timeline/events/${event.id}`).then(onDone, fail('Не удалено'))} />}
       </div>
       <Field label="Что произошло">
@@ -232,10 +232,10 @@ function EventEditor({ event, onDone }: { event: Event | null; onDone: () => voi
       )}
       <div className="btn-row">
         <Button variant="primary" icon={<Check />} disabled={!e.when?.trim() || !e.description?.trim()} onClick={save}>
-          Save
+          Сохранить
         </Button>
         <Button variant="ghost" onClick={onDone}>
-          Cancel
+          Отмена
         </Button>
       </div>
     </div>

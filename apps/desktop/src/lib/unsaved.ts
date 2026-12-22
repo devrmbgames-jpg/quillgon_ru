@@ -10,7 +10,7 @@ interface Entry {
   /** false: only guard window unload (the view saves on unmount by itself). */
   inApp: boolean;
   /** Try to save now; resolves true once nothing is left unsaved. */
-  flush?: () => Promise<boolean>;
+  flush?: () => Обещание<boolean>;
 }
 
 const entries = new Set<Entry>();
@@ -27,7 +27,7 @@ export async function flushUnsaved(): Promise<void> {
   await Promise.all([...entries].filter((e) => e.flush && e.dirty()).map((e) => e.flush!().catch(() => false)));
 }
 
-export function useUnsavedChanges(dirty: boolean | (() => boolean), what: string, { inApp = true, flush }: { inApp?: boolean; flush?: () => Promise<boolean> } = {}) {
+export function useUnsavedChanges(dirty: boolean | (() => boolean), what: string, { inApp = true, flush }: { inApp?: boolean; flush?: () => Обещание<boolean> } = {}) {
   const ref = useRef(dirty);
   ref.current = dirty;
   const flushRef = useRef(flush);
@@ -47,8 +47,8 @@ export function useUnsavedChanges(dirty: boolean | (() => boolean), what: string
 /** "scene card edits and style dials" */
 export function describeUnsaved(what: string[]): string {
   const unique = [...new Set(what)];
-  if (unique.length <= 1) return unique[0] ?? 'changes';
-  return `${unique.slice(0, -1).join(', ')} and ${unique[unique.length - 1]}`;
+  if (unique.length <= 1) return unique[0] ?? 'изменения';
+  return `${unique.slice(0, -1).join(', ')} и ${unique[unique.length - 1]}`;
 }
 
 let working: string | null = null;

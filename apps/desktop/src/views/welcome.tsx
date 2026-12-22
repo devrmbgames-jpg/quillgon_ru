@@ -60,7 +60,7 @@ export function Welcome() {
     try {
       await post('/init', {
         title,
-        dir: dir || `~/${folder}/${title.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')}`,
+        dir: dir || `~/${folder}/${(title.replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s+/g, '-') || 'my-book')}`,
         target_words: life ? lifeWords : words,
         offline: provider === 'offline',
         codex: provider === 'codex',
@@ -73,7 +73,7 @@ export function Welcome() {
       await refresh();
       go(film ? 'dashboard' : life ? 'sessions' : 'build');
     } catch (e) {
-      toast({ kind: 'error', message: film ? 'Could not create the screenplay' : 'Could not create the book', detail: (e as Error).message });
+      toast({ kind: 'error', message: film ? 'Не удалось создать сценарий' : 'Не удалось создать книгу', detail: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -116,7 +116,7 @@ export function Welcome() {
         <div className="welcome-grid">
           <div className="card">
             <h3>Создать проект</h3>
-            <p className="muted" style={{ lineHeight: 1.55, marginBottom: 12 }}>{film ? 'Start with a film idea or import an existing Fountain script after creating the project.' : 'You only need a title to begin. Quillgon then asks about your idea and plans the story with you, one step at a time.'}</p>
+            <p className="muted" style={{ lineHeight: 1.55, marginBottom: 12 }}>{film ? 'Начните с идеи фильма или импортируйте сценарий Fountain после создания проекта.' : 'Для начала достаточно названия. Quillgon уточнит замысел и поможет спланировать историю.'}</p>
             <div className="stack">
               <Field label="Что вы пишете?">
                 <div className="kinds" role="radiogroup" aria-label="Тип проекта">
@@ -130,7 +130,7 @@ export function Welcome() {
               </Field>
               {life && (
                 <>
-                  <Field label="Чья это история?" hint={subject === 'other' ? 'The ghostwriter will interview them, and write in their voice.' : 'The ghostwriter will interview you, and write in your voice.'}>
+                  <Field label="Чья это история?" hint={subject === 'other' ? 'Литературный помощник проведёт интервью и сохранит манеру речи рассказчика.' : 'Литературный помощник проведёт интервью с вами и сохранит вашу манеру речи.'}>
                     <Segmented value={subject} options={[{ value: 'self', label: 'Моя' }, { value: 'other', label: 'Другого человека' }]} onChange={setSubject} />
                   </Field>
                   {subject === 'other' && (
@@ -187,20 +187,20 @@ export function Welcome() {
               <details className="advanced">
                 <summary>Дополнительные параметры</summary>
                 <div className="stack">
-                  <Field label="Источник моделей ИИ" hint={provider === 'codex' ? 'Sign in to ChatGPT with “codex login” on this computer first. Your plan’s limits apply.' : provider === 'offline' ? 'No AI and no cost: Quillgon fills in placeholder text so you can look around.' : 'The usual choice: you pay OpenAI for what you use.'}>
+                  <Field label="Источник моделей ИИ" hint={provider === 'codex' ? 'Выполните codex login на этом компьютере. Действуют лимиты подписки.' : provider === 'offline' ? 'Без ИИ и расходов: используется демонстрационный текст.' : 'Оплата OpenAI по фактическому использованию.'}>
                     <select className="select" value={provider} onChange={(e) => setProvider(e.target.value)}>
                       <option value="openai">OpenAI, собственный API-ключ</option>
                       <option value="codex">Подписка ChatGPT через Codex</option>
                       <option value="offline">Демонстрационный режим (без ИИ)</option>
                     </select>
                   </Field>
-                  <Field label="Папка сохранения" hint={`Leave empty to save in ${folder} in your home folder.`}>
-                    <input className="input" value={dir} onChange={(e) => setDir(e.target.value)} placeholder={`~/${folder}/${title.replace(/\s+/g, '-') || 'my-book'}`} />
+                  <Field label="Папка сохранения" hint={`Оставьте пустым для сохранения в ${folder} в домашней папке.`}>
+                    <input className="input" value={dir} onChange={(e) => setDir(e.target.value)} placeholder={`~/${folder}/${(title.replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s+/g, '-') || 'my-book')}`} />
                   </Field>
                 </div>
               </details>
               <Button variant="primary" size="lg" disabled={!valid || busy} onClick={create} icon={<Feather />}>
-                {film ? 'Create screenplay' : 'Create book'}
+                {film ? 'Создать сценарий' : 'Создать книгу'}
               </Button>
             </div>
           </div>

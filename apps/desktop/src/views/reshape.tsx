@@ -102,7 +102,7 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
       <GitBranch size={18} /><h3 className="grow">Альтернативная структура</h3>
       {s && <span className="muted num">About ${s.spent.toFixed(3)} of ${s.options.budgetUSD.toFixed(2)}</span>}
       <Button variant="ghost" icon={open ? <ChevronDown /> : <ChevronRight />} disabled={working} aria-expanded={open}
-        onClick={() => setOpen(!open)}>{open ? 'Close' : s ? 'Review alternative' : 'Explore a different structure'}</Button>
+        onClick={() => setOpen(!open)}>{open ? 'Закрыть' : s ? 'Review alternative' : 'Explore a different structure'}</Button>
     </div>
     <p className="muted">Попробуйте другой ход событий. Редактор может перемещать и удалять сцены, добавлять главы, менять точку зрения или финал в рамках замысла. Оригинал сохраняется до подтверждения.</p>
     {(open || running) && <>
@@ -148,7 +148,7 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
           {cut.into && <p className="muted">Перенести обязательства в {sceneTitle(cut.into)}</p>}
         </div>)}
         {plan.placements.map((m) => <div className="editor-proposal" key={m.scene}>
-          <strong>{p?.scenes.some((e) => e.id === m.scene) ? 'Move' : 'Add'} · {sceneTitle(m.scene)} {m.side} {sceneTitle(m.anchor)}</strong>
+          <strong>{p?.scenes.some((e) => e.id === m.scene) ? 'Move' : 'Добавить'} · {sceneTitle(m.scene)} {m.side} {sceneTitle(m.anchor)}</strong>
           {m.chapter && <p>Новая глава · {m.chapter}</p>}<p>{m.reason}</p>
         </div>)}
         {plan.people.map((c) => <p key={c.id}>Новый персонаж · <strong>{c.name}</strong> · {c.role} · {c.want}</p>)}

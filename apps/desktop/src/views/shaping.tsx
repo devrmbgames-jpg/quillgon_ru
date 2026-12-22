@@ -99,7 +99,7 @@ export function Shaping() {
             <textarea className="textarea" rows={3} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="Как девушка из скромного дома поняла, что имеет право мечтать." aria-label="О чём книга" />
             <div>
               <Button size="sm" icon={<Check />} disabled={about === premise} onClick={() => put('/intent', { intent: { premise: about } }).then(() => (refresh(), toast({ kind: 'success', message: 'Сохранено' })), fail('Не сохранено'))}>
-                Save
+                Сохранить
               </Button>
             </div>
           </div>
@@ -143,7 +143,7 @@ export function Shaping() {
             <div className="card-head">
               <h3 className="grow">Предложено: {SHAPES.find((s) => s.value === proposal.shape)?.label ?? proposal.shape}</h3>
               <Button size="sm" variant="ghost" icon={<X />} onClick={() => post('/life/shape/discard').then(() => setProposal(null), fail('Не удалось отклонить предложение'))}>
-                Discard
+                Отклонить
               </Button>
               <Button size="sm" variant="primary" icon={<Check />} onClick={() => run('accept', () => post('/life/shape/accept').then(refresh), 'Не удалось использовать эти главы')}>
                 Use these chapters
@@ -169,7 +169,7 @@ export function Shaping() {
 
         <div className="row" style={{ marginTop: 28 }}>
           <h3 className="section-title grow" style={{ margin: 0 }}>
-            Chapters
+            Главы
           </h3>
           {waitingOnYou > 0 && <Badge kind="warning">{plural(waitingOnYou, 'chapter')} waiting on you</Badge>}
         </div>
@@ -252,7 +252,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
     case 'gathering':
       return (
         <span className="tok you">
-          <b>{row.stories.length ? 'Needs more' : 'No stories yet'}</b>
+          <b>{row.stories.length ? 'Нужно дополнить' : 'Рассказов пока нет'}</b>
           <span className="tok-actions">
             <button className="link small" onClick={() => go('sessions')}>
               <Mic size={11} /> Talk about it
@@ -285,7 +285,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
         <span className="tok gw">
           <b>Написание</b>
           <button className="link small" onClick={open}>
-            Open
+            Открыть
           </button>
         </span>
       );
@@ -294,7 +294,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
         <span className="tok you">
           <b>Правки для проверки</b>
           <button className="link small" onClick={() => go('revision', row.id)}>
-            Review
+            Проверить
           </button>
         </span>
       );
@@ -307,7 +307,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
               Open draft
             </button>
             <button className="link small" onClick={() => onRun(() => post(`/life/chapters/${row.id}/approve`).then(refresh))}>
-              <Lock size={11} /> Approve
+              <Lock size={11} /> Утвердить
             </button>
           </span>
         </span>

@@ -45,7 +45,7 @@ export function ShareView() {
           </div>
           <div className="actions">
             <Button icon={<Download />} onClick={() => get('/export?format=md').then((x) => toast({ kind: 'success', message: 'Экспортировано', detail: x.file }), fail('Не удалось экспортировать книгу'))}>
-              Export
+              Экспорт
             </Button>
           </div>
         </div>
@@ -181,7 +181,7 @@ function Section({ icon, title, count, empty, children }: { icon: React.ReactNod
       <h3 className="section-title">
         {icon} {title} {count > 0 ? <Badge kind="warning">{count}</Badge> : <Badge kind="success">Готово</Badge>}
       </h3>
-      {count > 0 || title.startsWith('The people') ? <div className="list">{children}</div> : <p className="faint small">{empty}</p>}
+      {count > 0 || title.startsWith('Люди') ? <div className="list">{children}</div> : <p className="faint small">{empty}</p>}
     </section>
   );
 }
