@@ -42,7 +42,7 @@ export function NarratorSettings() {
   }, []);
 
   const reload = async () => {
-    if (dirty && !await confirm({ title: 'Отменить несохранённые правки?', body: 'Текст будет перечитан с диска.', confirm: 'Перечитать' })) return;
+    if (dirty && !await confirm({ title: 'Отменить несохранённые правки?', message: 'Текст будет перечитан с диска.', confirmLabel: 'Перечитать' })) return;
     setBusy(true);
     try { apply(await get<NarratorFile>('/narrator')); }
     catch (e) { setError((e as Error).message); }

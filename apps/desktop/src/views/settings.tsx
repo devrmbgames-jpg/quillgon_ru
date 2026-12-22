@@ -12,6 +12,7 @@ import { VoiceSettings } from './voice-settings';
 import { NarratorSettings } from './narrator-settings';
 import { useDraft } from '../hooks/use-draft';
 import { useUnsavedChanges } from '../lib/unsaved';
+import { useConfirm } from '../components/confirm';
 import { BASE_MODELS, CODEX_MODELS, DEFAULT_AGENT_EFFORT, DEFAULT_AGENT_TIERS, HYBRID_E, modelForTier, bookLanguage } from '@quillgon/core/schemas';
 
 const TABS = [
@@ -56,7 +57,7 @@ export function SettingsView({ tab }: { tab?: string }) {
             {current === 'writing' && <WritingSettings key={p.dir} />}
             {current === 'style' && <StyleSettings />}
             {current === 'voice' && <VoiceSettings />}
-            {current === 'prompts' && <PromptSettings />}
+            {current === 'prompts' && <PromptSettings key={p.dir + ':' + p.branches.current} />}
             {current === 'appearance' && <Appearance />}
           </div>
         </div>
@@ -225,12 +226,13 @@ function BookSettings() {
 }
 
 const TIERS = ['frontier', 'mid', 'small', 'reader'] as const;
-const AGENTS = ['interviewer', 'planner', 'writer', 'editor', 'reviser', 'extractor', 'humaniser', 'judge', 'critic', 'reader', 'continuity'] as const;
+const AGENTS = ['muse', 'interviewer', 'planner', 'writer', 'editor', 'reviser', 'extractor', 'humaniser', 'judge', 'critic', 'reader', 'continuity', 'scribe', 'ghostwriter', 'interviewee'] as const;
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 const AGENT_LABEL_RU: Record<(typeof AGENTS)[number], string> = {
-  interviewer: 'Интервьюер', planner: 'Планировщик', writer: 'Писатель', editor: 'Редактор',
+  muse: 'Генератор идей', interviewer: 'Интервьюер', planner: 'Планировщик', writer: 'Писатель', editor: 'Редактор',
   reviser: 'Переработка', extractor: 'Извлечение фактов', humaniser: 'Литературная правка',
   judge: 'Судья', critic: 'Критик', reader: 'Читатель', continuity: 'Проверка канона',
+  scribe: 'Обработка диктовки', ghostwriter: 'Помощник по мемуарам', interviewee: 'Тестовый собеседник',
 };
 const EFFORT_LABEL_RU: Record<(typeof EFFORTS)[number], string> = { low: 'Низкая', medium: 'Средняя', high: 'Высокая', xhigh: 'Очень высокая', max: 'Максимальная' };
 
@@ -379,7 +381,7 @@ function ModelSettings() {
           <>
             <div className="section-title">Модели и глубина рассуждений по агентам</div>
             <div className="grid-3">
-              {AGENTS.filter((a) => p?.film ? ['planner', 'writer', 'reader', 'reviser', 'judge'].includes(a) : a !== 'editor' || !p?.life).map((a) => (
+              {AGENTS.filter((a) => p?.film ? ['planner', 'writer', 'reader', 'reviser', 'judge'].includes(a) : p?.life ? a !== 'editor' : a !== 'ghostwriter' && a !== 'interviewee').map((a) => (
                 <Field key={a} label={`${AGENT_LABEL_RU[a]} (${a})`}>
                   <div className="row">
                     <select className="select" aria-label={`${AGENT_LABEL_RU[a]}: группа модели`} value={b.agents[a] ?? DEFAULT_AGENT_TIERS[a]} onChange={(e) => setB({ ...b, agents: { ...b.agents, [a]: e.target.value as never } })}>
@@ -480,44 +482,78 @@ function ModelSettings() {
 }
 
 function PromptSettings() {
-  const save = useSaver();
-  const [prompts, setPrompts] = useState<{ name: string; text: string; builtin: string; overridden: boolean }[]>([]);
+  const { project: p, go, toast, markSaved, refresh } = useApp();
+  const confirm = useConfirm();
+  type Prompt = { name: string; text: string; builtin: string; overridden: boolean };
+  const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [sel, setSel] = useState('writer');
   const [text, setText] = useState('');
-  const load = () =>
-    get('/prompts').then((ps) => {
-      setPrompts(ps);
-      setText(ps.find((x: { name: string }) => x.name === sel)?.text ?? '');
-    });
-  useEffect(() => {
-    load();
-  }, []);
-  useEffect(() => setText(prompts.find((x) => x.name === sel)?.text ?? ''), [sel]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const cur = prompts.find((x) => x.name === sel);
+  const dirty = !!cur && text !== cur.text;
+  useUnsavedChanges(dirty || busy, 'промпты агентов');
+
+  const load = async (name: string) => {
+    const ps = await get<Prompt[]>('/prompts');
+    const chosen = ps.find((x) => x.name === name) ?? ps[0];
+    setPrompts(ps);
+    setSel(chosen?.name ?? 'writer');
+    setText(chosen?.text ?? '');
+    setError('');
+  };
+  useEffect(() => {
+    let cancelled = false;
+    get<Prompt[]>('/prompts').then((ps) => {
+      if (cancelled) return;
+      const chosen = ps.find((x) => x.name === 'writer') ?? ps[0];
+      setPrompts(ps);
+      setSel(chosen?.name ?? 'writer');
+      setText(chosen?.text ?? '');
+    }).catch((e: Error) => { if (!cancelled) setError(e.message); });
+    return () => { cancelled = true; };
+  }, []);
+  const select = async (name: string) => {
+    if (name === sel) return;
+    if (dirty && !await confirm({ title: 'Отменить правки промпта?', message: 'Несохранённые изменения текущего промпта будут потеряны.', confirmLabel: 'Переключиться' })) return;
+    setSel(name);
+    setText(prompts.find((x) => x.name === name)?.text ?? '');
+    setError('');
+  };
+  const save = async (reset = false) => {
+    if (!cur) return;
+    if (reset && !await confirm({ title: 'Восстановить встроенный промпт?', message: 'Пользовательский файл этого агента будет удалён, снова будет использоваться встроенный промпт.', confirmLabel: 'Восстановить' })) return;
+    setBusy(true);
+    try {
+      await put(`/prompts/${sel}`, reset ? { reset: true } : { text });
+      await load(sel);
+      markSaved();
+      toast({ kind: 'success', message: reset ? 'Встроенный промпт восстановлен' : 'Промпт сохранён' });
+      void refresh();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const label = (x: Prompt) => /^<!-- quillgon-agent: ([^.\r\n]+)\./.exec(x.builtin)?.[1] ?? x.name;
   return (
     <div className="card stack">
       <div className="row">
         <h3 className="grow">Промпты агентов</h3>
-        <select className="select" style={{ width: 180 }} value={sel} onChange={(e) => setSel(e.target.value)}>
+        <select className="select" aria-label="Агент" style={{ maxWidth: '60%', width: 320 }} value={sel} disabled={busy || !prompts.length} onChange={(e) => void select(e.target.value)}>
           {prompts.map((x) => (
             <option key={x.name} value={x.name}>
-              {x.name}
-              {x.overridden ? ' (edited)' : ''}
+              {label(x)}{x.overridden ? ' — изменён' : ''}
             </option>
           ))}
         </select>
       </div>
-      <p className="muted">Обычный Markdown. Правки сохраняются в prompts/{sel}.md в папке книги и используются вместо встроенного промпта. Замысел и обязательные правила добавляются всегда.</p>
-      <textarea className="textarea prompt-editor" value={text} onChange={(e) => setText(e.target.value)} />
+      <p className="muted">В начале каждого промпта есть русский комментарий о назначении агента. Эти служебные комментарии не отправляются модели. Правки сохраняются в prompts/{sel}.md в папке книги и заменяют встроенный промпт. Замысел и обязательные правила добавляются отдельно.</p>
+      {p?.book.kind === 'novel' && <div><Button icon={<ScrollText />} onClick={() => go('settings', 'narrator')}>Редактировать общий профиль рассказчика</Button></div>}
+      {error && <p role="alert" className="muted">{error}</p>}
+      <textarea className="textarea prompt-editor" aria-label="Текст промпта" value={text} disabled={busy || !cur} onChange={(e) => setText(e.target.value)} />
       <div className="btn-row">
-        <Button variant="primary" icon={<Check />} onClick={() => save(() => put(`/prompts/${sel}`, { text }).then(load), 'Промпт сохранён')}>
-          Сохранить промпт
-        </Button>
-        {cur?.overridden && (
-          <Button variant="ghost" icon={<RotateCcw />} onClick={() => save(() => put(`/prompts/${sel}`, { reset: true }).then(load), 'Восстановить встроенный')}>
-            Восстановить встроенный
-          </Button>
-        )}
+        <Button variant="primary" icon={<Check />} onClick={() => void save()} disabled={busy || !dirty}>Сохранить промпт</Button>
+        {cur?.overridden && <Button variant="ghost" icon={<RotateCcw />} onClick={() => void save(true)} disabled={busy}>Восстановить встроенный</Button>}
+        {!prompts.length && <Button icon={<RotateCcw />} disabled={busy} onClick={() => { setBusy(true); void load(sel).catch((e: Error) => setError(e.message)).finally(() => setBusy(false)); }}>Загрузить промпты</Button>}
       </div>
     </div>
   );

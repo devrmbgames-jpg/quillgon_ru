@@ -363,3 +363,21 @@ describe('server jobs', () => {
     expect((await job('/api/quality/reader', { mode: 'outline' })).mode).toBe('outline');
   });
 });
+
+
+describe('narrator profile API', () => {
+  it('creates, saves, activates and disables narrator.md, rejecting stale edits', async () => {
+    const initial = await api('GET', '/api/narrator');
+    const text = '# Рассказчик\n\nТестовая перспектива.';
+    const saved = await api('PUT', '/api/narrator', { dir: initial.dir, branch: initial.branch, text, enabled: true, expectedText: initial.text, expectedEnabled: initial.enabled });
+    expect(saved).toMatchObject({ text, enabled: true, maxChars: 8000 });
+    expect(fs.readFileSync(path.join(initial.dir, 'narrator.md'), 'utf8')).toBe(text);
+    expect((await api('GET', '/api/project')).book.narration.narrator_profile).toBe('narrator.md');
+    await expect(api('PUT', '/api/narrator', { dir: initial.dir, branch: initial.branch, text: 'stale', enabled: false, expectedText: initial.text, expectedEnabled: initial.enabled })).rejects.toMatchObject({ status: 409 });
+    await expect(api('PUT', '/api/narrator', { dir: initial.dir, branch: initial.branch, text: 'x'.repeat(8001), enabled: true, expectedText: text, expectedEnabled: true })).rejects.toMatchObject({ status: 400 });
+    const disabled = await api('PUT', '/api/narrator', { dir: initial.dir, branch: initial.branch, text, enabled: false, expectedText: text, expectedEnabled: true });
+    expect(disabled.enabled).toBe(false);
+    expect((await api('GET', '/api/project')).book.narration?.narrator_profile).toBeUndefined();
+    expect(fs.readFileSync(path.join(initial.dir, 'narrator.md'), 'utf8')).toBe(text);
+  });
+});

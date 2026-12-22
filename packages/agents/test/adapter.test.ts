@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { Book } from '@quillgon/core';
+import { AgentName, RETIRED_AGENTS, Book } from '@quillgon/core';
+import { builtinPrompt, loadPrompt, FILM_AGENTS, stripPromptNotes } from '../src/agents/define.js';
+import { bookSystem } from '../src/adapter/language.js';
 import { extractJson, ModelAdapter, RecordReplayBackend, SchemaFailure, strictify, undash, undashAll, type Backend, type RawRequest, type UsageRecord } from '../src/index.js';
 
 const book = Book.parse({ title: 'T' });
@@ -125,5 +127,42 @@ describe('Russian language and narrator contract', () => {
     expect(b.requests[0].system).toContain('JSON Schema');
     expect(await a.completeText({ agent: 'writer.write', tier: 'frontier', system, messages: [] })).toBe(prose);
     expect(b.requests[1].system).toContain('Рассказчик ненадёжен');
+  });
+});
+
+
+describe('author documentation and narrator profile', () => {
+  it('documents every active agent in Russian without sending the comment to the model', () => {
+    const names = AgentName.options.filter((name) => !RETIRED_AGENTS.includes(name));
+    for (const [name, film] of [...names.map((name) => [name, false] as const), ...FILM_AGENTS.map((name) => [name, true] as const)]) {
+      const raw = builtinPrompt(name, film);
+      expect(raw).toMatch(/^<!-- quillgon-agent: [^\n]*[А-Яа-яЁё]/);
+      expect(bookSystem(raw, book)).toBe(stripPromptNotes(raw));
+      expect(stripPromptNotes(raw)).not.toContain('quillgon-agent:');
+    }
+    expect(stripPromptNotes('<!-- ordinary comment -->\nText')).toBe('<!-- ordinary comment -->\nText');
+  });
+  it('adds help to an older custom prompt without changing its instructions', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quillgon-prompt-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'prompts'));
+      fs.writeFileSync(path.join(dir, 'prompts', 'writer.md'), 'My exact custom instructions.\n');
+      const loaded = loadPrompt('writer', dir);
+      expect(loaded).toMatch(/^<!-- quillgon-agent:/);
+      expect(bookSystem(loaded, book)).toBe('My exact custom instructions.\n');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('reads the enabled narrator file again after an author edit', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quillgon-narrator-'));
+    try {
+      const b = Book.parse({ title: 'Роман', narration: { narrator_profile: 'narrator.md' } });
+      fs.writeFileSync(path.join(dir, 'narrator.md'), 'Первая перспектива.');
+      expect(bookSystem('Writer', b, dir)).toContain('Первая перспектива.');
+      fs.writeFileSync(path.join(dir, 'narrator.md'), 'Другая перспектива.');
+      expect(bookSystem('Writer', b, dir)).toContain('Другая перспектива.');
+      expect(bookSystem('Writer', b, dir)).not.toContain('Первая перспектива.');
+      const off = Book.parse({ ...b, narration: {} });
+      expect(bookSystem('Writer', off, dir)).not.toContain('Другая перспектива.');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
