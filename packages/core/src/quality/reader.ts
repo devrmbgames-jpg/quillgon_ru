@@ -128,7 +128,11 @@ export async function runReader(
       log: recent,
       earlier,
       mode,
-      fairness_question: reveals.length ? `This scene revealed: ${reveals.join('; ')}. Looking back at everything you read before it, how earned did that feel? 1 = out of nowhere, 5 = surprising but inevitable.` : null,
+      // In a novel do not disclose the planned reveal or even signal which scene has one.
+      // A stale card may claim a revelation that the actual pages never make.
+      fairness_question: p.book.kind === 'novel'
+        ? (i > 0 ? 'If you noticed an actual revelation or payoff in these pages, how earned did it feel in hindsight? 1 = out of nowhere, 5 = surprising but inevitable. Judge only what you have read. If you noticed none, return fairness: null.' : null)
+        : reveals.length ? `This scene revealed: ${reveals.join('; ')}. Looking back at everything you read before it, how earned did that feel? 1 = out of nowhere, 5 = surprising but inevitable.` : null,
     });
     log.push({ ...out, scene: sid });
   }

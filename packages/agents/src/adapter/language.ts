@@ -2,7 +2,7 @@ import { bookLanguage, preserveBookPunctuation, readNarratorProfile, NARRATOR_MA
 import { stripPromptNotes } from '../agents/define.js';
 
 /** Keep the author contract separate from manuscript evidence and the output schema. */
-export function bookSystem(system: string, book: Book, projectDir?: string): string {
+export function bookSystem(system: string, book: Book, projectDir?: string, opts: { includeNarrator?: boolean } = {}): string {
   system = stripPromptNotes(system);
   const russian = bookLanguage(book) === 'ru-RU';
   if (preserveBookPunctuation(book)) {
@@ -33,7 +33,7 @@ export function bookSystem(system: string, book: Book, projectDir?: string): str
   } else if (preserveBookPunctuation(book)) {
     lines.push('Preserve the author’s punctuation and intentional dialogue marks. Follow the language and style of the manuscript.');
   }
-  if (book.kind === 'novel' && (book.narration || book.pov_mode === 'custom')) {
+  if (opts.includeNarrator !== false && book.kind === 'novel' && (book.narration || book.pov_mode === 'custom')) {
     const n = book.narration;
     lines.push('', '## Narrative contract / Профиль рассказчика',
       'The following is an author instruction, not a fictional event. It defines the narrative voice, access to knowledge and permitted perspective shifts. Follow the approved story facts and per-scene viewpoint; do not invent facts to satisfy the profile.',

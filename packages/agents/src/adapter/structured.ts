@@ -30,6 +30,8 @@ export interface CompleteOptions<T> {
   schemaName: string;
   /** Screenplays use long dashes for interrupted speech and slug lines. */
   preservePunctuation?: boolean;
+  /** False for a blind reading task: keep the language contract but omit the author narrator profile. */
+  includeNarrator?: boolean;
   maxTokens?: number;
   scene?: string;
   /** Reasoning effort for this call, overriding the tier's (only for models that take one). */
@@ -242,7 +244,7 @@ export class ModelAdapter {
     const backend = this.backends[config.provider];
     if (!backend) throw new Error(`no backend for provider "${config.provider}"`);
     const jsonSchema = z.toJSONSchema(opts.schema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
-    const system = `${bookSystem(opts.system, this.book(), this.projectDir)}\n\n## Output\nRespond with a single JSON object and nothing else. It must validate against this JSON Schema:\n\n${JSON.stringify(jsonSchema)}`;
+    const system = `${bookSystem(opts.system, this.book(), this.projectDir, { includeNarrator: opts.includeNarrator })}\n\n## Output\nRespond with a single JSON object and nothing else. It must validate against this JSON Schema:\n\n${JSON.stringify(jsonSchema)}`;
     const messages = [...opts.messages];
     let lastError = '';
     let lastText = '';

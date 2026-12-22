@@ -39,6 +39,8 @@ export class ModelSuite implements AgentSuite {
     const book = this.ctx.book();
     // Planning agents see the author's notes and kept ideas; agents that write or check prose do not.
     const notes = PLANS.has(name);
+    // A first reader must discover the story from the supplied pages, not its author contract.
+    if (book.kind === 'novel' && name === 'reader') return loadPrompt(name, this.ctx.projectDir);
     if (book.kind === 'screenplay') {
       return [loadPrompt(name, this.ctx.projectDir, true), intentBlock(this.ctx.intent(), book, { notes })].join('\n\n');
     }
@@ -83,6 +85,7 @@ export class ModelSuite implements AgentSuite {
       tier: routed ?? def.tier ?? DEFAULT_AGENT_TIERS[def.name],
       effort: book.efforts?.[def.name] ?? (routed ? undefined : def.effort) ?? DEFAULT_AGENT_EFFORT[def.name],
       system: system ?? this.system(def.name),
+      includeNarrator: !(book.kind === 'novel' && def.name === 'reader'),
       messages: [{ role: 'user', content: [def.render(parsed), context].filter(Boolean).join('\n\n') }],
       schema: def.output,
       schemaName: `${def.name}.${def.task}`,

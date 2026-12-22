@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { authorPlanningContext, Book, Intent, mapLimit, pickSamples, runStylePasses, tail, withoutOrnament, writerContext, type SpanEdit } from '@quillgon/core';
+import { authorPlanningContext, Book, Intent, runReader, sceneOrder, mapLimit, pickSamples, runStylePasses, tail, withoutOrnament, writerContext, type SpanEdit } from '@quillgon/core';
 import { ModelAdapter, ModelSuite, ScriptedSuite, parseWriterText, proseStream, QUESTIONS_MARKER, type Backend, type RawRequest, type UsageRecord } from '../src/index.js';
 import { fixtureEngine, fixtureExtractor } from './helpers.js';
 
@@ -299,5 +301,60 @@ describe('authored character context', () => {
     await suite.write(writerContext(store.project, 's03', null));
     expect(b.requests[3].messages[0].content).not.toContain('AUTHOR PROFILE MARKER');
     expect(authorPlanningContext(store.project)).toBe('');
+  });
+});
+
+
+describe('blind novel reader context', () => {
+  const reaction = { believes: 'A traveler waits.', expects: 'A visitor.', confusions: [], resolved_confusions: [], engagement: 3, predictions: [], fairness: null };
+
+  it('omits the author intent and narrator from the reader and verdict, but retains them for writing', async () => {
+    const { store, dir } = await fixtureEngine();
+    const book = Book.parse({ ...store.book, kind: 'novel', language: 'ru-RU', pov_mode: 'custom',
+      narration: { ...store.book.narration, narrator_profile: 'narrator.md', distance: 'custom', allow_pov_switch: 'custom' } });
+    store.saveBook(book);
+    fs.writeFileSync(path.join(dir, 'narrator.md'), 'NARRATOR PRIVATE MARKER', 'utf8');
+    const intent = Intent.parse({ ...store.project.intent, premise: 'PRIVATE PREMISE MARKER', ending_type: 'PRIVATE ENDING MARKER',
+      hard_rules: ['PRIVATE AUTHOR RULE MARKER'], notes: 'PRIVATE PLAN MARKER' });
+    store.saveIntent(intent);
+    const b = backend((req) => req.schemaName === 'reader.read' ? JSON.stringify(reaction)
+      : req.schemaName === 'reader.verdict' ? JSON.stringify({ ending: 'Works', strongest: 'Opening', weakest: 'Middle', grade: 5 })
+      : 'The traveler waited.');
+    const suite = new ModelSuite(new ModelAdapter({ openai: b }, () => store.book, undefined, { projectDir: dir }),
+      { book: () => store.book, intent: () => store.project.intent, projectDir: dir, project: () => store.project });
+    await suite.read({ scene: 's03', scene_number: 1, prose: 'VISIBLE PAGE MARKER', log: [], earlier: null, mode: 'prose', fairness_question: null });
+    await suite.verdict!({ title: 'Novel', manuscript: 'VISIBLE MANUSCRIPT MARKER', words: 3 });
+    for (const req of b.requests) {
+      const prompt = req.system + '\n' + req.messages.map((m) => m.content).join('\n');
+      expect(prompt).not.toContain('PRIVATE PREMISE MARKER');
+      expect(prompt).not.toContain('PRIVATE ENDING MARKER');
+      expect(prompt).not.toContain('PRIVATE AUTHOR RULE MARKER');
+      expect(prompt).not.toContain('PRIVATE PLAN MARKER');
+      expect(prompt).not.toContain('NARRATOR PRIVATE MARKER');
+      expect(req.system).toContain('Язык и орфография');
+    }
+    expect(b.requests[0].messages[0].content).toContain('VISIBLE PAGE MARKER');
+    expect(b.requests[1].messages[0].content).toContain('VISIBLE MANUSCRIPT MARKER');
+    await suite.write(writerContext(store.project, 's03', null));
+    expect(b.requests[2].system).toContain('PRIVATE ENDING MARKER');
+    expect(b.requests[2].system).toContain('NARRATOR PRIVATE MARKER');
+  });
+
+  it('does not tell the reader what a stale scene card plans to reveal', async () => {
+    const questions: (string | null)[] = [];
+    const { store, agents } = await fixtureEngine({
+      read: async (i) => { questions.push(i.fairness_question); return reaction; },
+    });
+    const order = sceneOrder(store.project).filter((id) => store.scene(id).prose);
+    expect(order.length).toBeGreaterThan(1);
+    const secret = { id: 'hidden-reader-test', statement: 'UNWRITTEN REVELATION MARKER', private_until_revealed: true };
+    store.saveFactGlossary({ facts: [...store.project.factGlossary.facts, secret] });
+    const card = store.scene(order[1]).card;
+    store.saveCard({ ...card, reveals: [...card.reveals, secret.id] });
+    await runReader(store, agents);
+    expect(questions[0]).toBeNull();
+    expect(questions[1]).toContain('If you noticed an actual revelation');
+    expect(questions.slice(1).every((q) => q === questions[1])).toBe(true);
+    expect(questions.join(' ')).not.toContain(secret.statement);
   });
 });
