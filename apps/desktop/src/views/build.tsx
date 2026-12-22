@@ -25,7 +25,7 @@ interface PipelineState {
 export function Build({ step }: { step?: string }) {
   const { project: p, go, jobs, fail } = useApp();
   const [state, setState] = useState<PipelineState | null>(null);
-  const load = () => get<PipelineState>('/pipeline').then(setState, fail('Could not load your story plan'));
+  const load = () => get<PipelineState>('/pipeline').then(setState, fail('Не удалось загрузить план сюжета'));
   useEffect(() => {
     load();
   }, [p?.book.stage, p?.plotPoints.length, p?.structure]);
@@ -39,8 +39,8 @@ export function Build({ step }: { step?: string }) {
       <div className={cx('page-inner', current === 'idea' && 'wide')}>
         <div className="page-head">
           <div>
-            <span className="eyebrow">FROM AN IDEA TO A MANUSCRIPT</span><h1>Story planning</h1>
-            <p className="sub">Find your premise, shape the story, and bring each scene to life.</p>
+            <span className="eyebrow">ОТ ИДЕИ ДО РУКОПИСИ</span><h1>Планирование сюжета</h1>
+            <p className="sub">Найдите замысел, выстройте историю и оживите каждую сцену.</p>
           </div>
         </div>
         <Stepper stage={stage} current={current} onPick={(id) => go('build', id)} />
@@ -87,7 +87,7 @@ function IntentStep({ state, reload, job: _job }: { state: PipelineState | null;
   const ask = async (withAnswers: boolean) => {
     setBusy(true);
     try {
-      const r = await run<InterviewState>('/pipeline/interview', { premise, answers: withAnswers ? iv!.questions.map((q, i) => ({ question: q, answer: answers[i] ?? '' })) : [] }, 'Interview');
+      const r = await run<InterviewState>('/pipeline/interview', { premise, answers: withAnswers ? iv!.questions.map((q, i) => ({ question: q, answer: answers[i] ?? '' })) : [] }, 'Интервью');
       if (r.intent) setDraft({ ...p!.intent, ...r.intent } as Intent);
       reload();
     } finally {
@@ -98,10 +98,10 @@ function IntentStep({ state, reload, job: _job }: { state: PipelineState | null;
     try {
       await post('/pipeline/approve-intent', { intent: draft });
     } catch (e) {
-      toast({ kind: 'error', message: 'Book brief not saved', detail: (e as Error).message });
+      toast({ kind: 'error', message: 'Замысел не сохранён', detail: (e as Error).message });
       return;
     }
-    toast({ kind: 'success', message: 'Book brief approved', detail: 'Quillgon keeps to it, and to your “Never do” list, in everything it plans and writes.' });
+    toast({ kind: 'success', message: 'Замысел утверждён', detail: 'Quillgon учитывает замысел и ваши запреты при планировании и написании.' });
     await refresh();
     go('build', 'plot-points');
   };
@@ -110,10 +110,10 @@ function IntentStep({ state, reload, job: _job }: { state: PipelineState | null;
     <div className="stack lg">
       <div className="card">
         <div className="card-head">
-          <h3>What is your book?</h3>
+          <h3>О чём ваша книга?</h3>
         </div>
-        <Field label="Premise" hint="A paragraph is plenty. Name the people and the central question.">
-          <textarea className="textarea prose" rows={5} value={premise} onChange={(e) => setPremise(e.target.value)} placeholder="Cornwall, 1926. Mara Penrose comes home to bury her father, the harbourmaster, who drowned on a flat-calm night. His tide ledger records a storm that never came…" />
+        <Field label="Замысел" hint="Достаточно одного абзаца. Назовите героев и главный вопрос.">
+          <textarea className="textarea prose" rows={5} value={premise} onChange={(e) => setPremise(e.target.value)} placeholder="Корнуолл, 1926 год. Мара Пенроуз возвращается домой, чтобы похоронить отца, смотрителя гавани, утонувшего в безветренную ночь. В его журнале приливов записан шторм, которого не было…" />
         </Field>
         {!iv?.questions.length && !draft && (
           <div className="btn-row" style={{ marginTop: 16 }}>
@@ -123,13 +123,13 @@ function IntentStep({ state, reload, job: _job }: { state: PipelineState | null;
           </div>
         )}
       </div>
-      {working && <Working job={running} fallback="Thinking about what to ask" />}
+      {working && <Working job={running} fallback="Подготовка вопросов" />}
       <StepError path="/pipeline/interview" hidden={working} retry={() => ask(!!iv?.questions?.length && !draft)} />
       {iv?.questions.length && !draft ? (
         <div className="card">
           <div className="card-head">
-            <h3>A few questions</h3>
-            <span className="muted">Only what your premise doesn’t already answer.</span>
+            <h3>Несколько вопросов</h3>
+            <span className="muted">Только то, что ещё не определено в замысле.</span>
           </div>
           <div className="stack lg">
             {iv.questions.map((q, i) => (
@@ -148,26 +148,26 @@ function IntentStep({ state, reload, job: _job }: { state: PipelineState | null;
       {draft && (
         <div className="card">
           <div className="card-head">
-            <h3>Book brief</h3>
-            {p!.intent.approved && <Badge kind="success" icon={<Check />}>Approved</Badge>}
+            <h3>Замысел книги</h3>
+            {p!.intent.approved && <Badge kind="success" icon={<Check />}>Утверждено</Badge>}
           </div>
           <div className="stack lg">
-            <Field label="Premise">
+            <Field label="Замысел">
               <textarea className="textarea prose" rows={4} value={draft.premise} onChange={(e) => setDraft({ ...draft, premise: e.target.value })} />
             </Field>
             <div className="grid-2">
-              <Field label="Tone">
+              <Field label="Тон">
                 <textarea className="textarea" rows={2} value={draft.tone} onChange={(e) => setDraft({ ...draft, tone: e.target.value })} />
               </Field>
-              <Field label="Ending">
+              <Field label="Финал">
                 <textarea className="textarea" rows={2} value={draft.ending_type} onChange={(e) => setDraft({ ...draft, ending_type: e.target.value })} />
               </Field>
             </div>
-            <Field label="Themes">
-              <ListEditor items={draft.themes} onChange={(themes) => setDraft({ ...draft, themes })} numbered={false} placeholder="Add theme" />
+            <Field label="Темы">
+              <ListEditor items={draft.themes} onChange={(themes) => setDraft({ ...draft, themes })} numbered={false} placeholder="Добавить тему" />
             </Field>
-            <Field label="Never do" hint="Things the book must never do. Quillgon is reminded of these every time it plans or writes.">
-              <ListEditor items={draft.hard_rules} onChange={(hard_rules) => setDraft({ ...draft, hard_rules })} numbered={false} placeholder="Add something it must never do" />
+            <Field label="Запреты" hint="То, чего в книге быть не должно. Quillgon учитывает эти правила при каждом планировании и написании.">
+              <ListEditor items={draft.hard_rules} onChange={(hard_rules) => setDraft({ ...draft, hard_rules })} numbered={false} placeholder="Добавить запрет" />
             </Field>
           </div>
           <div className="btn-row" style={{ marginTop: 20 }}>
@@ -207,7 +207,7 @@ function PlotPointsStep({ reload, job: _job }: { reload: () => void; job: any })
   const propose = async () => {
     setBusy(true);
     try {
-      const r = await run<{ created: string[]; needs_decision: string[] }>('/pipeline/propose-plot-points', {}, 'Turning points');
+      const r = await run<{ created: string[]; needs_decision: string[] }>('/pipeline/propose-plot-points', {}, 'Поворотные моменты');
       setQuestions(r.needs_decision);
     } finally {
       setBusy(false);
@@ -224,14 +224,14 @@ function PlotPointsStep({ reload, job: _job }: { reload: () => void; job: any })
     <div className="stack lg">
       <div className="card">
         <div className="card-head">
-          <h3>Pin what must happen</h3>
-          <span className="muted">Fixed events. Quillgon plans around them and never moves them.</span>
+          <h3>Зафиксировать обязательные события</h3>
+          <span className="muted">Неизменяемые события. Quillgon строит сюжет вокруг них.</span>
         </div>
         <div className="row" style={{ alignItems: 'flex-end' }}>
-          <Field label="Event">
-            <input className="input" style={{ width: 520, maxWidth: '100%' }} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Jory confesses he wrote the storm into the ledger" onKeyDown={(e) => e.key === 'Enter' && pin()} />
+          <Field label="Событие">
+            <input className="input" style={{ width: 520, maxWidth: '100%' }} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Джори признаётся, что сам записал шторм в журнал" onKeyDown={(e) => e.key === 'Enter' && pin()} />
           </Field>
-          <Field label="Act">
+          <Field label="Акт">
             <select className="select" value={act} onChange={(e) => setAct(Number(e.target.value))} style={{ width: 90 }}>
               {[1, 2, 3, 4].map((n) => (
                 <option key={n}>{n}</option>
@@ -246,7 +246,7 @@ function PlotPointsStep({ reload, job: _job }: { reload: () => void; job: any })
           <div className="list" style={{ marginTop: 16 }}>
             {byAct(pinned).map((pp) => (
               <div key={pp.id} className="list-item" style={{ cursor: 'default' }}>
-                <Badge kind={pp.locked ? 'accent' : 'outline'}>Act {pp.position.act ?? '?'}</Badge>
+                <Badge kind={pp.locked ? 'accent' : 'outline'}>Акт {pp.position.act ?? '?'}</Badge>
                 <span className="grow">
                   <div className="primary-text" style={{ fontWeight: 400, whiteSpace: 'normal' }}>{pp.description}</div>
                 </span>
@@ -256,13 +256,13 @@ function PlotPointsStep({ reload, job: _job }: { reload: () => void; job: any })
           </div>
         )}
       </div>
-      {working && <Working job={running} fallback="Working out the turning points" />}
+      {working && <Working job={running} fallback="Разработка поворотных моментов" />}
       <StepError path="/pipeline/propose-plot-points" hidden={working} retry={propose} />
       {questions.length > 0 && (
         <div className="card stack">
           <div className="card-head">
-            <h3>Questions for you</h3>
-            <span className="muted">Quillgon made its best guess on each of these. Change the turning points below if it guessed wrong.</span>
+            <h3>Вопросы к вам</h3>
+            <span className="muted">Quillgon предложил наиболее подходящие варианты. Исправьте поворотные моменты, если они не соответствуют замыслу.</span>
           </div>
           <ul className="plain-list">
             {questions.map((q, i) => (
@@ -270,15 +270,15 @@ function PlotPointsStep({ reload, job: _job }: { reload: () => void; job: any })
             ))}
           </ul>
           <div className="btn-row">
-            <Button size="sm" variant="ghost" onClick={() => setQuestions([])}>Got it</Button>
+            <Button size="sm" variant="ghost" onClick={() => setQuestions([])}>Понятно</Button>
           </div>
         </div>
       )}
       {proposed.length > 0 ? (
         <div className="card">
           <div className="card-head">
-            <h3>Proposed turning points</h3>
-            <span className="muted">Accept, edit or reject each one.</span>
+            <h3>Предложенные поворотные моменты</h3>
+            <span className="muted">Примите, измените или отклоните каждый.</span>
           </div>
           <div className="stack">
             {byAct(proposed).map((pp) => (
@@ -313,7 +313,7 @@ function ProposedPoint({ pp }: { pp: { id: string; title: string; description: s
   const [text, setText] = useState(pp.description);
   return (
     <div className="row" style={{ alignItems: 'flex-start', padding: '10px 4px', borderBottom: '1px solid var(--border)' }}>
-      <Badge kind="outline">Act {pp.position.act ?? '?'}</Badge>
+      <Badge kind="outline">Акт {pp.position.act ?? '?'}</Badge>
       <div className="grow">
         {pp.title && <div style={{ fontWeight: 600 }}>{pp.title}</div>}
         {edit ? <textarea className="textarea" value={text} onChange={(e) => setText(e.target.value)} rows={2} /> : <div className="muted" style={{ lineHeight: 1.5 }}>{pp.description}</div>}
@@ -321,8 +321,8 @@ function ProposedPoint({ pp }: { pp: { id: string; title: string; description: s
       <Button size="sm" variant="success" icon={<Check />} onClick={() => post('/pipeline/accept-plot-point', { id: pp.id, edits: edit ? { description: text } : {} }).then(refresh)}>
         Accept
       </Button>
-      {!edit && <Button size="sm" variant="ghost" iconOnly icon={<Pencil />} tip="Edit" onClick={() => setEdit(true)} />}
-      <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Reject" onClick={() => post('/pipeline/reject-plot-point', { id: pp.id }).then(refresh)} />
+      {!edit && <Button size="sm" variant="ghost" iconOnly icon={<Pencil />} tip="Изменить" onClick={() => setEdit(true)} />}
+      <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Отклонить" onClick={() => post('/pipeline/reject-plot-point', { id: pp.id }).then(refresh)} />
     </div>
   );
 }
@@ -342,7 +342,7 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
   const critique = async () => {
     setJudging(true);
     try {
-      await run('/pipeline/critique-structures', {}, 'Plan check');
+      await run('/pipeline/critique-structures', {}, 'Проверка плана');
       reload();
     } finally {
       setJudging(false);
@@ -351,7 +351,7 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
   const propose = async (more = false) => {
     setBusy(true);
     try {
-      await run('/pipeline/propose-structures', { more }, 'Structures');
+      await run('/pipeline/propose-structures', { more }, 'Варианты структуры');
       reload();
     } finally {
       setBusy(false);
@@ -370,8 +370,8 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
   const pick = async (i: number) => {
     setPicking(i);
     try {
-      await run('/pipeline/pick-structure', { index: i }, 'Choosing the structure');
-      toast({ kind: 'success', message: `Structure chosen: ${alts[i].label}`, detail: 'Next: plan the scenes, chapter by chapter.' });
+      await run('/pipeline/pick-structure', { index: i }, 'Выбор структуры');
+      toast({ kind: 'success', message: `Structure chosen: ${alts[i].label}`, detail: 'Далее: спланируйте сцены по главам.' });
       await afterPick();
     } finally {
       setPicking(null);
@@ -381,7 +381,7 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
     return (
       <div className="card">
         <div className="card-head">
-          <h3>Structure chosen</h3>
+          <h3>Структура выбрана</h3>
         </div>
         <p className="muted" style={{ marginBottom: 12 }}>
           {plural(p!.structure.acts.length, 'act')}, {plural(p!.structure.acts.flatMap((a) => a.chapters).length, 'chapter')}. You can change the order of scenes in the manuscript at any time.
@@ -394,16 +394,16 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
   return (
     <div className="stack lg">
       {!alts.length && !working && (
-        <Empty icon={<Shuffle />} title="Three different books" actions={<Button variant="primary" icon={<Sparkles />} onClick={() => propose()}>Propose three structures</Button>}>
+        <Empty icon={<Shuffle />} title="Три варианта книги" actions={<Button variant="primary" icon={<Sparkles />} onClick={() => propose()}>Предложить три структуры</Button>}>
           One shaped the way most readers would expect, one that breaks an expectation, and one surprising take. You’re choosing between genuinely different books, not three versions of the same one.
         </Empty>
       )}
-      {working && <Working job={running} fallback="Planning three ways to tell the story" />}
+      {working && <Working job={running} fallback="Планирование трёх вариантов повествования" />}
       <StepError path="/pipeline/propose-structures" hidden={working} retry={() => propose(alts.length > 0)} />
       <StepError path="/pipeline/pick-structure" hidden={pickingNow} />
       <StepError path="/pipeline/critique-structures" hidden={judgingNow} retry={critique} />
-      {pickingNow && <Working job={runningPick} fallback="Setting up the structure you chose" />}
-      {judgingNow && <Working job={runningCritique} fallback="Checking each structure for weak spots" />}
+      {pickingNow && <Working job={runningPick} fallback="Подготовка выбранной структуры" />}
+      {judgingNow && <Working job={runningCritique} fallback="Поиск слабых мест каждой структуры" />}
       {alts.length > 0 && (
         <>
           <div className="alts">
@@ -432,7 +432,7 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
                 </div>
                 {critiques?.[i] && (
                   <div className="alt-critique">
-                    <FindingList findings={critiques[i].findings} empty="No weak spots found." />
+                    <FindingList findings={critiques[i].findings} empty="Слабых мест не найдено." />
                   </div>
                 )}
                 <Button className="pick" variant="primary" icon={<Check />} onClick={() => pick(i)} disabled={working || judgingNow || pickingNow}>
@@ -475,7 +475,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
   const propose = async () => {
     setBusy(sel ?? null);
     try {
-      await run('/pipeline/propose-cards', { chapter: sel }, 'Planning the scenes');
+      await run('/pipeline/propose-cards', { chapter: sel }, 'Планирование сцен');
       reload();
     } finally {
       setBusy(null);
@@ -489,9 +489,9 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
       reload();
       const next = chapters.find((c) => c.id !== sel && !c.scenes.length);
       if (next) setSel(next.id);
-      else (toast({ kind: 'success', message: 'Every chapter is planned', detail: 'Next: write the scenes.' }), go('build', 'prose'));
+      else (toast({ kind: 'success', message: 'Все главы спланированы', detail: 'Далее: написать сцены.' }), go('build', 'prose'));
     } catch (e) {
-      fail('Could not save that choice')(e);
+      fail('Не удалось сохранить выбор')(e);
     } finally {
       setPicking(false);
     }
@@ -499,7 +499,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
   const defaults = async () => {
     setBusy('*');
     try {
-      await run('/pipeline/default-cards', {}, 'Planning the scenes');
+      await run('/pipeline/default-cards', {}, 'Планирование сцен');
       await refresh();
       go('build', 'prose');
     } finally {
@@ -521,7 +521,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
           ))}
         </div>
         {chapters.some((c) => !c.scenes.length) && (
-          <Button variant="ghost" size="sm" style={{ width: '100%', marginTop: 8 }} onClick={defaults} disabled={working} title="Quillgon picks the first option for every chapter that has no scene plans yet">
+          <Button variant="ghost" size="sm" style={{ width: '100%', marginTop: 8 }} onClick={defaults} disabled={working} title="Quillgon выбирает первый вариант для каждой главы без плана сцен">
             Choose for me for the rest
           </Button>
         )}
@@ -540,7 +540,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
                 const s = p!.scenes.find((x) => x.id === id);
                 return s ? (
                   <button key={id} className="list-item" onClick={() => go('scene', id)}>
-                    <span className="faint">Scene {s.index + 1}</span>
+                    <span className="faint">Сцена {s.index + 1}</span>
                     <span className="grow" style={{ minWidth: 0 }}>
                       <div className="primary-text">{s.card.title}</div>
                       <div className="secondary-text wrap">{s.card.beats.join(' → ')}</div>
@@ -554,11 +554,11 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
             </Button>
           </div>
         )}
-        {working && <Working job={running ?? runningDefaults} fallback="Planning the scenes" />}
+        {working && <Working job={running ?? runningDefaults} fallback="Планирование сцен" />}
         <StepError path="/pipeline/propose-cards" about={{ chapter: sel }} hidden={working} retry={propose} />
         <StepError path="/pipeline/default-cards" hidden={working} retry={defaults} />
         {ch && !ch.scenes.length && !alts && !working && (
-          <Empty icon={<BookText />} title="Two ways to tell this chapter" actions={<Button variant="primary" icon={<Sparkles />} onClick={propose}>Plan it two ways</Button>}>
+          <Empty icon={<BookText />} title="Два способа рассказать эту главу" actions={<Button variant="primary" icon={<Sparkles />} onClick={propose}>Предложить два плана</Button>}>
             One expected, one that does something different with the same material.
           </Empty>
         )}
@@ -584,7 +584,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
                 ))}
                 {a.new_obligations.length > 0 && (
                   <div className="alt-critique">
-                    <div className="faint" style={{ fontSize: 'var(--fs-label)', marginBottom: 4 }}>Setups for later</div>
+                    <div className="faint" style={{ fontSize: 'var(--fs-label)', marginBottom: 4 }}>Завязки для последующих сцен</div>
                     {a.new_obligations.map((o) => (
                       <div key={o.id} className="row" style={{ gap: 6, fontSize: 'var(--fs-label)' }}>
                         <Link2 size={12} className="faint" /> {o.description}
@@ -625,8 +625,8 @@ function ProseStep({ job: _job }: { job: any }) {
   const readOutline = async () => {
     setBusy('outline');
     try {
-      const r = await run<{ mean_engagement: number }>('/quality/reader', { mode: 'outline' }, 'The test read of the plan');
-      toast({ kind: 'success', message: 'The test reader has read the plan', detail: `Average interest ${r.mean_engagement} out of 5. The reader report shows where it dragged.`, action: { label: 'Open the report', run: () => go('reader') } });
+      const r = await run<{ mean_engagement: number }>('/quality/reader', { mode: 'outline' }, 'Пробное чтение плана');
+      toast({ kind: 'success', message: 'Пробный читатель изучил план', detail: `Average interest ${r.mean_engagement} out of 5. The reader report shows where it dragged.`, action: { label: 'Открыть отчёт', run: () => go('reader') } });
     } finally {
       setBusy(null);
     }
@@ -643,15 +643,15 @@ function ProseStep({ job: _job }: { job: any }) {
       const ok = await confirm({
         title: `Write all ${plural(unwritten.length, 'remaining scene')}?`,
         message: `This takes ${minutes(unwritten.length)}${cost ? ` and costs ${cost}` : ''}. You can keep using the app or leave it running, and you can stop it between scenes: everything already written is kept.`,
-        confirmLabel: 'Start writing',
-        cancelLabel: 'Not yet',
+        confirmLabel: 'Начать писать',
+        cancelLabel: 'Пока нет',
       });
       if (!ok) return;
     }
     setBusy(chapter ?? 'all');
     try {
       const r = await run<{ scene: string; words: number }[]>(chapter ? '/pipeline/write-chapter' : '/pipeline/write-all', chapter ? { chapter } : {}, 'Writing');
-      toast({ kind: 'success', message: `Wrote ${plural(r.length, 'scene')}`, detail: `${r.reduce((n, x) => n + x.words, 0).toLocaleString('en')} words, each one tidied and checked against its plan.`, action: { label: 'Open the manuscript', run: () => go('outline') } });
+      toast({ kind: 'success', message: `Wrote ${plural(r.length, 'scene')}`, detail: `${r.reduce((n, x) => n + x.words, 0).toLocaleString('en')} words, each one tidied and checked against its plan.`, action: { label: 'Открыть рукопись', run: () => go('outline') } });
     } finally {
       setBusy(null);
     }
@@ -665,7 +665,7 @@ function ProseStep({ job: _job }: { job: any }) {
             <span className="muted">
               {outlineRead
                 ? `Average interest ${outlineRead.mean} out of 5${outlineRead.boredom.length ? `, with ${plural(outlineRead.boredom.length, 'slow stretch', 'slow stretches')}` : ', no slow stretches'}, and ${plural(outlineRead.predictions, 'twist')} guessed early. If it dragged, change the scene plans now: that is far cheaper than rewriting finished scenes.`
-                : 'Optional, and it costs a few cents. A test reader goes through the scene plans. A slow middle or a twist that is easy to guess in the plan will be just as slow or easy to guess in the finished book.'}
+                : 'Необязательная проверка с расходом ресурсов ИИ. Пробный читатель изучает планы сцен. Если середина затянута или поворот очевиден уже по плану, в готовой книге это останется проблемой.'}
             </span>
           </div>
           <div className="btn-row">
@@ -682,18 +682,18 @@ function ProseStep({ job: _job }: { job: any }) {
       )}
       <div className="card">
         <div className="card-head">
-          <h3>Write the scenes</h3>
+          <h3>Написать сцены</h3>
           <span className="muted">
             {unwritten.length
               ? `Quillgon drafts each scene from its plan, tidies the wording, and notes what happened in it. ${plural(unwritten.length, 'scene')} left: ${minutes(unwritten.length)}${cost ? `, ${cost}` : ''}.`
-              : 'Every scene has been written.'}
+              : 'Все сцены написаны.'}
           </span>
         </div>
         <div className="btn-row">
           <Button variant="primary" icon={<Wand2 />} onClick={() => write()} disabled={!!working || !unwritten.length}>
-            {unwritten.length ? `Write all ${plural(unwritten.length, 'remaining scene')}` : 'Everything is written'}
+            {unwritten.length ? `Write all ${plural(unwritten.length, 'remaining scene')}` : 'Написание завершено'}
           </Button>
-          {!!unwritten.length && !p!.life && <Button variant="ghost" onClick={() => go('settings', 'writing')}>Choose voice, memory and pacing</Button>}
+          {!!unwritten.length && !p!.life && <Button variant="ghost" onClick={() => go('settings', 'writing')}>Выбрать голос, воспоминания и темп</Button>}
           {!unwritten.length && (
             <Button icon={<Telescope />} onClick={() => go('build', 'complete')}>
               Continue to review
@@ -701,8 +701,8 @@ function ProseStep({ job: _job }: { job: any }) {
           )}
         </div>
       </div>
-      {(readingOutline || busy === 'outline') && <Working job={readingOutline} fallback="Reading the plan" />}
-      {working && busy !== 'outline' && <Working job={runningAll ?? runningChapter} fallback="Writing" />}
+      {(readingOutline || busy === 'outline') && <Working job={readingOutline} fallback="Чтение плана" />}
+      {working && busy !== 'outline' && <Working job={runningAll ?? runningChapter} fallback="Написание" />}
       <StepError path="/pipeline/write-all" hidden={!!working} retry={() => write()} />
       <StepError path="/pipeline/write-chapter" hidden={!!working} />
       <StepError path="/quality/reader" hidden={!!working || !!readingOutline} retry={readOutline} />
@@ -743,8 +743,8 @@ function ReviewStep() {
   const read = async () => {
     setBusy(true);
     try {
-      await run('/quality/reader', {}, 'The test read');
-      toast({ kind: 'success', message: 'The test reader has finished' });
+      await run('/quality/reader', {}, 'Пробное чтение');
+      toast({ kind: 'success', message: 'Пробное чтение завершено' });
       go('reader');
     } finally {
       setBusy(false);
@@ -753,8 +753,8 @@ function ReviewStep() {
   const check = async () => {
     setChecking(true);
     try {
-      await run('/quality/continuity', {}, 'The continuity check');
-      toast({ kind: 'success', message: 'Continuity checked', detail: 'Anything it found is under “issues” at the bottom of the window.' });
+      await run('/quality/continuity', {}, 'Проверка согласованности');
+      toast({ kind: 'success', message: 'Согласованность проверена', detail: 'Все найденные проблемы указаны в разделе проблем внизу окна.' });
     } finally {
       setChecking(false);
     }
@@ -763,12 +763,12 @@ function ReviewStep() {
     <>
     {working && (
       <div style={{ marginBottom: 20 }}>
-        <Working job={readerJob} fallback="Starting the test reader" />
+        <Working job={readerJob} fallback="Запуск пробного чтения" />
       </div>
     )}
     {checkingNow && (
       <div style={{ marginBottom: 20 }}>
-        <Working job={runningCheck} fallback="Checking continuity" />
+        <Working job={runningCheck} fallback="Проверка согласованности" />
       </div>
     )}
     <StepError path="/quality/reader" hidden={working} retry={read} />
@@ -781,7 +781,7 @@ function ReviewStep() {
           <Button variant="primary" icon={<Telescope />} onClick={read} disabled={working || checkingNow}>
             {working ? 'Reading…' : 'Run the test reader'}
           </Button>
-          {!p!.life && <Button onClick={() => go('reader')} disabled={working || checkingNow}>Review second draft options</Button>}
+          {!p!.life && <Button onClick={() => go('reader')} disabled={working || checkingNow}>Рассмотреть варианты второго черновика</Button>}
           <Button icon={<ScanSearch />} onClick={check} disabled={working || checkingNow}>
             {checkingNow ? 'Checking…' : 'Check continuity'}
           </Button>

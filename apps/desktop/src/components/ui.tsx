@@ -74,18 +74,18 @@ export function Avatar({ id, name, size }: { id: string; name: string; size?: 'l
 }
 
 const SYNC_LABEL: Record<SyncState, string> = {
-  in_sync: 'Matches its plan',
-  card_ahead: 'Plan changed since this was written',
-  prose_ahead: 'You edited the text',
-  conflict: 'Plan and text both changed',
-  unwritten: 'Not written yet',
+  in_sync: 'Соответствует плану',
+  card_ahead: 'План изменился после написания',
+  prose_ahead: 'Вы изменили текст',
+  conflict: 'Изменены и план, и текст',
+  unwritten: 'Ещё не написано',
 };
 const SYNC_HELP: Record<SyncState, string> = {
-  in_sync: 'The text matches the plan for this scene',
-  card_ahead: 'The plan for this scene changed after the text was written',
-  prose_ahead: 'You edited the text. Use “Check what changed” so the rest of the book knows',
-  conflict: 'Both the plan and the text changed. Choose which one is right before writing more',
-  unwritten: 'No text yet',
+  in_sync: 'Текст соответствует плану сцены',
+  card_ahead: 'План сцены изменился после написания текста',
+  prose_ahead: 'Вы изменили текст. Проверьте изменения, чтобы обновить память книги',
+  conflict: 'Изменены и план, и текст. Выберите правильную версию перед продолжением.',
+  unwritten: 'Текста пока нет',
 };
 export function SyncBadge({ state, compact }: { state: SyncState; compact?: boolean }) {
   return (
@@ -100,8 +100,8 @@ export const syncLabel = (s: SyncState) => SYNC_LABEL[s];
 export function StatusBadge({ status, lock }: { status: string; lock?: string }) {
   return (
     <span className="row" style={{ gap: 4 }}>
-      {status === 'approved' && <Badge kind="success" icon={<Check />}>Approved</Badge>}
-      {status === 'draft' && <Badge>Draft</Badge>}
+      {status === 'approved' && <Badge kind="success" icon={<Check />}>Утверждено</Badge>}
+      {status === 'draft' && <Badge>Черновик</Badge>}
       {(status === 'locked' || (lock && lock !== 'none')) && (
         <Badge kind="info" icon={<Lock />}>
           {lock && lock !== 'none' && lock !== 'both' ? (lock === 'card' ? 'Plan locked' : 'Text locked') : 'Locked'}
@@ -165,7 +165,7 @@ export function StopButton({ job, compact }: { job: Job; compact?: boolean }) {
       type="button"
       className={cx('btn sm', compact && 'ghost')}
       disabled={stopping}
-      title="Finishes the step it is on, then stops. Everything already done is kept."
+      title="Завершит текущий шаг и остановится. Выполненная работа сохранится."
       onClick={(e) => {
         e.stopPropagation();
         setAsked(true);
@@ -189,7 +189,7 @@ export function JobError({ failure, onRetry, onDismiss }: { failure?: { message:
     <div className="job-error" role="alert">
       <CircleAlert />
       <div className="job-error-text">
-        <strong>That didn’t finish</strong>
+        <strong>Операция не завершилась</strong>
         <div title={failure.technical}>{failure.message}</div>
       </div>
       {onRetry && (
@@ -197,7 +197,7 @@ export function JobError({ failure, onRetry, onDismiss }: { failure?: { message:
           Try again
         </Button>
       )}
-      {onDismiss && <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Dismiss" onClick={onDismiss} />}
+      {onDismiss && <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Скрыть" onClick={onDismiss} />}
     </div>
   );
 }
@@ -233,7 +233,7 @@ function Layer({ kind, title, onClose, children, footer, className }: { kind: 'd
         <div className="dialog-head">
           <h2 id={titleId}>{title}</h2>
           <span className="grow" />
-          <Button variant="ghost" iconOnly icon={<X />} tip="Close" kbd="Esc" onClick={onClose} />
+          <Button variant="ghost" iconOnly icon={<X />} tip="Закрыть" kbd="Esc" onClick={onClose} />
         </div>
         <div className="dialog-body">{children}</div>
         {footer && <div className="dialog-foot">{footer}</div>}
@@ -315,11 +315,11 @@ export function ListEditor({ items, onChange, placeholder, numbered = true }: { 
               }
             }}
           />
-          <Button variant="ghost" size="sm" iconOnly icon={<X />} tip="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))} />
+          <Button variant="ghost" size="sm" iconOnly icon={<X />} tip="Удалить" onClick={() => onChange(items.filter((_, j) => j !== i))} />
         </div>
       ))}
       <Button variant="ghost" size="sm" icon={<Plus />} onClick={() => onChange([...items, ''])} style={{ alignSelf: 'flex-start' }}>
-        {placeholder ?? 'Add'}
+        {placeholder ?? 'Добавить'}
       </Button>
     </div>
   );

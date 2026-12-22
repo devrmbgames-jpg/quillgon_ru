@@ -44,7 +44,7 @@ export function ReaderReport() {
     setBusy(true);
     try {
       const r = await run<Report>('/quality/reader', { ...(act ? { act } : {}), mode }, mode === 'outline' ? 'The test read of the plan' : 'The test read');
-      toast({ kind: 'success', message: 'The test reader has finished', detail: `Average interest ${r.mean_engagement} out of 5` });
+      toast({ kind: 'success', message: 'Пробное чтение завершено', detail: `Average interest ${r.mean_engagement} out of 5` });
       await load(r.id);
     } finally {
       setBusy(false);
@@ -60,12 +60,12 @@ export function ReaderReport() {
       <div className="page-inner wide">
         <div className="page-head">
           <div>
-            <h1>Reader report</h1>
-            <p className="sub">A test reader goes through the book one scene at a time, with no notes and no idea what comes next. It shows where interest dips, what is confusing, and which twists are guessed early.</p>
+            <h1>Отчёт читателя</h1>
+            <p className="sub">Пробный читатель знакомится с книгой сцена за сценой, не зная будущих событий. Он отмечает падение интереса, неясные места и заранее угаданные повороты.</p>
           </div>
           <div className="actions">
             {list.length > 1 && (
-              <select className="select" style={{ width: 200 }} value={report?.id ?? ''} onChange={(e) => load(e.target.value)} aria-label="Which test read to show">
+              <select className="select" style={{ width: 200 }} value={report?.id ?? ''} onChange={(e) => load(e.target.value)} aria-label="Какой отчёт показать">
                 {list.map((r) => (
                   <option key={r.id} value={r.id}>
                     {new Date(r.ran_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {r.scope}
@@ -73,8 +73,8 @@ export function ReaderReport() {
                 ))}
               </select>
             )}
-            <select className="select" style={{ width: 140 }} value={act} onChange={(e) => setAct(e.target.value)} aria-label="How much to read">
-              <option value="">Whole book</option>
+            <select className="select" style={{ width: 140 }} value={act} onChange={(e) => setAct(e.target.value)} aria-label="Объём чтения">
+              <option value="">Вся книга</option>
               {p.structure.acts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.title || a.id}
@@ -85,8 +85,8 @@ export function ReaderReport() {
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'prose', label: 'The text' },
-                { value: 'outline', label: 'The plan' },
+                { value: 'prose', label: 'Текст' },
+                { value: 'outline', label: 'План' },
               ]}
             />
             <Button variant="primary" icon={mode === 'outline' ? <ScrollText /> : <Telescope />} onClick={runReader} disabled={working || !canRead}>
@@ -94,7 +94,7 @@ export function ReaderReport() {
             </Button>
           </div>
         </div>
-        {working && <div style={{ marginBottom: 20 }}><Working job={running} fallback="Reading" /></div>}
+        {working && <div style={{ marginBottom: 20 }}><Working job={running} fallback="Чтение" /></div>}
         <StepError path="/quality/reader" hidden={working} retry={runReader} />
         {!p.life && written > 0 && written === p.scenes.length && <SecondDraft key={p.dir} onSaved={() => void load(report?.id)} />}
         {!p.life && written > 0 && written === p.scenes.length && <StructuralDraft key={p.dir + '-reshape'} onSaved={() => void load(report?.id)} />}
@@ -103,15 +103,15 @@ export function ReaderReport() {
             <Empty icon={<Activity />} title={written ? 'No test reads yet' : 'Test-read the plan first'}>
               {written
                 ? 'Run the test reader to see how interest rises and falls, where it got confused, and which twists it saw coming.'
-                : 'Nothing is written yet, but the test reader can read the scene plans. A twist that can be guessed from the plan will be guessed from the book, and it is far cheaper to fix now.'}
+                : 'Текст ещё не написан, но читатель может оценить планы сцен. Очевидный поворот проще исправить сейчас.'}
             </Empty>
             {written >= 2 && <Proofread />}
             {p.scenes.length > 0 && <PlanCritique />}
           </div>
         ) : (
           <div className="stack lg">
-            {pageStatus === 'changed' && <p className="card" role="status">These results describe an earlier draft. Run the test reader again to assess the current pages.</p>}
-            {pageStatus === 'unverified' && <p className="muted">This older report may describe different pages. Check its date before comparing scores.</p>}
+            {pageStatus === 'changed' && <p className="card" role="status">Результаты относятся к предыдущему черновику. Повторите чтение для оценки текущего текста.</p>}
+            {pageStatus === 'unverified' && <p className="muted">Этот старый отчёт может относиться к другой версии. Проверьте дату перед сравнением оценок.</p>}
             <div className="tiles">
               <div className="tile">
                 <span className="tile-label">
@@ -119,7 +119,7 @@ export function ReaderReport() {
                 </span>
                 <span className="tile-value">
                   {report.mean_engagement.toFixed(1)}
-                  <small>out of 5</small>
+                  <small>из 5</small>
                 </span>
                 <span className="tile-foot">
                   {plural(report.scenes.length, 'scene')} · {report.mode === 'outline' ? 'from the plan · ' : ''}
@@ -149,39 +149,39 @@ export function ReaderReport() {
                 <span className="tile-value" style={{ color: report.boredom.length ? 'var(--danger)' : undefined }}>
                   {report.boredom.length}
                 </span>
-                <span className="tile-foot">3 or more scenes in a row rated 2 or below</span>
+                <span className="tile-foot">3 или более сцен подряд с оценкой 2 или ниже</span>
               </div>
             </div>
 
             {report.verdict && (
               <div className="card">
                 <div className="card-head">
-                  <h3>The book as a whole</h3>
+                  <h3>Книга в целом</h3>
                   <Badge kind={report.verdict.grade >= 7 ? 'success' : report.verdict.grade >= 5 ? 'accent' : 'warning'}>{report.verdict.grade} out of 10</Badge>
-                  <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>A strict grade: 5 is a competent manuscript, 7 is good enough to publish, 9 is a book people press on their friends.</span>
+                  <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>Строгая шкала: 5 — добротная рукопись, 7 — готовность к публикации, 9 — книга, которую рекомендуют друзьям.</span>
                 </div>
                 <div className="stack">
                   <p style={{ lineHeight: 1.55 }}>
-                    <span className="faint">Strongest: </span>
+                    <span className="faint">Сильнее всего: </span>
                     {report.verdict.strongest}
                   </p>
                   <p style={{ lineHeight: 1.55 }}>
-                    <span className="faint">Weakest: </span>
+                    <span className="faint">Слабее всего: </span>
                     {report.verdict.weakest}
                   </p>
                   {report.verdict.sag && report.verdict.sag.toLowerCase() !== 'none' && (
                     <p style={{ lineHeight: 1.55 }}>
-                      <span className="faint">Where it sags: </span>
+                      <span className="faint">Где падает интерес: </span>
                       {report.verdict.sag}
                     </p>
                   )}
                   <p style={{ lineHeight: 1.55 }}>
-                    <span className="faint">The ending: </span>
+                    <span className="faint">Финал: </span>
                     {report.verdict.ending}
                   </p>
                   {report.verdict.repetition.length > 0 && (
                     <div>
-                      <span className="faint">Repeats itself:</span>
+                      <span className="faint">Повторы:</span>
                       <ul style={{ margin: '6px 0 0', paddingLeft: 20, lineHeight: 1.55 }}>
                         {report.verdict.repetition.map((x, i) => (
                           <li key={i}>{x}</li>
@@ -197,8 +197,8 @@ export function ReaderReport() {
 
             <div className="card">
               <div className="card-head">
-                <h3>Interest by scene</h3>
-                <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>Click a point to see what the test reader thought. Shaded areas are slow stretches. Arcs show a twist guessed early.</span>
+                <h3>Интерес по сценам</h3>
+                <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>Нажмите точку, чтобы увидеть отзыв читателя. Затенённые участки — замедления. Дуги — заранее угаданные повороты.</span>
               </div>
               <EngagementChart
                 points={report.engagement.map((e) => ({ id: e.scene, label: e.title, value: e.engagement, act: p.scenes.find((s) => s.id === e.scene)?.act }))}
@@ -220,28 +220,28 @@ export function ReaderReport() {
                     </Button>
                   </div>
                   <p style={{ lineHeight: 1.55 }}>
-                    <span className="faint">Believes: </span>
+                    <span className="faint">Считает: </span>
                     {selEntry.believes}
                   </p>
                   <p style={{ lineHeight: 1.55, marginTop: 6 }}>
-                    <span className="faint">Expects: </span>
+                    <span className="faint">Ожидает: </span>
                     {selEntry.expects}
                   </p>
                   {selEntry.dipped && (
                     <p style={{ lineHeight: 1.55, marginTop: 6 }}>
-                      <span className="faint">Attention drifted: </span>
+                      <span className="faint">Потеря внимания: </span>
                       {selEntry.dipped}
                     </p>
                   )}
                   {selEntry.would_cut && (
                     <p style={{ lineHeight: 1.55, marginTop: 6 }}>
-                      <span className="faint">Would have skipped: </span>
+                      <span className="faint">Пропустил бы: </span>
                       {selEntry.would_cut}
                     </p>
                   )}
                   {selEntry.predictions.length > 0 && (
                     <p style={{ lineHeight: 1.55, marginTop: 6 }}>
-                      <span className="faint">Predicts: </span>
+                      <span className="faint">Предсказывает: </span>
                       {selEntry.predictions.join(' · ')}
                     </p>
                   )}
@@ -266,7 +266,7 @@ export function ReaderReport() {
                             Guessed in {sceneName(x.guessed_in)}, revealed in {sceneName(x.revealed_in)} ({plural(x.early_by, 'scene')} early)
                           </span>
                           <span className="serif" style={{ fontStyle: 'italic' }}>“{x.prediction}”</span>
-                          <span className="faint">The truth: {x.statement}</span>
+                          <span className="faint">На самом деле: {x.statement}</span>
                           <div className="btn-row">
                             <Button size="sm" onClick={() => go('scene', x.guessed_in)}>
                               What gave it away?
@@ -284,7 +284,7 @@ export function ReaderReport() {
               </div>
               <div className="card">
                 <div className="card-head">
-                  <h3>Where the test reader got confused</h3>
+                  <h3>Где читатель запутался</h3>
                 </div>
                 {report.confusions.length ? (
                   <div className="list">
@@ -301,7 +301,7 @@ export function ReaderReport() {
                     ))}
                   </div>
                 ) : (
-                  <p className="muted">The test reader followed everything.</p>
+                  <p className="muted">Читатель всё понял.</p>
                 )}
               </div>
             </div>
@@ -310,7 +310,7 @@ export function ReaderReport() {
 
             <div className="card">
               <div className="card-head">
-                <h3>Reading log</h3>
+                <h3>Журнал чтения</h3>
               </div>
               <div className="list">
                 {report.log.map((e, i) => (
@@ -322,9 +322,9 @@ export function ReaderReport() {
                       <span className="faint">{'●'.repeat(e.engagement)}{'○'.repeat(5 - e.engagement)}</span>
                     </summary>
                     <div className="stack" style={{ padding: '10px 0 6px 40px', gap: 6 }}>
-                      <p><span className="faint">Believes: </span>{e.believes}</p>
-                      <p><span className="faint">Expects: </span>{e.expects}</p>
-                      {e.predictions.length > 0 && <p><span className="faint">Predicts: </span>{e.predictions.join(' · ')}</p>}
+                      <p><span className="faint">Считает: </span>{e.believes}</p>
+                      <p><span className="faint">Ожидает: </span>{e.expects}</p>
+                      {e.predictions.length > 0 && <p><span className="faint">Предсказывает: </span>{e.predictions.join(' · ')}</p>}
                     </div>
                   </details>
                 ))}
@@ -338,11 +338,11 @@ export function ReaderReport() {
 }
 
 const VERDICT: Record<TwistCheck['verdict'], { label: string; kind: 'success' | 'warning' | 'danger' | 'outline'; help: string }> = {
-  good: { label: 'Earned', kind: 'success', help: 'Not guessed early, and fair in hindsight' },
-  guessable: { label: 'Guessed early', kind: 'warning', help: 'Fair, but the test reader saw it coming: hide a clue better or add a red herring' },
-  unearned: { label: 'Out of nowhere', kind: 'warning', help: 'Not guessed, but not earned either: set up a clue earlier' },
+  good: { label: 'Обосновано', kind: 'success', help: 'Не угадано заранее, но логично задним числом' },
+  guessable: { label: 'Угадано заранее', kind: 'warning', help: 'Логично, но предсказуемо: лучше спрячьте улику или добавьте ложный след' },
+  unearned: { label: 'Из ниоткуда', kind: 'warning', help: 'Не угадано, но и не обосновано: заложите улику раньше' },
   'guessable-and-unearned': { label: 'Both', kind: 'danger', help: 'Guessed early and still felt unfair' },
-  unknown: { label: 'Not rated', kind: 'outline', help: 'The test reader did not say whether it felt fair' },
+  unknown: { label: 'Без оценки', kind: 'outline', help: 'Читатель не оценил обоснованность' },
 };
 
 /** A good twist passes two tests at once: nobody saw it coming, and it was fair. */
@@ -359,16 +359,16 @@ function TwistTable({ twists }: { twists: TwistCheck[] }) {
           <Scale size={16} style={{ verticalAlign: -2, marginRight: 6 }} />
           Twists, judged from both sides
         </h3>
-        <span className="muted">Surprising going in, inevitable looking back.</span>
+        <span className="muted">Неожиданно при чтении, неизбежно задним числом.</span>
       </div>
       <table className="table">
         <thead>
           <tr>
-            <th>Scene</th>
-            <th>What is revealed</th>
-            <th>Guessed early?</th>
-            <th>Fair in hindsight</th>
-            <th>Verdict</th>
+            <th>Сцена</th>
+            <th>Что раскрыто</th>
+            <th>Угадано заранее?</th>
+            <th>Логично задним числом</th>
+            <th>Вердикт</th>
           </tr>
         </thead>
         <tbody>

@@ -25,7 +25,7 @@ export function Outline() {
   if (!p.structure.acts.length)
     return (
       <div className="page">
-        <Empty icon={<ListTree />} title="No manuscript yet" actions={<Button variant="primary" icon={<Hammer />} onClick={() => go('build', 'structure')}>Choose a structure</Button>}>
+        <Empty icon={<ListTree />} title="Рукописи пока нет" actions={<Button variant="primary" icon={<Hammer />} onClick={() => go('build', 'structure')}>Выбрать структуру</Button>}>
           Your manuscript appears here once you choose a structure of acts and chapters. Start with your book brief and turning points in Story planning.
         </Empty>
       </div>
@@ -40,17 +40,17 @@ export function Outline() {
         const n = r.impact.impacts.filter((i: any) => i.hop <= 2).length;
         toast({
           kind: n ? 'warning' : 'success',
-          message: n ? `Reordering affects ${plural(n, 'scene')}` : 'Scenes reordered',
+          message: n ? `Reordering affects ${plural(n, 'scene')}` : 'Порядок сцен изменён',
           detail: n ? 'Some characters now talk about things before they learn them.' : undefined,
           action: n
-            ? { label: 'See what else this affects', run: () => post('/ripple/start', { change: r.change }).then(() => go('ripple')) }
-            : { label: 'Undo', run: () => put('/structure', { structure: rebuild(p.structure, prev) }).then(refresh) },
+            ? { label: 'Посмотреть связанные изменения', run: () => post('/ripple/start', { change: r.change }).then(() => go('ripple')) }
+            : { label: 'Отменить', run: () => put('/structure', { structure: rebuild(p.structure, prev) }).then(refresh) },
         });
       }
       refresh();
     } catch (e) {
       setRows(prev);
-      toast({ kind: 'error', message: 'Could not reorder', detail: (e as Error).message });
+      toast({ kind: 'error', message: 'Не удалось изменить порядок', detail: (e as Error).message });
     }
   };
 
@@ -73,7 +73,7 @@ export function Outline() {
   };
 
   const addScene = async (chapter: string) => {
-    const r = await post<{ id: string }>('/scenes', { chapter, title: 'New scene' });
+    const r = await post<{ id: string }>('/scenes', { chapter, title: 'Новая сцена' });
     await refresh();
     go('scene', r.id);
   };
@@ -87,7 +87,7 @@ export function Outline() {
       <div className="page-inner wide">
         <div className="page-head">
           <div>
-            <span className="eyebrow">THE BIG PICTURE</span><h1>Manuscript</h1>
+            <span className="eyebrow">ОБЩАЯ КАРТИНА</span><h1>Рукопись</h1>
             <p className="sub">
               Your story, scene by scene. Drag to reorder, or use <Kbd>⌥</Kbd>
               <Kbd>↑</Kbd>/<Kbd>↓</Kbd>. Open a scene to keep writing.
@@ -122,9 +122,9 @@ export function Outline() {
                         <h3>{c.title || c.id}</h3>
                         <span className="summary grow">{c.summary}</span>
                         <span className="faint num">{words(c.scenes).toLocaleString('en')} w</span>
-                        <Button size="sm" variant="ghost" iconOnly icon={<Plus />} tip="Add a scene to this chapter" onClick={() => addScene(c.id)} />
+                        <Button size="sm" variant="ghost" iconOnly icon={<Plus />} tip="Добавить сцену в эту главу" onClick={() => addScene(c.id)} />
                       </div>
-                      {empty && <div className="faint" style={{ padding: '12px 16px' }}>No scenes yet. Plan them in Story planning, or add one.</div>}
+                      {empty && <div className="faint" style={{ padding: '12px 16px' }}>Сцен пока нет. Спланируйте их в разделе планирования или добавьте вручную.</div>}
                     </div>
                   </HeaderRow>
                 );
@@ -151,8 +151,8 @@ export function Outline() {
           <div className="banner warning" style={{ marginTop: 16 }}>
             <AlertTriangle />
             <div className="banner-body">
-              <span className="banner-title">Scenes not placed in any chapter</span>
-              <span>{p.unplaced.map((id) => byId.get(id)?.card.title || 'Untitled').join(', ')}</span>
+              <span className="banner-title">Сцены вне глав</span>
+              <span>{p.unplaced.map((id) => byId.get(id)?.card.title || 'Без названия').join(', ')}</span>
             </div>
           </div>
         )}
@@ -204,10 +204,10 @@ function SceneRow({ s, p, last, selected, onSelect, onOpen, onMove }: { s: Scene
       <span className="sid mono">{s.index + 1}</span>
       <span className="stitle">
         {pov && <Avatar id={pov.id} name={pov.bio.name} />}
-        <button className="scene-title-link" onClick={(e) => { e.stopPropagation(); onOpen(); }}>{c.title || 'Untitled'}</button>
+        <button className="scene-title-link" onClick={(e) => { e.stopPropagation(); onOpen(); }}>{c.title || 'Без названия'}</button>
       </span>
       <span className="purpose" title={c.purpose}>
-        {s.excerpt ? <span className="serif" style={{ fontSize: 13 }}>{s.excerpt}</span> : c.purpose || <span className="faint">No purpose yet</span>}
+        {s.excerpt ? <span className="serif" style={{ fontSize: 13 }}>{s.excerpt}</span> : c.purpose || <span className="faint">Цель пока не определена</span>}
       </span>
       <span className="threads">
         {c.threads_touched.map((t) => (

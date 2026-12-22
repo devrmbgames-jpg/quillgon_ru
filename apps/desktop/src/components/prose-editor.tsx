@@ -69,7 +69,7 @@ export function ProseEditor({
   useEffect(() => {
     if (!host.current) return;
     const decorators = banned.map(
-      (re) => new MatchDecorator({ regexp: new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'), decoration: Decoration.mark({ class: 'cm-banned', attributes: { title: 'Wording you have banned' } }) }),
+      (re) => new MatchDecorator({ regexp: new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'), decoration: Decoration.mark({ class: 'cm-banned', attributes: { title: 'Запрещённая вами формулировка' } }) }),
     );
     const bannedPlugin = ViewPlugin.fromClass(
       class {
@@ -100,7 +100,7 @@ export function ProseEditor({
           EditorView.lineWrapping,
           EditorState.readOnly.of(!!readOnly),
           EditorView.editable.of(!readOnly),
-          ph(placeholder ?? 'Write, or have this scene written from its plan…'),
+          ph(placeholder ?? 'Напишите сцену сами или сгенерируйте по плану…'),
           bannedPlugin,
           marksField,
           EditorView.contentAttributes.of({ 'aria-label': 'Scene text', spellcheck: 'true' }),

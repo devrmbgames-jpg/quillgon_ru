@@ -7,12 +7,12 @@ import { cx, plural } from '../lib/util';
 import { Badge, Button, Drawer, Empty, Field } from '../components/ui';
 
 export const OBLIGATION_KIND: Record<Obligation['kind'], string> = {
-  clue: 'Clue',
-  promise: 'Promise',
-  question: 'Question',
-  foreshadowing: 'Foreshadowing',
-  chekhov: 'Chekhov’s gun',
-  reveal: 'Reveal',
+  clue: 'Улика',
+  promise: 'Обещание',
+  question: 'Вопрос',
+  foreshadowing: 'Предвестие',
+  chekhov: 'Чеховское ружьё',
+  reveal: 'Раскрытие',
 };
 
 const blank: Obligation = { id: '', kind: 'clue', description: '', setup_scene: null, eligible_from: null, payoff_scene: null, status: 'planned', threads: [], facts: [], notes: '' };
@@ -38,14 +38,14 @@ export function Ledger({ onOffer }: { onOffer: (r: any, saved: string) => void }
         <p className="muted grow" style={{ margin: 0 }}>
           {p.obligations.length
             ? `${plural(p.obligations.length, 'promise')} to the reader. ${p.obligationIssues.length ? `${plural(p.obligationIssues.length, 'problem')}.` : 'Every one is set up before it pays off.'}`
-            : 'Scene plans add clues, promises and questions here as they are made.'}
+            : 'При создании планов сцен здесь появляются улики, обещания и вопросы.'}
         </p>
         <Button icon={<Plus />} onClick={() => setEditing(blank)}>
           New setup
         </Button>
       </div>
       {!list.length ? (
-        <Empty icon={<Link2 />} title="No setups yet">
+        <Empty icon={<Link2 />} title="Завязок пока нет">
           When Quillgon plans a scene it records what the scene sets up and where that is paid off. When it writes, it knows exactly what to set up, what to pay off, and what to keep open.
         </Empty>
       ) : (
@@ -169,11 +169,11 @@ function ObligationDrawer({ obligation, onClose, onSaved }: { obligation: Obliga
       }
     >
       <div className="stack lg">
-        <Field label="What the reader is promised" hint="Phrase it the way you would remind yourself: “The ink of the storm entry is wrong.”">
+        <Field label="Что обещано читателю" hint="Сформулируйте как напоминание себе: «Чернила записи о шторме отличаются».">
           <textarea className="textarea" rows={3} value={o.description} onChange={(e) => setO({ ...o, description: e.target.value })} />
         </Field>
         <div className="grid-2">
-          <Field label="Kind">
+          <Field label="Тип">
             <select className="select" value={o.kind} onChange={(e) => setO({ ...o, kind: e.target.value as Obligation['kind'] })}>
               {Object.entries(OBLIGATION_KIND).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -182,26 +182,26 @@ function ObligationDrawer({ obligation, onClose, onSaved }: { obligation: Obliga
               ))}
             </select>
           </Field>
-          <Field label="Status">
+          <Field label="Статус">
             <select className="select" value={o.status} onChange={(e) => setO({ ...o, status: e.target.value as Obligation['status'] })}>
-              <option value="planned">Planned</option>
-              <option value="open">Set up, not yet paid off</option>
-              <option value="paid">Paid off</option>
-              <option value="dropped">Dropped on purpose</option>
+              <option value="planned">Запланировано</option>
+              <option value="open">Заложено, ещё не раскрыто</option>
+              <option value="paid">Раскрыто</option>
+              <option value="dropped">Намеренно отменено</option>
             </select>
           </Field>
         </div>
         <div className="grid-2">
-          <Field label="Set up in">{pick('setup_scene')}</Field>
-          <Field label="Paid off in">{pick('payoff_scene')}</Field>
+          <Field label="Заложено в">{pick('setup_scene')}</Field>
+          <Field label="Раскрыто в">{pick('payoff_scene')}</Field>
         </div>
-        <Field label="Not before" hint="Optional. Stops the payoff landing too early, so the reader has time to forget.">
+        <Field label="Не раньше" hint="Необязательно. Предотвращает слишком раннее раскрытие, чтобы читатель успел забыть деталь.">
           {pick('eligible_from')}
         </Field>
-        <Field label="Notes">
+        <Field label="Заметки">
           <textarea className="textarea" rows={2} value={o.notes} onChange={(e) => setO({ ...o, notes: e.target.value })} />
         </Field>
-        <p className="faint">Saving updates the scene plans that set it up and pay it off, and offers to show the knock-on changes if their text needs to change.</p>
+        <p className="faint">Сохранение обновляет планы завязки и раскрытия и предлагает связанные правки текста.</p>
       </div>
     </Drawer>
   );

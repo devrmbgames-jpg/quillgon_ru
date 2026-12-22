@@ -7,7 +7,7 @@ import { factLabel, hue, plural } from '../lib/util';
 import { Avatar, Badge, Button, Chip, Drawer, Empty, Field, ListEditor, Segmented } from '../components/ui';
 import { Ledger } from './ledger';
 
-const THREAD_STATUS: Record<string, string> = { planned: 'Planned', open: 'Open', 'paid-off': 'Paid off', dropped: 'Dropped' };
+const THREAD_STATUS: Record<string, string> = { planned: 'Запланировано', open: 'Открыто', 'paid-off': 'Paid off', dropped: 'Dropped' };
 
 /** After an edit that has an impact, offer the ripple. */
 function useRippleOffer() {
@@ -15,12 +15,12 @@ function useRippleOffer() {
   return (r: { change: unknown; impact: ImpactResult | null }, saved: string) => {
     refresh();
     const n = r.impact?.impacts.filter((i) => i.hop <= 2).length ?? 0;
-    if (!n) return toast({ kind: 'success', message: saved, detail: 'No scene is affected.' });
+    if (!n) return toast({ kind: 'success', message: saved, detail: 'Ни одна сцена не затронута.' });
     toast({
       kind: 'warning',
       message: `${saved}: ${plural(n, 'scene')} affected`,
       detail: r.impact!.description,
-      action: { label: 'See what else this affects', run: () => post('/ripple/start', { change: r.change }).then(() => go('ripple')) },
+      action: { label: 'Посмотреть связанные изменения', run: () => post('/ripple/start', { change: r.change }).then(() => go('ripple')) },
     });
   };
 }
@@ -38,7 +38,7 @@ export function Threads({ id }: { id?: string }) {
   if (!p) return null;
   const order = p.scenes.map((s) => s.id);
   const life = !!p.life;
-  const kindLabel: Record<string, string> = life ? { mystery: 'Question', arc: 'Theme', 'setup-payoff': 'Motif', relationship: 'Relationship' } : { mystery: 'Mystery', arc: 'Arc', 'setup-payoff': 'Setup and payoff', relationship: 'Relationship' };
+  const kindLabel: Record<string, string> = life ? { mystery: 'Вопрос', arc: 'Тема', 'setup-payoff': 'Motif', relationship: 'Relationship' } : { mystery: 'Mystery', arc: 'Arc', 'setup-payoff': 'Setup and payoff', relationship: 'Relationship' };
   return (
     <div className="page">
       <div className="page-inner wide">
@@ -53,7 +53,7 @@ export function Threads({ id }: { id?: string }) {
               onChange={(v) => go('threads', v === 'ledger' ? 'ledger' : undefined)}
               options={[
                 { value: 'threads', label: `Threads · ${p.threads.length}` },
-                { value: 'ledger', label: <span className="row" style={{ gap: 6 }}>Setups and payoffs · {p.obligations.length}{p.obligationIssues.length > 0 && <span className="dot-warn" />}</span> },
+                { value: 'ledger', label: <span className="row" style={{ gap: 6 }}>Завязки и раскрытия · {p.obligations.length}{p.obligationIssues.length > 0 && <span className="dot-warn" />}</span> },
               ]}
             />}
             {tab === 'threads' && <Button icon={<Plus />} onClick={() => setEditing({ id: '', title: '', kind: life ? 'arc' : 'setup-payoff', description: '', setup_scene: null, payoff_scene: null, setup_chapter: null, payoff_chapter: null, status: 'open', beats: [] })}>
@@ -72,11 +72,11 @@ export function Threads({ id }: { id?: string }) {
             <thead>
               <tr>
                 <th>{life ? 'Theme' : 'Thread'}</th>
-                <th>Kind</th>
-                <th>Set up</th>
-                <th>Paid off</th>
-                <th>Status</th>
-                <th>Across the book</th>
+                <th>Тип</th>
+                <th>Заложено</th>
+                <th>Раскрыто</th>
+                <th>Статус</th>
+                <th>По всей книге</th>
               </tr>
             </thead>
             <tbody>
@@ -119,7 +119,7 @@ function SceneLink({ id }: { id: string }) {
   const s = p?.scenes[n];
   return (
     <a href={`#/scene/${id}`} onClick={(e) => (e.stopPropagation(), e.preventDefault(), go('scene', id))}>
-      {n >= 0 && <span className="faint">Scene {n + 1}</span>} {s?.card.title}
+      {n >= 0 && <span className="faint">Сцена {n + 1}</span>} {s?.card.title}
     </a>
   );
 }
@@ -156,38 +156,38 @@ function ThreadDrawer({ thread, onClose }: { thread: Thread; onClose: () => void
       }
     >
       <div className="stack lg">
-        <Field label="Title">
+        <Field label="Название">
           <input className="input" value={t.title} onChange={(e) => setT({ ...t, title: e.target.value })} />
         </Field>
         <div className="grid-2">
-          <Field label="Kind">
+          <Field label="Тип">
             <select className="select" value={t.kind} onChange={(e) => setT({ ...t, kind: e.target.value as Thread['kind'] })}>
-              <option value="mystery">Mystery</option>
-              <option value="arc">Arc</option>
-              <option value="setup-payoff">Setup and payoff</option>
-              <option value="relationship">Relationship</option>
+              <option value="mystery">Загадка</option>
+              <option value="arc">Арка</option>
+              <option value="setup-payoff">Завязка и раскрытие</option>
+              <option value="relationship">Отношения</option>
             </select>
           </Field>
-          <Field label="Status">
+          <Field label="Статус">
             <select className="select" value={t.status} onChange={(e) => setT({ ...t, status: e.target.value as Thread['status'] })}>
-              <option value="planned">Planned</option>
-              <option value="open">Open</option>
-              <option value="paid-off">Paid off</option>
-              <option value="dropped">Dropped</option>
+              <option value="planned">Запланировано</option>
+              <option value="open">Открыто</option>
+              <option value="paid-off">Раскрыто</option>
+              <option value="dropped">Отменено</option>
             </select>
           </Field>
         </div>
-        <Field label="What it is">
+        <Field label="Описание">
           <textarea className="textarea" value={t.description} onChange={(e) => setT({ ...t, description: e.target.value })} />
         </Field>
         <div className="grid-2">
-          <Field label="Set up in">
+          <Field label="Заложено в">
             <select className="select" value={t.setup_scene ?? ''} onChange={(e) => setT({ ...t, setup_scene: e.target.value || null })}>
               <option value="">—</option>
               {sceneOpts}
             </select>
           </Field>
-          <Field label="Paid off in">
+          <Field label="Раскрыто в">
             <select className="select" value={t.payoff_scene ?? ''} onChange={(e) => setT({ ...t, payoff_scene: e.target.value || null })}>
               <option value="">—</option>
               {sceneOpts}
@@ -195,18 +195,18 @@ function ThreadDrawer({ thread, onClose }: { thread: Thread; onClose: () => void
           </Field>
         </div>
         {t.beats.length > 0 && (
-          <Field label="Steps along the way">
+          <Field label="Промежуточные этапы">
             <div className="list">
               {t.beats.map((b, i) => (
                 <div className="list-item" key={i} style={{ cursor: 'default' }}>
-                  {p!.scenes.some((s) => s.id === b.scene) && <span className="faint">Scene {p!.scenes.findIndex((s) => s.id === b.scene) + 1}</span>}
+                  {p!.scenes.some((s) => s.id === b.scene) && <span className="faint">Сцена {p!.scenes.findIndex((s) => s.id === b.scene) + 1}</span>}
                   <span className="grow">{b.note}</span>
                 </div>
               ))}
             </div>
           </Field>
         )}
-        {!isNew && <p className="faint">Saving checks which scenes depend on this thread and offers to show the knock-on changes if any do.</p>}
+        {!isNew && <p className="faint">При сохранении проверяются сцены, связанные с этой линией, и предлагаются необходимые изменения.</p>}
       </div>
     </Drawer>
   );
@@ -236,7 +236,7 @@ export function Characters({ id }: { id?: string }) {
             <p className="sub">
               {p.life
                 ? 'The real people in the book: how they relate to you, whether they are living, how they are named, and whether they know they are in it.'
-                : 'Who they are, how they sound, and what they know when. Click any square in the grid to change what someone knows at that point; the book will be checked for knock-on changes.'}
+                : 'Кто они, как говорят и что знают в каждый момент. Нажмите на ячейку, чтобы изменить знания персонажа; книга будет проверена на связанные изменения.'}
             </p>
           </div>
         </div>
@@ -305,11 +305,11 @@ function CharacterDetail({ c, onEdit }: { c: CharacterEntry; onEdit: () => void 
                 <div className="row wrap" style={{ marginTop: 6 }}>
                   <Badge kind={c.bio.naming && c.bio.naming !== 'real' ? 'info' : 'outline'}>{c.bio.naming === 'pseudonym' ? 'Pseudonym' : c.bio.naming === 'composite' ? 'Composite' : 'Real name'}</Badge>
                   <Badge kind={c.bio.consent === 'approved' || c.bio.consent === 'not-needed' ? 'success' : c.bio.consent === 'objected' ? 'danger' : 'warning'}>{CONSENT_LABEL[c.bio.consent ?? 'not-asked']}</Badge>
-                  {c.bio.sensitive && <Badge kind="warning">Sensitive</Badge>}
+                  {c.bio.sensitive && <Badge kind="warning">Конфиденциально</Badge>}
                 </div>
               )}
             </div>
-            <Button onClick={onEdit}>Edit</Button>
+            <Button onClick={onEdit}>Изменить</Button>
           </div>
           {c.bio.background && <p className="serif" style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 12 }}>{c.bio.background}</p>}
           {c.bio.goals.length > 0 && (
@@ -331,7 +331,7 @@ function CharacterDetail({ c, onEdit }: { c: CharacterEntry; onEdit: () => void 
             {c.voice.sample_lines.map((l, i) => (
               <div key={i} className="quote">“{l}”</div>
             ))}
-            {c.voice.avoid.length > 0 && <div className="faint">Never: {c.voice.avoid.join(', ')}</div>}
+            {c.voice.avoid.length > 0 && <div className="faint">Никогда: {c.voice.avoid.join(', ')}</div>}
           </div>
         </div>
       </div>
@@ -340,7 +340,7 @@ function CharacterDetail({ c, onEdit }: { c: CharacterEntry; onEdit: () => void 
 
       {!p!.life && <div className="card" style={{ overflowX: 'auto' }}>
         <div className="card-head">
-          <h3>What {c.bio.name.split(' ')[0]} knows, scene by scene</h3>
+          <h3>Что {c.bio.name.split(' ')[0]} knows, scene by scene</h3>
           <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>Filled = knows by the end of that scene. Outlined = not in the scene.</span>
         </div>
         {facts.length ? (
@@ -376,14 +376,14 @@ function CharacterDetail({ c, onEdit }: { c: CharacterEntry; onEdit: () => void 
             </tbody>
           </table>
         ) : (
-          <p className="muted">Nothing recorded yet. It fills in as scenes are written and checked for what changed.</p>
+          <p className="muted">Записей пока нет. Данные появятся после написания и анализа сцен.</p>
         )}
       </div>}
 
       {timeline.length > 0 && !p!.life && (
         <div className="card">
           <div className="card-head">
-            <h3>Where they are, what they want</h3>
+            <h3>Где находятся и чего хотят</h3>
           </div>
           <div className="list">
             {timeline.map((s) => {
@@ -413,7 +413,7 @@ function CharacterDetail({ c, onEdit }: { c: CharacterEntry; onEdit: () => void 
                         <Heart size={11} /> {v} → {p!.characters.find((x) => x.id === o)?.bio.name ?? o}
                       </span>
                     ))}
-                    {!snap.alive && <Badge kind="danger" icon={<Skull />}>Dead</Badge>}
+                    {!snap.alive && <Badge kind="danger" icon={<Skull />}>Мёртв</Badge>}
                   </span>
                 </button>
               );
@@ -434,7 +434,7 @@ function PersonStories({ id }: { id: string }) {
   return (
     <div className="card">
       <div className="card-head">
-        <h3>In your stories</h3>
+        <h3>В ваших рассказах</h3>
       </div>
       {stories.length ? (
         <div className="list">
@@ -449,7 +449,7 @@ function PersonStories({ id }: { id: string }) {
           ))}
         </div>
       ) : (
-        <p className="muted">Not in a story yet. Mention them in a session and the ghostwriter will ask about them.</p>
+        <p className="muted">Пока не участвует в истории. Упомяните этого человека на интервью, и помощник задаст вопросы.</p>
       )}
     </div>
   );
@@ -483,42 +483,42 @@ function CharacterDrawer({ c, onClose }: { c: CharacterEntry; onClose: () => voi
     >
       <div className="stack lg">
         <div className="grid-2">
-          <Field label="Name">
+          <Field label="Имя">
             <input className="input" value={bio.name} onChange={(e) => setBio({ ...bio, name: e.target.value })} />
           </Field>
           {life ? (
-            <Field label="Who they are to you">
-              <input className="input" value={bio.relationship ?? ''} placeholder="Dad, workmate at Burton's…" onChange={(e) => setBio({ ...bio, relationship: e.target.value })} />
+            <Field label="Кем приходится вам">
+              <input className="input" value={bio.relationship ?? ''} placeholder="Отец, коллега по работе…" onChange={(e) => setBio({ ...bio, relationship: e.target.value })} />
             </Field>
           ) : (
-            <Field label="Role">
+            <Field label="Роль">
               <input className="input" value={bio.role} onChange={(e) => setBio({ ...bio, role: e.target.value })} />
             </Field>
           )}
         </div>
         {life && (
           <div className="grid-2">
-            <Field label="Living?">
+            <Field label="Жив?">
               <select className="select" value={bio.living === true ? 'yes' : bio.living === false ? 'no' : ''} onChange={(e) => setBio({ ...bio, living: e.target.value === 'yes' ? true : e.target.value === 'no' ? false : null })}>
-                <option value="">Not sure</option>
-                <option value="yes">Living</option>
-                <option value="no">Died</option>
+                <option value="">Неизвестно</option>
+                <option value="yes">Жив</option>
+                <option value="no">Умер</option>
               </select>
             </Field>
-            <Field label="Born / died">
+            <Field label="Рождение / смерть">
               <div className="row">
-                <input className="input" value={bio.born ?? ''} placeholder="1921" aria-label="Born" onChange={(e) => setBio({ ...bio, born: e.target.value })} />
-                <input className="input" value={bio.died ?? ''} placeholder="1983" aria-label="Died" onChange={(e) => setBio({ ...bio, died: e.target.value })} />
+                <input className="input" value={bio.born ?? ''} placeholder="1921" aria-label="Родился" onChange={(e) => setBio({ ...bio, born: e.target.value })} />
+                <input className="input" value={bio.died ?? ''} placeholder="1983" aria-label="Умер" onChange={(e) => setBio({ ...bio, died: e.target.value })} />
               </div>
             </Field>
-            <Field label="In the book as" hint="A pseudonym or composite is mentioned in the author's note.">
+            <Field label="В книге под именем" hint="Псевдоним или собирательный образ отмечается в примечании автора.">
               <select className="select" value={bio.naming ?? 'real'} onChange={(e) => setBio({ ...bio, naming: e.target.value as typeof bio.naming })}>
-                <option value="real">Their real name</option>
-                <option value="pseudonym">A pseudonym</option>
-                <option value="composite">A composite of several people</option>
+                <option value="real">Настоящее имя</option>
+                <option value="pseudonym">Псевдоним</option>
+                <option value="composite">Собирательный образ нескольких людей</option>
               </select>
             </Field>
-            <Field label="Do they know they are in it?">
+            <Field label="Знают ли они, что включены в книгу?">
               <select className="select" value={bio.consent ?? 'not-asked'} onChange={(e) => setBio({ ...bio, consent: e.target.value as typeof bio.consent })}>
                 {Object.entries(CONSENT_LABEL).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -536,18 +536,18 @@ function CharacterDrawer({ c, onClose }: { c: CharacterEntry; onClose: () => voi
           <textarea className="textarea prose" rows={5} value={bio.background} onChange={(e) => setBio({ ...bio, background: e.target.value })} />
         </Field>
         {!life && (
-          <Field label="Goals">
+          <Field label="Цели">
             <ListEditor items={bio.goals} onChange={(goals) => setBio({ ...bio, goals })} numbered={false} />
           </Field>
         )}
         <div className="section-title">{life ? 'How they talked' : 'How they speak'}</div>
-        <Field label="Speech patterns">
+        <Field label="Особенности речи">
           <ListEditor items={voice.speech_patterns} onChange={(speech_patterns) => setVoice({ ...voice, speech_patterns })} numbered={false} />
         </Field>
-        <Field label="Sample lines" hint="Lines they would really say. Their dialogue is checked against these.">
+        <Field label="Примеры реплик" hint="Фразы, которые персонаж действительно мог бы произнести. Диалоги сверяются с ними.">
           <ListEditor items={voice.sample_lines} onChange={(sample_lines) => setVoice({ ...voice, sample_lines })} numbered={false} />
         </Field>
-        <Field label="Never says or does">
+        <Field label="Никогда не говорит и не делает">
           <ListEditor items={voice.avoid} onChange={(avoid) => setVoice({ ...voice, avoid })} numbered={false} />
         </Field>
       </div>

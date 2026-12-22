@@ -9,11 +9,11 @@ import { Badge, Button } from './ui';
 import { fieldTarget, MicButton, useDictation } from './dictate';
 
 export const NOTE_KIND: Record<MarginNote['kind'], { label: string; badge: 'accent' | 'info' | 'warning' | 'outline' | 'danger' }> = {
-  gap: { label: 'Gap', badge: 'accent' },
-  versions: { label: 'Two versions', badge: 'info' },
-  thin: { label: 'Needs more', badge: 'warning' },
-  voice: { label: 'Your voice', badge: 'outline' },
-  source: { label: 'Not something you said', badge: 'danger' },
+  gap: { label: 'Пробел', badge: 'accent' },
+  versions: { label: 'Две версии', badge: 'info' },
+  thin: { label: 'Нужно дополнить', badge: 'warning' },
+  voice: { label: 'Ваш голос', badge: 'outline' },
+  source: { label: 'Не из ваших слов', badge: 'danger' },
 };
 
 /**
@@ -26,7 +26,7 @@ export function NotesPanel({ scene, notes, onJump, onChanged, footer }: { scene:
   const open = notes.filter((n) => n.status === 'open');
   const done = notes.filter((n) => n.status !== 'open');
   return (
-    <aside className="notes-pane" aria-label="Margin notes">
+    <aside className="notes-pane" aria-label="Заметки на полях">
       <div className="inspector-title">
         <span className="row">
           <MessageSquareText size={14} /> Notes from your ghostwriter
@@ -37,7 +37,7 @@ export function NotesPanel({ scene, notes, onJump, onChanged, footer }: { scene:
         {open.map((n) => (
           <NoteCard key={n.id} scene={scene} note={n} onJump={onJump} onChanged={onChanged} />
         ))}
-        {!open.length && <p className="muted small">Nothing waiting on you in this scene.</p>}
+        {!open.length && <p className="muted small">В этой сцене от вас ничего не требуется.</p>}
         {done.length > 0 && (
           <button className="link faint small" onClick={() => setShowDone(!showDone)}>
             {showDone ? 'Hide' : 'Show'} {done.length} answered
@@ -64,7 +64,7 @@ function NoteCard({ scene, note, onJump, onChanged }: { scene: string; note: Mar
       await post(`/scenes/${scene}/notes/${note.id}`, patch);
       onChanged();
     } catch (e) {
-      fail('Could not save the answer')(e);
+      fail('Не удалось сохранить ответ')(e);
     } finally {
       setBusy(false);
     }
@@ -75,11 +75,11 @@ function NoteCard({ scene, note, onJump, onChanged }: { scene: string; note: Mar
     <div className={cx('note-card', closed && 'closed')}>
       <div className="row">
         <Badge kind={k.badge}>{k.label}</Badge>
-        {note.status === 'later' && <span className="faint small">Next session</span>}
-        {note.status === 'dismissed' && <span className="faint small">Dismissed</span>}
+        {note.status === 'later' && <span className="faint small">Следующий сеанс</span>}
+        {note.status === 'dismissed' && <span className="faint small">Отклонено</span>}
       </div>
       {note.quote && (
-        <button className="note-quote" onClick={() => onJump(note.quote)} title="Show in the text">
+        <button className="note-quote" onClick={() => onJump(note.quote)} title="Показать в тексте">
           {note.quote.length > 120 ? `${note.quote.slice(0, 118)}…` : note.quote}
         </button>
       )}
@@ -97,16 +97,16 @@ function NoteCard({ scene, note, onJump, onChanged }: { scene: string; note: Mar
               ))}
             </div>
           )}
-          <textarea ref={ref} className="textarea" rows={2} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Tell me, or talk…" aria-label="Your answer" />
+          <textarea ref={ref} className="textarea" rows={2} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Расскажите или продиктуйте…" aria-label="Ваш ответ" />
           <div className="btn-row">
-            <MicButton dictation={dictation} label="Talk" compact />
+            <MicButton dictation={dictation} label="Говорить" compact />
             <Button size="sm" variant="primary" icon={<Check />} disabled={!answer.trim() || busy} onClick={() => save({ answer, status: 'answered' })}>
               Answer
             </Button>
-            <Button size="sm" variant="ghost" icon={<Clock />} disabled={busy} onClick={() => save({ status: 'later' })} tip="Ask me in the next session">
+            <Button size="sm" variant="ghost" icon={<Clock />} disabled={busy} onClick={() => save({ status: 'later' })} tip="Спросить на следующем сеансе">
               Later
             </Button>
-            <Button size="sm" variant="ghost" iconOnly icon={<X />} disabled={busy} onClick={() => save({ status: 'dismissed' })} tip="Leave it as it is" />
+            <Button size="sm" variant="ghost" iconOnly icon={<X />} disabled={busy} onClick={() => save({ status: 'dismissed' })} tip="Оставить как есть" />
           </div>
         </>
       )}
@@ -136,7 +136,7 @@ export function ReviseBox({ scene }: { scene: string }) {
   const revise = async () => {
     setBusy(true);
     try {
-      await job(`/life/chapters/${chapter.id}/revise`, { feedback: text }, 'Revising');
+      await job(`/life/chapters/${chapter.id}/revise`, { feedback: text }, 'Редактура');
       await refresh();
       go('revision', chapter.id);
     } catch {
@@ -147,10 +147,10 @@ export function ReviseBox({ scene }: { scene: string }) {
   };
   return (
     <>
-      <div className="eyebrow">Anything else about this chapter?</div>
-      <textarea ref={ref} className="textarea" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="It’s too posh. Dad wasn’t like that…" aria-label="What to change" />
+      <div className="eyebrow">Что ещё нужно изменить в этой главе?</div>
+      <textarea ref={ref} className="textarea" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Слишком вычурно. Отец был не таким…" aria-label="Что изменить" />
       <div className="btn-row">
-        <MicButton dictation={dictation} label="Talk" compact />
+        <MicButton dictation={dictation} label="Говорить" compact />
         <Button size="sm" variant="primary" icon={<Wand2 />} disabled={busy} onClick={revise}>
           {busy ? 'Revising…' : text.trim() ? 'Revise' : 'Revise with my answers'}
         </Button>
