@@ -60,7 +60,7 @@ export function DiscoveryPanel({ step, canSuggest = true }: { step: DiscoverySte
         {saved && <Badge kind={active ? 'success' : 'warning'}>{active ? 'In use' : 'Plan changed · paused'}</Badge>}
         {proposal && <span className="muted num">${proposal.spent.toFixed(3)}</span>}
         <Button variant="ghost" icon={toggle ? <ChevronDown /> : <ChevronRight />} aria-expanded={toggle}
-          disabled={!!running} onClick={() => setOpen(!open)}>{toggle ? 'Close' : proposal || saved ? 'Review' : 'Explore'}</Button>
+          disabled={!!running} onClick={() => setOpen(!open)}>{toggle ? 'Закрыть' : proposal || saved ? 'Проверить' : 'Explore'}</Button>
       </div>
       <p className="muted">{trials
         ? 'Try pivotal scenes before committing to a plot. Choose what the planner takes from them. The trial pages stay out of your manuscript.'

@@ -319,7 +319,7 @@ function ProposedPoint({ pp }: { pp: { id: string; title: string; description: s
         {edit ? <textarea className="textarea" value={text} onChange={(e) => setText(e.target.value)} rows={2} /> : <div className="muted" style={{ lineHeight: 1.5 }}>{pp.description}</div>}
       </div>
       <Button size="sm" variant="success" icon={<Check />} onClick={() => post('/pipeline/accept-plot-point', { id: pp.id, edits: edit ? { description: text } : {} }).then(refresh)}>
-        Accept
+        Принять
       </Button>
       {!edit && <Button size="sm" variant="ghost" iconOnly icon={<Pencil />} tip="Изменить" onClick={() => setEdit(true)} />}
       <Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Отклонить" onClick={() => post('/pipeline/reject-plot-point', { id: pp.id }).then(refresh)} />
@@ -387,7 +387,7 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
           {plural(p!.structure.acts.length, 'act')}, {plural(p!.structure.acts.flatMap((a) => a.chapters).length, 'chapter')}. You can change the order of scenes in the manuscript at any time.
         </p>
         <Button icon={<Layers />} onClick={() => go('outline')}>
-          Open the manuscript
+          Открыть рукопись
         </Button>
       </div>
     );
@@ -650,7 +650,7 @@ function ProseStep({ job: _job }: { job: any }) {
     }
     setBusy(chapter ?? 'all');
     try {
-      const r = await run<{ scene: string; words: number }[]>(chapter ? '/pipeline/write-chapter' : '/pipeline/write-all', chapter ? { chapter } : {}, 'Writing');
+      const r = await run<{ scene: string; words: number }[]>(chapter ? '/pipeline/write-chapter' : '/pipeline/write-all', chapter ? { chapter } : {}, 'Написание');
       toast({ kind: 'success', message: `Wrote ${plural(r.length, 'scene')}`, detail: `${r.reduce((n, x) => n + x.words, 0).toLocaleString('en')} words, each one tidied and checked against its plan.`, action: { label: 'Открыть рукопись', run: () => go('outline') } });
     } finally {
       setBusy(null);
@@ -674,7 +674,7 @@ function ProseStep({ job: _job }: { job: any }) {
             </Button>
             {outlineRead && (
               <Button variant="ghost" onClick={() => go('reader')}>
-                Open the reader report
+                Открыть отчёт читателя
               </Button>
             )}
           </div>
@@ -720,7 +720,7 @@ function ProseStep({ job: _job }: { job: any }) {
                 <span style={{ width: `${(done / Math.max(1, c.scenes.length)) * 100}%`, background: 'var(--success)' }} />
               </div>
               <Button size="sm" icon={<PenLine />} onClick={() => write(c.id)} disabled={!!working || done === c.scenes.length}>
-                {working === c.id ? 'Writing…' : 'Write chapter'}
+                {working === c.id ? 'Writing…' : 'Написать главу'}
               </Button>
             </div>
           </div>
@@ -779,7 +779,7 @@ function ReviewStep() {
       actions={
         <>
           <Button variant="primary" icon={<Telescope />} onClick={read} disabled={working || checkingNow}>
-            {working ? 'Reading…' : 'Run the test reader'}
+            {working ? 'Reading…' : 'Запустить пробное чтение'}
           </Button>
           {!p!.life && <Button onClick={() => go('reader')} disabled={working || checkingNow}>Рассмотреть варианты второго черновика</Button>}
           <Button icon={<ScanSearch />} onClick={check} disabled={working || checkingNow}>

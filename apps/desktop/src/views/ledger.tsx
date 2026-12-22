@@ -138,7 +138,7 @@ function ObligationDrawer({ obligation, onClose, onSaved }: { obligation: Obliga
   };
   const sceneOpts = p!.scenes.map((s, i) => (
     <option key={s.id} value={s.id}>
-      Scene {i + 1}: {s.card.title}
+      Сцена {i + 1}: {s.card.title}
     </option>
   ));
   const pick = (k: 'setup_scene' | 'payoff_scene' | 'eligible_from') => (
@@ -155,15 +155,15 @@ function ObligationDrawer({ obligation, onClose, onSaved }: { obligation: Obliga
         <>
           {!isNew && (
             <Button variant="ghost" icon={<Trash2 />} onClick={remove}>
-              Remove
+              Удалить
             </Button>
           )}
           <span className="grow" />
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            Отмена
           </Button>
           <Button variant="primary" icon={<Check />} onClick={save} disabled={!o.description.trim()}>
-            Save
+            Сохранить
           </Button>
         </>
       }

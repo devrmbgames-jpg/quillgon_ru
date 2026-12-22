@@ -222,7 +222,7 @@ function SceneRow({ s, p, last, selected, onSelect, onOpen, onMove }: { s: Scene
             {s.issues.length + s.contradictions.length}
           </Badge>
         )}
-        {c.lock !== 'none' && <Lock size={13} className="faint" aria-label={c.lock === 'card' ? 'Plan locked' : c.lock === 'prose' ? 'Text locked' : 'Plan and text locked'} />}
+        {c.lock !== 'none' && <Lock size={13} className="faint" aria-label={c.lock === 'card' ? 'Plan locked' : c.lock === 'prose' ? 'Текст заблокирован' : 'Plan and text locked'} />}
         <span className="faint num" style={{ fontSize: 'var(--fs-caption)', minWidth: 40, textAlign: 'right' }}>
           {s.words ? `${s.words} w` : ''}
         </span>

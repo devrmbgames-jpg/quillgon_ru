@@ -94,7 +94,7 @@ export function SceneEditor({ id }: { id: string }) {
       failureShown.current = true;
       toast({
         kind: 'error',
-        message: gone ? 'Your last edits to the scene you just left were not saved' : 'Your latest edits are not saved',
+        message: gone ? 'Your last edits to the scene you just left were not saved' : 'Последние изменения не сохранены',
         detail: gone ? message : `${message}. The text is kept here and saving retries when you type.`,
         action: { label: 'Повторить', run: () => void retry() },
       });
@@ -175,7 +175,7 @@ export function SceneEditor({ id }: { id: string }) {
   }, [polishing]);
   const busy =
     localBusy ??
-    (elsewhere ? 'Writing' : writing ? 'Writing' : revising ? (revising.about?.mode === 'fresh' ? 'Rewriting' : 'Revising') : styling ? 'Tidying the wording' : reading ? 'Noting what changed in the story' : accepting ? 'Noting what changed in the story' : null);
+    (elsewhere ? 'Написание' : writing ? 'Написание' : revising ? (revising.about?.mode === 'fresh' ? 'Rewriting' : 'Редактура') : styling ? 'Литературная правка' : reading ? 'Фиксация изменений сюжета' : accepting ? 'Фиксация изменений сюжета' : null);
 
   const styleReport = useStyleCheck(prose.text, p?.style.sheet);
   const styleMarks = useMemo<StyleMark[]>(() => (styleReport?.violations ?? []).filter((v) => v.end > v.start).map((v) => ({ from: v.start, to: v.end, kind: v.kind, message: v.message })), [styleReport]);
@@ -306,7 +306,7 @@ export function SceneEditor({ id }: { id: string }) {
     });
 
   const regenerate = (mode: 'minimal' | 'fresh') =>
-    withBusy(mode === 'fresh' ? 'Rewriting' : 'Revising', async () => {
+    withBusy(mode === 'fresh' ? 'Rewriting' : 'Редактура', async () => {
       await saveProseFirst();
       const r = await runJob<{ before: string; after: string }>(`/scenes/${id}/regenerate`, { mode });
       if (mode === 'fresh') return void toast({ kind: 'success', message: 'Сцена переписана по плану' });
@@ -337,7 +337,7 @@ export function SceneEditor({ id }: { id: string }) {
   const setLock = (lock: SceneCard['lock']) =>
     withBusy('Блокировка', async () => {
       await post(`/scenes/${id}/status`, { lock, ...(lock === 'both' ? { status: 'locked' } : card.status === 'locked' ? { status: 'approved' } : {}) });
-      toast({ kind: 'success', message: lock === 'none' ? 'Unlocked' : 'Locked', detail: lock === 'none' ? undefined : 'Knock-on changes will ask you about this scene instead of changing it.' });
+      toast({ kind: 'success', message: lock === 'none' ? 'Unlocked' : 'Заблокировано', detail: lock === 'none' ? undefined : 'Knock-on changes will ask you about this scene instead of changing it.' });
     });
 
   const approve = () =>
@@ -348,7 +348,7 @@ export function SceneEditor({ id }: { id: string }) {
   const remove = async () => {
     const ok = await confirm({
       title: 'Удалить эту сцену?',
-      message: `“${card.title || 'Untitled scene'}” will be removed. You will then be shown any other scenes this affects.`,
+      message: `“${card.title || 'Сцена без названия'}” will be removed. You will then be shown any other scenes this affects.`,
       confirmLabel: 'Удалить сцену',
       danger: true,
     });
@@ -358,7 +358,7 @@ export function SceneEditor({ id }: { id: string }) {
       prose.discard();
       const r = await del<{ ripple?: unknown; impact?: ImpactResult }>(`/scenes/${id}?ripple=1`);
       discardCard();
-      toast({ kind: 'info', message: `Deleted “${card.title || 'Untitled scene'}”` });
+      toast({ kind: 'info', message: `Deleted “${card.title || 'Сцена без названия'}”` });
       await refresh();
       go(r.ripple ? 'ripple' : 'outline');
     } catch (e) {
@@ -499,7 +499,7 @@ export function SceneEditor({ id }: { id: string }) {
                     </div>
                   ))}
                   <Button size="sm" variant="ghost" icon={<Plus />} style={{ alignSelf: 'flex-start' }} onClick={() => set('mentions', [...card.mentions, { character: card.pov, fact: p.facts[0]?.id ?? 'fact' }])}>
-                    Add
+                    Добавить
                   </Button>
                 </div>
               </Field>
@@ -512,10 +512,10 @@ export function SceneEditor({ id }: { id: string }) {
           {cardDirty && (
             <div className="decision-bar">
               <Button variant="primary" icon={<Check />} kbd={keys('S')} onClick={saveCard}>
-                Save scene plan
+                Сохранить план сцены
               </Button>
               <Button variant="ghost" icon={<Undo2 />} onClick={discardCard}>
-                Discard
+                Отклонить
               </Button>
             </div>
           )}
@@ -554,12 +554,12 @@ export function SceneEditor({ id }: { id: string }) {
             </>
           ) : null}
           <Button size="sm" variant="ghost" icon={card.status === 'approved' ? <BookOpenCheck /> : <Check />} onClick={approve} disabled={!!busy || card.status === 'locked'}>
-            {card.status === 'approved' ? 'Approved' : 'Approve'}
+            {card.status === 'approved' ? 'Утверждено' : 'Утвердить'}
           </Button>
-          <Button size="sm" variant="ghost" iconOnly icon={card.lock === 'none' ? <LockOpen /> : <Lock />} tip={card.lock === 'none' ? 'Lock this scene so nothing changes its plan or text' : 'Unlock'} onClick={() => setLock(card.lock === 'none' ? 'both' : 'none')} disabled={!!busy} />
+          <Button size="sm" variant="ghost" iconOnly icon={card.lock === 'none' ? <LockOpen /> : <Lock />} tip={card.lock === 'none' ? 'Lock this scene so nothing changes its plan or text' : 'Разблокировать'} onClick={() => setLock(card.lock === 'none' ? 'both' : 'none')} disabled={!!busy} />
           {p.life && detail.prose && (
             <Button size="sm" variant="ghost" icon={<MessageSquareText />} aria-expanded={notesOpen && !focus} onClick={() => setNotesOpen(!notesOpen)}>
-              Notes{notes.some((n) => n.status === 'open') ? ` (${notes.filter((n) => n.status === 'open').length})` : ''}
+              Заметки{notes.some((n) => n.status === 'open') ? ` (${notes.filter((n) => n.status === 'open').length})` : ''}
             </Button>
           )}
           <Button size="sm" variant="ghost" icon={<PanelRight />} aria-expanded={inspector && !focus} aria-controls="scene-inspector" onClick={() => { const next = focus || !inspector; if (focus) setFocus(false); setInspector(next); savePref('sceneInspector', next); }}>План сцены{cardDirty ? ' •' : ''}</Button>
@@ -629,7 +629,7 @@ export function SceneEditor({ id }: { id: string }) {
                 title="Эта сцена ещё не написана"
                 actions={
                   <Button variant="primary" icon={<Wand2 />} onClick={write} disabled={!!busy || !(card.beats.length || card.outcome)}>
-                    Write this scene
+                    Написать эту сцену
                   </Button>
                 }
               >
@@ -666,7 +666,7 @@ export function SceneEditor({ id }: { id: string }) {
           footer={
             <>
               <Button variant="ghost" onClick={() => setImpact(null)}>
-                Not now
+                Не сейчас
               </Button>
               <Button variant="primary" icon={<Waves />} onClick={() => post('/ripple/start', { change: impact.change }).then(() => (setImpact(null), go('ripple')), fail('Не удалось определить связанные изменения'))}>
                 See knock-on changes
@@ -704,7 +704,7 @@ export function SceneEditor({ id }: { id: string }) {
           footer={
             <>
               <Button variant="ghost" onClick={() => setFacts(null)}>
-                Not yet
+                Пока нет
               </Button>
               <Button variant="primary" icon={<Waves />} onClick={acceptFacts} disabled={!!busy}>
                 Update the plan and see knock-on changes
@@ -758,7 +758,7 @@ function SyncBanner({ state, busy, onReadBack, onRevise, onFresh, onKeep, cardDi
           <span>Проверьте изменения, чтобы обновить память книги. Правки одних лишь формулировок обрабатываются сразу.</span>
           <div className="btn-row">
             <Button size="sm" variant="primary" onClick={onReadBack} disabled={busy} icon={<ScanText />}>
-              Check what changed
+              Проверить изменения
             </Button>
           </div>
         </div>
@@ -860,7 +860,7 @@ export function ProseReviewDialog({ review, onClose, onDone }: { review: ProseRe
             </button>
           </span>
           <Button variant="ghost" onClick={onClose}>
-            Reject
+            Отклонить
           </Button>
           <Button
             variant="primary"
@@ -878,7 +878,7 @@ export function ProseReviewDialog({ review, onClose, onDone }: { review: ProseRe
               }
             }}
           >
-            Accept
+            Принять
           </Button>
         </>
       }
@@ -896,20 +896,20 @@ const RULE: Record<string, string> = {
   prefer: 'Предпочтительное слово',
   banned: 'Запрещённая формулировка',
   spelling: 'Орфография',
-  'em-dash': 'Em dashes',
+  'em-dash': 'Длинное тире',
   semicolon: 'Точки с запятой',
   exclamation: 'Восклицательные знаки',
   quotes: 'Кавычки',
-  'dialogue-tag': 'Dialogue tags',
+  'dialogue-tag': 'Глаголы речи',
   'sentence-length': 'Sentence length',
   pov: 'Точка зрения',
   tense: 'Время повествования',
   contraction: 'Сокращения',
   adverb: 'Наречия',
-  'filter-word': 'Filter words',
+  'filter-word': 'Слова-фильтры',
   rhythm: 'Ритм',
   'dialogue-share': 'Amount of dialogue',
-  'paragraph-length': 'Paragraph length',
+  'paragraph-length': 'Длина абзаца',
 };
 
 /** Every style-sheet violation in the scene, grouped by rule; click one to jump to it. */
@@ -1030,7 +1030,7 @@ function LedgerFields({ card, onChange }: { card: SceneCard; onChange: <K extend
           Setups and payoffs
         </span>
         <Button size="sm" variant="ghost" onClick={() => go('threads', 'ledger')}>
-          See all
+          Показать все
         </Button>
       </div>
       <Field label="Закладывает">

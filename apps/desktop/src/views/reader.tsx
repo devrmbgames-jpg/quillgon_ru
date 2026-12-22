@@ -38,12 +38,12 @@ export function ReaderReport() {
   // "scene 12" for a scene id: its place in the book, never the raw id.
   const sceneName = (id: string | null | undefined, cap = false) => {
     const i = p ? p.scenes.findIndex((s) => s.id === id) : -1;
-    return i < 0 ? (cap ? 'A scene' : 'a scene') : `${cap ? 'Scene' : 'scene'} ${i + 1}`;
+    return i < 0 ? (cap ? 'A scene' : 'a scene') : `${cap ? 'Сцена' : 'scene'} ${i + 1}`;
   };
   const runReader = async () => {
     setBusy(true);
     try {
-      const r = await run<Report>('/quality/reader', { ...(act ? { act } : {}), mode }, mode === 'outline' ? 'The test read of the plan' : 'The test read');
+      const r = await run<Report>('/quality/reader', { ...(act ? { act } : {}), mode }, mode === 'outline' ? 'Пробное чтение плана' : 'Пробное чтение');
       toast({ kind: 'success', message: 'Пробное чтение завершено', detail: `Average interest ${r.mean_engagement} out of 5` });
       await load(r.id);
     } finally {
@@ -90,7 +90,7 @@ export function ReaderReport() {
               ]}
             />
             <Button variant="primary" icon={mode === 'outline' ? <ScrollText /> : <Telescope />} onClick={runReader} disabled={working || !canRead}>
-              {mode === 'outline' ? 'Test-read the plan' : 'Run the test reader'}
+              {mode === 'outline' ? 'Test-read the plan' : 'Запустить пробное чтение'}
             </Button>
           </div>
         </div>
@@ -213,10 +213,10 @@ export function ReaderReport() {
                   <div className="row" style={{ marginBottom: 8 }}>
                     <span className="faint">{sceneName(selEntry.scene, true)}</span>
                     <strong>{p.scenes.find((s) => s.id === selEntry.scene)?.card.title}</strong>
-                    <Badge kind="accent">{selEntry.engagement} out of 5</Badge>
+                    <Badge kind="accent">{selEntry.engagement} из 5</Badge>
                     <span className="grow" />
                     <Button size="sm" variant="ghost" icon={<Eye />} onClick={() => go('scene', selEntry.scene)}>
-                      Open scene
+                      Открыть сцену
                     </Button>
                   </div>
                   <p style={{ lineHeight: 1.55 }}>
@@ -350,7 +350,7 @@ function TwistTable({ twists }: { twists: TwistCheck[] }) {
   const { go, project: p } = useApp();
   const sceneName = (id: string, cap = false) => {
     const i = p ? p.scenes.findIndex((s) => s.id === id) : -1;
-    return i < 0 ? (cap ? 'A scene' : 'a scene') : `${cap ? 'Scene' : 'scene'} ${i + 1}`;
+    return i < 0 ? (cap ? 'A scene' : 'a scene') : `${cap ? 'Сцена' : 'scene'} ${i + 1}`;
   };
   return (
     <div className="card">

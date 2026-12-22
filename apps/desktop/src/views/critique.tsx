@@ -98,7 +98,7 @@ export function PlanCritique() {
         <h3>Проверка плана</h3>
         <span className="muted grow">Выявляет слабые места плана до написания текста.</span>
         <Button size="sm" icon={<ScanSearch />} onClick={go} disabled={working || !p?.scenes.length}>
-          {c ? 'Check again' : 'Check the plan'}
+          {c ? 'Проверить снова' : 'Check the plan'}
         </Button>
       </div>
       {working && <Working job={running ?? revising} fallback="Чтение плана" />}
@@ -155,10 +155,10 @@ export function PredictabilityCheck({ scene }: { scene: string }) {
       <div className="row">
         <Gauge size={15} className="faint" />
         <span className="grow" style={{ fontWeight: 600 }}>
-          How easy is this to guess?
+          Насколько это предсказуемо?
         </span>
         <Button size="sm" variant="ghost" onClick={go} disabled={busy}>
-          {busy ? 'Checking…' : r ? 'Check again' : 'Check it'}
+          {busy ? 'Checking…' : r ? 'Проверить снова' : 'Check it'}
         </Button>
       </div>
       {r && (

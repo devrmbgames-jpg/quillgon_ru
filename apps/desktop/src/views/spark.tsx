@@ -97,7 +97,7 @@ export function IdeaStep({ job }: { job: any }) {
     if (seed !== board.seed || genre !== board.genre) setBoard(await post<IdeaBoard>('/idea/start', { seed, genre }));
   };
 
-  const act = async (what: string, fn: () => Promise<IdeaBoard>) => {
+  const act = async (what: string, fn: () => Обещание<IdeaBoard>) => {
     setBusy(what);
     try {
       setBoard(await fn());
@@ -118,7 +118,7 @@ export function IdeaStep({ job }: { job: any }) {
     setBoard(await post<IdeaBoard>('/idea/own', { text: own }));
     setOwn('');
   };
-  const expand = (step: Step | 'cast') => act(step, () => run<IdeaBoard>('/idea/expand', { step }, step === 'cast' ? 'Cast' : 'Premise'));
+  const expand = (step: Step | 'cast') => act(step, () => run<IdeaBoard>('/idea/expand', { step }, step === 'cast' ? 'Персонажи' : 'Замысел'));
   const choose = (step: Step, text: string) => post<IdeaBoard>('/idea/choose', { step, text }).then(setBoard);
   const finish = async () => {
     await post('/idea/finish');
@@ -213,7 +213,7 @@ export function IdeaStep({ job }: { job: any }) {
             <div className="row" style={{ marginTop: 16 }}>
               <input className="input grow" value={own} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} placeholder="Добавьте собственную идею. Ваши идеи автоматически сохраняются." />
               <Button icon={<Plus />} onClick={addOwn} disabled={!own.trim()}>
-                Add
+                Добавить
               </Button>
             </div>
           </div>
@@ -383,7 +383,7 @@ const STARTERS = [
   { label: 'Помоги найти финал', text: 'Помоги найти финал.', needsSeed: true },
 ];
 
-function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { board: IdeaBoard; onBoard: (b: IdeaBoard) => void; beforeSend: () => Promise<void>; focus: string | null; setFocus: (f: string | null) => void; inputRef: RefObject<HTMLTextAreaElement | null> }) {
+function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { board: IdeaBoard; onBoard: (b: IdeaBoard) => void; beforeSend: () => Обещание<void>; focus: string | null; setFocus: (f: string | null) => void; inputRef: RefObject<HTMLTextAreaElement | null> }) {
   const { job: run } = useApp();
   const [text, setText] = useState('');
   const textRef = useRef(text);
@@ -483,7 +483,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
                     </span>
                   ) : (
                     <Button size="sm" variant="ghost" icon={<Undo2 />} onClick={() => undo(i)}>
-                      Undo
+                      Отменить
                     </Button>
                   )}
                 </div>
@@ -509,7 +509,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
       <div className="composer">
         {focus && (
           <div className="focus-chip">
-            About {focusLabel(focus, board)}
+            О чём {focusLabel(focus, board)}
             <button aria-label="Завершить обсуждение" onClick={() => setFocus(null)}>
               <X size={12} />
             </button>
@@ -641,12 +641,12 @@ function IdeaCard({ idea, onMark, onTalk, className }: { idea: IdeaItem; onMark:
           <>
             <Button size="sm" variant="ghost" iconOnly icon={<ThumbsDown />} tip="Отклонить" onClick={() => onMark('discarded')} />
             <Button size="sm" variant="success" icon={<ThumbsUp />} onClick={() => onMark('kept')}>
-              Keep
+              Сохранить
             </Button>
           </>
         ) : (
           <Button size="sm" variant="ghost" icon={<Undo2 />} onClick={() => onMark('new')}>
-            Undo
+            Отменить
           </Button>
         )}
       </div>

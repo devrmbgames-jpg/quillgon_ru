@@ -7,7 +7,7 @@ import { factLabel, hue, plural } from '../lib/util';
 import { Avatar, Badge, Button, Chip, Drawer, Empty, Field, ListEditor, Segmented } from '../components/ui';
 import { Ledger } from './ledger';
 
-const THREAD_STATUS: Record<string, string> = { planned: 'Запланировано', open: 'Открыто', 'paid-off': 'Paid off', dropped: 'Dropped' };
+const THREAD_STATUS: Record<string, string> = { planned: 'Запланировано', open: 'Открыто', 'paid-off': 'Раскрыто', dropped: 'Отменено' };
 
 /** After an edit that has an impact, offer the ripple. */
 function useRippleOffer() {
@@ -38,13 +38,13 @@ export function Threads({ id }: { id?: string }) {
   if (!p) return null;
   const order = p.scenes.map((s) => s.id);
   const life = !!p.life;
-  const kindLabel: Record<string, string> = life ? { mystery: 'Вопрос', arc: 'Тема', 'setup-payoff': 'Motif', relationship: 'Relationship' } : { mystery: 'Mystery', arc: 'Arc', 'setup-payoff': 'Setup and payoff', relationship: 'Relationship' };
+  const kindLabel: Record<string, string> = life ? { mystery: 'Вопрос', arc: 'Тема', 'setup-payoff': 'Motif', relationship: 'Отношения' } : { mystery: 'Загадка', arc: 'Арка', 'setup-payoff': 'Завязка и раскрытие', relationship: 'Отношения' };
   return (
     <div className="page">
       <div className="page-inner wide">
         <div className="page-head">
           <div>
-            <h1>{life ? 'Themes' : 'Threads'}</h1>
+            <h1>{life ? 'Темы' : 'Сюжетные линии'}</h1>
             <p className="sub">{life ? 'What the book keeps coming back to: a person, an object, a question, a way of seeing things, and where each returns.' : 'Mysteries, arcs, promises and relationships, and where each one is set up and paid off.'}</p>
           </div>
           <div className="actions">
@@ -71,7 +71,7 @@ export function Threads({ id }: { id?: string }) {
           <table className="table">
             <thead>
               <tr>
-                <th>{life ? 'Theme' : 'Thread'}</th>
+                <th>{life ? 'Тема' : 'Thread'}</th>
                 <th>Тип</th>
                 <th>Заложено</th>
                 <th>Раскрыто</th>
@@ -137,7 +137,7 @@ function ThreadDrawer({ thread, onClose }: { thread: Thread; onClose: () => void
   };
   const sceneOpts = p!.scenes.map((s, i) => (
     <option key={s.id} value={s.id}>
-      Scene {i + 1}: {s.card.title}
+      Сцена {i + 1}: {s.card.title}
     </option>
   ));
   return (
@@ -147,10 +147,10 @@ function ThreadDrawer({ thread, onClose }: { thread: Thread; onClose: () => void
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            Отмена
           </Button>
           <Button variant="primary" icon={<Check />} onClick={save} disabled={!t.title.trim()}>
-            Save
+            Сохранить
           </Button>
         </>
       }
@@ -232,7 +232,7 @@ export function Characters({ id }: { id?: string }) {
       <div className="page-inner wide">
         <div className="page-head">
           <div>
-            <h1>{p.life ? 'People' : 'Characters'}</h1>
+            <h1>{p.life ? 'Люди' : 'Персонажи'}</h1>
             <p className="sub">
               {p.life
                 ? 'The real people in the book: how they relate to you, whether they are living, how they are named, and whether they know they are in it.'
@@ -473,7 +473,7 @@ function CharacterDrawer({ c, onClose }: { c: CharacterEntry; onClose: () => voi
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            Отмена
           </Button>
           <Button variant="primary" icon={<Waves />} onClick={save}>
             Save and check knock-on changes
