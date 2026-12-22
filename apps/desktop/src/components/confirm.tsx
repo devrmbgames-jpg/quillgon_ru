@@ -70,7 +70,7 @@ function ConfirmDialog({ opts, onDone }: { opts: ConfirmOptions; onDone: (ok: bo
       footer={
         <>
           <Button variant="ghost" onClick={() => onDone(false)}>
-            {opts.cancelLabel ?? 'Cancel'}
+            {opts.cancelLabel ?? 'Отмена'}
           </Button>
           <Button variant={opts.danger ? 'danger' : 'primary'} onClick={() => onDone(true)}>
             {opts.confirmLabel ?? 'OK'}
@@ -89,7 +89,7 @@ function PromptDialog({ opts, onDone }: { opts: PromptOptions; onDone: (value: s
   const formId = useId();
   const submit = () => {
     const v = value.trim();
-    if (!v) return setError('Enter a name first.');
+    if (!v) return setError('Сначала укажите название.');
     const problem = opts.validate?.(v) ?? null;
     if (problem) return setError(problem);
     onDone(v);

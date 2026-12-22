@@ -31,7 +31,7 @@ export function ProseDiff({ before, after, context = 1 }: { before: string; afte
     );
   });
   flush('end');
-  if (!changed.some(Boolean)) return <div className="prose-diff muted">No changes to the text.</div>;
+  if (!changed.some(Boolean)) return <div className="prose-diff muted">Текст не изменён.</div>;
   return <div className="prose-diff">{out}</div>;
 }
 
@@ -110,19 +110,19 @@ function ListDiff({ a, b, render = (x) => x }: { a: string[]; b: string[]; rende
 }
 
 const LABELS: Partial<Record<keyof SceneCard, string>> = {
-  title: 'Title',
-  pov: 'Point of view',
-  location: 'Location',
-  time: 'Time',
-  purpose: 'Purpose',
-  beats: 'What happens, step by step',
-  characters: 'Characters',
-  threads_touched: 'Threads',
-  plot_points: 'Plot points',
-  reveals: 'Reveals',
-  mentions: 'Who speaks of what',
-  deltas: 'What changes for each character',
-  outcome: 'Outcome',
+  title: 'Название',
+  pov: 'Точка зрения',
+  location: 'Место',
+  time: 'Время',
+  purpose: 'Цель',
+  beats: 'Что происходит шаг за шагом',
+  characters: 'Персонажи',
+  threads_touched: 'Сюжетные линии',
+  plot_points: 'Сюжетные повороты',
+  reveals: 'Раскрытия',
+  mentions: 'Кто о чём говорит',
+  deltas: 'Что меняется для каждого персонажа',
+  outcome: 'Результат',
 };
 
 /** Structural diff of two cards, field by field, only where they differ. */
@@ -154,6 +154,6 @@ export function CardDiff({ before, after, facts, names }: { before: SceneCard; a
       </div>,
     );
   }
-  if (!rows.length) return <p className="muted">The scene plan is unchanged.</p>;
+  if (!rows.length) return <p className="muted">План сцены не изменён.</p>;
   return <div>{rows}</div>;
 }

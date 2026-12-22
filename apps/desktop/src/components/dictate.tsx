@@ -101,11 +101,11 @@ export function useDictation({ target, scene = null, long = false, session, onTe
           const swap = t.insert(r.text);
           onTextRef.current?.(r);
           if (r.flags.length)
-            toast({ kind: 'warning', message: 'Kept your words as you said them', detail: `The tidy-up ${r.flags.join('; ')}.` });
+            toast({ kind: 'warning', message: 'Ваши слова сохранены дословно', detail: `The tidy-up ${r.flags.join('; ')}.` });
           else if (r.raw && r.level !== 'verbatim' && r.raw.trim() !== r.text.trim())
-            toast({ kind: 'info', message: 'Dictation tidied', detail: r.raw, action: { label: 'Use what I said', run: () => swap(rawJoin(r.raw, before)) } });
+            toast({ kind: 'info', message: 'Диктовка обработана', detail: r.raw, action: { label: 'Использовать мои слова', run: () => swap(rawJoin(r.raw, before)) } });
         } catch (e) {
-          fail('Dictation failed')(e);
+          fail('Ошибка диктовки')(e);
         } finally {
           if (--pending.current === 0 && !rec.current) setState('idle');
         }
@@ -117,7 +117,7 @@ export function useDictation({ target, scene = null, long = false, session, onTe
   const start = useCallback(async () => {
     // A take still being tidied finishes first; a second capture would interleave with it.
     if (rec.current || pending.current || !ready) return;
-    if (!Recorder.supported()) return fail('Dictation unavailable')(new Error('This window cannot use a microphone.'));
+    if (!Recorder.supported()) return fail('Диктовка недоступна')(new Error('Это окно не может использовать микрофон.'));
     const r = new Recorder({ onLevel: setLevel, ...(long ? { onSegment: (wav) => send(wav) } : {}) });
     rec.current = r;
     setState('listening');
@@ -126,7 +126,7 @@ export function useDictation({ target, scene = null, long = false, session, onTe
     } catch (e) {
       rec.current = null;
       setState('idle');
-      fail('Could not use the microphone')(e instanceof DOMException && e.name === 'NotAllowedError' ? new Error('Microphone access was refused. Allow it for Quillgon in your system settings.') : e);
+      fail('Не удалось использовать микрофон')(e instanceof DOMException && e.name === 'NotAllowedError' ? new Error('Доступ к микрофону запрещён. Разрешите его для Quillgon в системных настройках.') : e);
     }
   }, [ready, long, send, fail]);
 
@@ -158,7 +158,7 @@ function rawJoin(raw: string, before: string) {
 export type Dictation = ReturnType<typeof useDictation>;
 
 /** The record button: a red pill with a level meter while listening. */
-export function MicButton({ dictation, label = 'Dictate', hint, compact }: { dictation: Dictation; label?: string; hint?: string; compact?: boolean }) {
+export function MicButton({ dictation, label = 'Диктовать', hint, compact }: { dictation: Dictation; label?: string; hint?: string; compact?: boolean }) {
   const { state, level, toggle, ready, reason, local } = dictation;
   const tip = !ready ? reason ?? 'Set up dictation in Settings first' : state === 'listening' ? 'Stop and insert' : `${label}${hint ? ` (${hint})` : ''}${local ? ' · stays on this computer' : ''}`;
   return (

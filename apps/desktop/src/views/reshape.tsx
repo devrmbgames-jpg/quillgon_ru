@@ -68,7 +68,7 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
   };
   const run = async (action: 'plan' | 'preview' | 'inspect' | 'compare' | 'pages' | 'panel' | 'discard' | 'accept', from?: string) => {
     if (action === 'discard' && !await confirm({
-      title: 'Discard the structural proposal?', message: 'Any preview and model comparisons will go with it. Your manuscript and recorded costs stay as they are.', confirmLabel: 'Discard proposal',
+      title: 'Отклонить предложение по структуре?', message: 'Предпросмотры и сравнения моделей будут удалены. Рукопись и учтённые расходы останутся без изменений.', confirmLabel: 'Отклонить предложение',
     })) return;
     setBusy(true);
     setError('');
@@ -78,7 +78,7 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
       if (action === 'pages') setBooks(await post(url, ids));
       else if (action === 'panel') {
         const { dir } = await post<{ dir: string }>(url, ids);
-        toast({ kind: 'success', message: 'Five private reader files saved', detail: dir });
+        toast({ kind: 'success', message: 'Пять файлов для пробного чтения сохранены', detail: dir });
       } else if (action === 'accept' || action === 'discard') {
         await post(url, { ...ids, acknowledge: ack });
         show(null);
@@ -86,7 +86,7 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
         await refresh();
         if (action === 'accept') {
           onSaved();
-          toast({ kind: 'success', message: 'Structural draft saved', detail: 'Cut scenes are in the book’s cuts folder.' });
+          toast({ kind: 'success', message: 'Черновик структуры сохранён', detail: 'Удалённые сцены находятся в папке cuts книги.' });
         }
       } else {
         const options = s ? { ...ids, notes, from } : { focus, maxScenes: +scenes, polish, budgetUSD: +budget };
@@ -97,39 +97,39 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
       else setError((e as Error).message);
     } finally { setBusy(false); }
   };
-  return <section aria-label="Structural alternative" className="card stack novel-work">
+  return <section aria-label="Альтернативная структура" className="card stack novel-work">
     <div className="row wrap">
-      <GitBranch size={18} /><h3 className="grow">Structural alternative</h3>
+      <GitBranch size={18} /><h3 className="grow">Альтернативная структура</h3>
       {s && <span className="muted num">About ${s.spent.toFixed(3)} of ${s.options.budgetUSD.toFixed(2)}</span>}
       <Button variant="ghost" icon={open ? <ChevronDown /> : <ChevronRight />} disabled={working} aria-expanded={open}
         onClick={() => setOpen(!open)}>{open ? 'Close' : s ? 'Review alternative' : 'Explore a different structure'}</Button>
     </div>
-    <p className="muted">Try a different course of events. The editor can move or cut scenes, add chapters, shift the viewpoint or rethink the ending within your brief. The original stays in place until you save.</p>
+    <p className="muted">Попробуйте другой ход событий. Редактор может перемещать и удалять сцены, добавлять главы, менять точку зрения или финал в рамках замысла. Оригинал сохраняется до подтверждения.</p>
     {(open || running) && <>
       {s === null && <>
-        {!menu && <Field label="What might change this book?" hint="Optional. Describe a doubt about the book or a possibility you would like to try.">
+        {!menu && <Field label="Что можно изменить в книге?" hint="Необязательно. Опишите сомнение или вариант, который хотите попробовать.">
           <textarea className="textarea" rows={3} maxLength={2000} disabled={working} value={focus} onChange={(e) => setFocus(e.target.value)} />
         </Field>}
         <div className="grid-2">
-          {!menu && <Field label="Maximum scenes to change" hint="Includes moves, cuts and additions.">
+          {!menu && <Field label="Максимум изменяемых сцен" hint="Включая перемещения, удаления и добавления.">
             <input className="input num" type="number" min={1} max={100} value={scenes} disabled={working} onChange={(e) => setScenes(e.target.value)} />
           </Field>}
-          <Field label="Total limit (USD)" hint="Includes the plan, previews and model comparisons.">
+          <Field label="Общий лимит (USD)" hint="Включает план, предпросмотры и сравнения моделей.">
             <input className="input num" type="number" min={.01} max={100} step={.01} value={budget} disabled={working} onChange={(e) => setBudget(e.target.value)} />
           </Field>
         </div>
-        {!menu && <label className="row"><input type="checkbox" disabled={working} checked={polish} onChange={(e) => setPolish(e.target.checked)} />Line edit new pages before checking continuity</label>}
+        {!menu && <label className="row"><input type="checkbox" disabled={working} checked={polish} onChange={(e) => setPolish(e.target.checked)} />Редактировать новые страницы перед проверкой согласованности</label>}
         <p className="muted">{p?.mode === 'offline' ? 'Practice mode demonstrates the steps with placeholder pages.' :
-          'The complete book and story records go to your configured models. The local limit relies on your prices under AI and cost. Each preview reads the alternative in full.'}</p>
+          'Книга и сюжетные записи передаются настроенным моделям целиком. Лимит рассчитывается по ценам в настройках ИИ. Каждый предпросмотр читает альтернативу полностью.'}</p>
         {menu ? <ClosingLines menu={menu} choose={ending} cancel={() => { setMenu(undefined); setError(''); }} disabled={working || !valid} /> :
           <div className="btn-row">
-            <Button disabled={!valid || working} onClick={() => run('plan')}>Propose a new structure</Button>
-            <Button disabled={working} onClick={() => ending()}>Try a shorter ending</Button>
+            <Button disabled={!valid || working} onClick={() => run('plan')}>Предложить новую структуру</Button>
+            <Button disabled={working} onClick={() => ending()}>Попробовать более короткий финал</Button>
           </div>}
       </>}
       {s && !plan && !working && <div className="btn-row">
-        <Button disabled={!canSpend} onClick={() => run('plan')}>Retry structural plan</Button>
-        <span className="muted">The previous attempt did not finish. Retrying can incur another charge.</span>
+        <Button disabled={!canSpend} onClick={() => run('plan')}>Повторить планирование структуры</Button>
+        <span className="muted">Предыдущая попытка не завершилась. Повтор может потребовать дополнительных расходов.</span>
       </div>}
       {s && plan && <>
         <div className="editor-strength">
@@ -139,24 +139,24 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
           <span className="muted">{sceneTitle(plan.evidence.scene)}</span>
         </div>
         <div className="stack">
-          <strong>What would change</strong><p>{plan.proposal}</p>
-          <p className="muted">At risk · {plan.tradeoff}</p>
-          <p>Keep in {sceneTitle(plan.protect.scene)} · <span className="serif">“{plan.protect.quote}”</span></p>
+          <strong>Что изменится</strong><p>{plan.proposal}</p>
+          <p className="muted">Под угрозой · {plan.tradeoff}</p>
+          <p>Сохранить в {sceneTitle(plan.protect.scene)} · <span className="serif">“{plan.protect.quote}”</span></p>
         </div>
         {plan.cuts.map((cut) => <div className="editor-proposal" key={cut.scene}>
-          <strong>Cut · {sceneTitle(cut.scene)}</strong><p>{cut.reason}</p>
-          {cut.into && <p className="muted">Transfer its commitments to {sceneTitle(cut.into)}</p>}
+          <strong>Удалить · {sceneTitle(cut.scene)}</strong><p>{cut.reason}</p>
+          {cut.into && <p className="muted">Перенести обязательства в {sceneTitle(cut.into)}</p>}
         </div>)}
         {plan.placements.map((m) => <div className="editor-proposal" key={m.scene}>
           <strong>{p?.scenes.some((e) => e.id === m.scene) ? 'Move' : 'Add'} · {sceneTitle(m.scene)} {m.side} {sceneTitle(m.anchor)}</strong>
-          {m.chapter && <p>New chapter · {m.chapter}</p>}<p>{m.reason}</p>
+          {m.chapter && <p>Новая глава · {m.chapter}</p>}<p>{m.reason}</p>
         </div>)}
-        {plan.people.map((c) => <p key={c.id}>New character · <strong>{c.name}</strong> · {c.role} · {c.want}</p>)}
-        {plan.places.map((l) => <p key={l.id}>New location · {l.name}</p>)}
-        {plan.turns.map((t) => <p key={t.id}>Revised event · {t.id} · {t.description}</p>)}
-        {!!plan.retire.length && <p className="novel-risk">Retire facts · {plan.retire.join(', ')}</p>}
+        {plan.people.map((c) => <p key={c.id}>Новый персонаж · <strong>{c.name}</strong> · {c.role} · {c.want}</p>)}
+        {plan.places.map((l) => <p key={l.id}>Новая локация · {l.name}</p>)}
+        {plan.turns.map((t) => <p key={t.id}>Изменённое событие · {t.id} · {t.description}</p>)}
+        {!!plan.retire.length && <p className="novel-risk">Исключить факты · {plan.retire.join(', ')}</p>}
         {!!changed && !s.ending && <details className="advanced">
-          <summary>Proposed chapter order and writing instructions</summary>
+          <summary>Предлагаемый порядок глав и инструкции написания</summary>
           <div className="stack">
             {s.outline?.map((ch, index) => <div key={ch.chapter}><strong>{index + 1}. {ch.title || ch.chapter}</strong>
               {ch.scenes.map((id) => {
@@ -167,35 +167,35 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
             </div>)}
           </div>
         </details>}
-        {!changed ? <p>The editor recommends keeping the current structure.</p> : <>
-          {s.ending ? <p className="muted">The preview checks the shorter scene and rereads the novel. No prose will be generated or polished.</p> :
-          <Field label="Direction for the alternative" hint="Optional. You can change this between previews.">
+        {!changed ? <p>Редактор рекомендует сохранить текущую структуру.</p> : <>
+          {s.ending ? <p className="muted">Предпросмотр проверяет сокращённую сцену и перечитывает роман. Новый текст не создаётся и не редактируется.</p> :
+          <Field label="Направление альтернативы" hint="Необязательно. Можно изменить между предпросмотрами.">
             <textarea className="textarea" rows={2} maxLength={3000} disabled={working} value={notes}
               onChange={(e) => { setNotes(e.target.value); setAck(false); setBooks(undefined); }} />
           </Field>}
-          {s.work && <p className="muted">Saved {s.work.pages.length} of {plural(plan.writes.length, 'scene')}. Keep the instructions unchanged to reuse them.</p>}
+          {s.work && <p className="muted">Сохранено {s.work.pages.length} of {plural(plan.writes.length, 'scene')}. Keep the instructions unchanged to reuse them.</p>}
           {!s.ending && preview && !s.work && !!preview.pages.length && <details className="advanced" open={preview.blockers.length > 0 || undefined}>
-            <summary>Revise part of the alternative</summary>
+            <summary>Переработать часть альтернативы</summary>
             <div className="stack">
-              <p className="muted">Keep earlier pages. Redraft your chosen scene and all later writing assignments using the last reading and your direction above. A new whole-book check replaces the previous preview and comparisons.</p>
-              <Field label="Start revising at">
+              <p className="muted">Сохраните предыдущие страницы. Перепишите выбранную сцену и последующие задания с учётом последнего чтения и указаний выше. Новая проверка всей книги заменит прежний предпросмотр и сравнения.</p>
+              <Field label="Начать переработку с">
                 <select className="input" disabled={working} value={start} onChange={(e) => setStart(e.target.value)}>
                   {preview.pages.map((page) => <option key={page.scene} value={page.scene}>{sceneTitle(page.scene)}</option>)}
                 </select>
               </Field>
-              <div><Button disabled={working || !canSpend || !start} onClick={() => run('preview', start)}>Revise from here</Button></div>
+              <div><Button disabled={working || !canSpend || !start} onClick={() => run('preview', start)}>Переработать с этой сцены</Button></div>
             </div>
           </details>}
           {(!current || (!s.ending && !!preview?.blockers.length)) && <div className="btn-row">
             <Button disabled={working || !canSpend} onClick={() => run('preview')}>
               {s.work && notes === s.work.notes ? 'Resume preview' : preview ? 'Start a fresh preview' : 'Preview alternative'}
             </Button>
-            {!s.ending && <span className="muted">{plan.writes.length ? `Draft ${plural(plan.writes.length, 'scene')} and read the new book` : 'Read the new sequence'}</span>}
+            {!s.ending && <span className="muted">{plan.writes.length ? `Draft ${plural(plan.writes.length, 'scene')} and read the new book` : 'Прочитать новую последовательность'}</span>}
           </div>}
         </>}
       </>}
       {current && preview && <div className="editor-proposal stack">
-        <div className="row wrap"><h3 className="grow">Alternative draft</h3>
+        <div className="row wrap"><h3 className="grow">Альтернативный черновик</h3>
           <span className="row num">{preview.originalWords.toLocaleString()} <ArrowRight size={15} /> {preview.words.toLocaleString()} words</span>
         </div>
         <p>{preview.review.effect}</p>
@@ -205,47 +205,47 @@ export function StructuralDraft({ onSaved }: { onSaved: () => void }) {
         </details>)}
         <div className="btn-row">
           <Button icon={<BookOpen />} disabled={working} onClick={() => books ? setBooks(undefined) : run('pages')}>{books ? 'Close manuscripts' : 'Read both manuscripts'}</Button>
-          {!preview.blockers.length && <Button disabled={working} onClick={() => run('panel')}>Export whole-book reader copies</Button>}
+          {!preview.blockers.length && <Button disabled={working} onClick={() => run('panel')}>Экспортировать копии книги для читателей</Button>}
         </div>
         {books && <>
-          <Segmented value={side} options={[{ value: 'original', label: 'Original' }, { value: 'alternative', label: 'Alternative' }]} onChange={setSide} />
+          <Segmented value={side} options={[{ value: 'original', label: 'Оригинал' }, { value: 'alternative', label: 'Альтернатива' }]} onChange={setSide} />
           <div className="novel-reading" key={side} tabIndex={0}><article className="novel-pages">{books[side]}</article></div>
         </>}
         {!!preview.blockers.length && <div role="alert" className="novel-error">
-          <strong>Resolve before saving</strong>{preview.blockers.map((text, i) => <p key={i}>{text}</p>)}
+          <strong>Решить перед сохранением</strong>{preview.blockers.map((text, i) => <p key={i}>{text}</p>)}
           {!!preview.questions?.length && <div className="stack">
-            <p>Some warnings may describe actions as prior knowledge. A second reading can check those actions once against the same pages. You will see each correction and its evidence before saving.</p>
-            <div><Button disabled={working || !canSpend} onClick={() => run('inspect')}>Check actions without rewriting</Button></div>
+            <p>Некоторые предупреждения могут ошибочно считать действия ранее известными фактами. Повторное чтение проверит их по тем же страницам. Перед сохранением вы увидите каждое исправление и подтверждение.</p>
+            <div><Button disabled={working || !canSpend} onClick={() => run('inspect')}>Проверить действия без переписывания</Button></div>
           </div>}
         </div>}
         {!!risks.length && <div className="novel-risk">
-          <strong>Check these consequences</strong>{risks.map((text, i) => <p key={i}>{text}</p>)}
+          <strong>Проверить последствия</strong>{risks.map((text, i) => <p key={i}>{text}</p>)}
         </div>}
         {!preview.blockers.length && <>
           <div className="editor-proposal stack">
-            <strong>Blind comparison</strong>
+            <strong>Слепое сравнение</strong>
             <p className="muted">{s?.ending ? 'The reader sees the common text once per reading, then both final pages. The second reading reverses their order.' :
-              'One reader model sees both complete books twice, in opposite orders.'} You can also give five people separate private reading copies. Neither step selects the winner for you.</p>
+              'Одна модель читает обе книги целиком дважды, в противоположном порядке.'} You can also give five people separate private reading copies. Neither step selects the winner for you.</p>
             {preview.readings.length === 2 && preview.readings[0].vote !== preview.readings[1].vote &&
-              <p className="novel-risk">No consistent preference. The reader’s choice changed when the order changed.</p>}
+              <p className="novel-risk">Устойчивого предпочтения нет. Выбор читателя изменился при смене порядка.</p>}
             {preview.readings.map((r, i) => <details className="advanced" key={r.first}>
-              <summary>Reading {i + 1} · {r.first} first · {r.vote === 'tie' ? 'No preference' : 'Prefers the ' + r.vote}</summary>
+              <summary>Чтение {i + 1} · {r.first} first · {r.vote === 'tie' ? 'No preference' : 'Prefers the ' + r.vote}</summary>
               <div className="stack"><p>{r.reason}</p><p>{r.loss}</p><p className="serif">A · “{r.a}”</p><p className="serif">B · “{r.b}”</p></div>
             </details>)}
             {preview.readings.length < 2 && <div><Button disabled={working || !canSpend} onClick={() => run('compare')}>
               {preview.readings.length ? 'Finish comparison' : 'Compare in both orders'}
             </Button></div>}
           </div>
-          {!!risks.length && <label className="row"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />I have checked the consequences above.</label>}
+          {!!risks.length && <label className="row"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />Я проверил последствия выше.</label>}
           <div className="btn-row">
-            <Button variant="primary" disabled={working || (!!risks.length && !ack)} onClick={() => run('accept')}>Save structural draft</Button>
-            <span className="muted">All changes stay together. Cut scenes move to the book’s cuts folder.</span>
+            <Button variant="primary" disabled={working || (!!risks.length && !ack)} onClick={() => run('accept')}>Сохранить черновик структуры</Button>
+            <span className="muted">Все изменения сохраняются вместе. Удалённые сцены перемещаются в папку cuts книги.</span>
           </div>
         </>}
       </div>}
-      {working && <Working job={running} fallback="Working on the alternative" />}
-      {!canSpend && !working && <p className="muted">This proposal has reached its spending limit.</p>}
-      {s && <div><Button variant="ghost" disabled={working} onClick={() => run('discard')}>Discard structural proposal</Button></div>}
+      {working && <Working job={running} fallback="Работа над альтернативой" />}
+      {!canSpend && !working && <p className="muted">Достигнут лимит расходов предложения.</p>}
+      {s && <div><Button variant="ghost" disabled={working} onClick={() => run('discard')}>Отклонить новую структуру</Button></div>}
       {['plan', 'preview', 'inspect', 'compare'].map((path) => <StepError key={path} path={'/reshape/' + path} hidden={working} />)}
     </>}
     {error && <p role="alert" className="novel-error">{error}</p>}
@@ -262,9 +262,9 @@ function ClosingLines({ menu, choose, cancel, disabled }: {
   const item = menu.choices.find((c) => c.id === key)!;
   const kept = menu.text.slice(0, item.stop).split(/\n\s*\n/).slice(-3).join('\n\n');
   return <div className="stack editor-proposal">
-    <h3>Try a shorter ending</h3>
-    <p>Choose a line from the last scene. This step is local and free. Only the text after that line will be removed from the alternative.</p>
-    <Field label="Stop after this line">
+    <h3>Попробовать более короткий финал</h3>
+    <p>Выберите строку последней сцены. Этот шаг выполняется локально и бесплатно. Из альтернативы удалится только текст после этой строки.</p>
+    <Field label="Закончить после этой строки">
       <select className="input" value={key} onChange={(e) => setKey(e.target.value)}>
         {menu.choices.map((c) => <option key={c.id} value={c.id}>
           {c.line.length > 105 ? '…' + c.line.slice(-103) : c.line} (cut {plural(c.words, 'word')})
@@ -274,22 +274,22 @@ function ClosingLines({ menu, choose, cancel, disabled }: {
     <div className="novel-reading" tabIndex={0}><article className="novel-pages">
       {kept.length > 500 ? '… ' + kept.slice(-500).replace(/^\S+\s+/, '') : kept}
     </article></div>
-    <div className="novel-risk"><strong>Would remove {plural(item.words, 'word')}</strong>
+    <div className="novel-risk"><strong>Будет удалено {plural(item.words, 'word')}</strong>
       <p style={{ whiteSpace: 'pre-wrap' }}>{menu.text.slice(item.stop).trim()}</p>
     </div>
-    <p className="muted">Check the scene plan below. Remove any events that no longer happen. Leave a blank field to use the current plan.</p>
-    <Field label="Closing scene outcome">
+    <p className="muted">Проверьте план сцены ниже. Удалите события, которых больше нет. Пустое поле оставляет текущий план.</p>
+    <Field label="Результат финальной сцены">
       <textarea className="textarea" rows={2} maxLength={1600} value={outcome} onChange={(e) => setOutcome(e.target.value)} />
     </Field>
-    <Field label="Beats to keep" hint="One per line, up to eight">
+    <Field label="Сохраняемые события" hint="До восьми, по одному на строку">
       <textarea className="textarea" rows={Math.min(8, Math.max(3, lines.length))} value={beats} onChange={(e) => setBeats(e.target.value)} />
     </Field>
-    {lines.length > 8 && <p role="alert">Combine the beats into eight lines or fewer.</p>}
+    {lines.length > 8 && <p role="alert">Объедините события максимум в восемь строк.</p>}
     <div className="btn-row">
       <Button disabled={disabled || lines.length > 8} onClick={() => choose({
         id: key, outcome: outcome.trim() || undefined, beats: lines.length ? lines : undefined,
-      })}>Prepare this cut</Button>
-      <Button variant="ghost" onClick={cancel}>Back to structure</Button>
+      })}>Подготовить сокращение</Button>
+      <Button variant="ghost" onClick={cancel}>Вернуться к структуре</Button>
     </div>
   </div>;
 }

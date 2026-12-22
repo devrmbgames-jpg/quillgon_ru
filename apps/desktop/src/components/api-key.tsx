@@ -42,7 +42,7 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
       pick(await put<KeyStatus[]>(`/keys/${provider}`, { key: value }));
       setValue('');
       setEditing(false);
-      toast({ kind: 'success', message: `${status?.label ?? 'API'} key saved`, detail: 'Quillgon will use this key immediately. The key check does not measure available credit.' });
+      toast({ kind: 'success', message: `${status?.label ?? 'API'} key saved`, detail: 'Quillgon сразу начнёт использовать ключ. Проверка ключа не определяет доступный баланс.' });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -54,7 +54,7 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
     setBusy(true);
     try {
       pick(await del<KeyStatus[]>(`/keys/${provider}`));
-      toast({ kind: 'success', message: 'Key removed from this computer' });
+      toast({ kind: 'success', message: 'Ключ удалён с компьютера' });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -76,7 +76,7 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
             {status!.source === 'app' ? 'Saved' : 'Configured'} · ends {status!.hint}
           </Badge>
         ) : (
-          <Badge kind="warning">Not set</Badge>
+          <Badge kind="warning">Не настроено</Badge>
         )}
       </div>
       {has && !editing && (
@@ -97,8 +97,8 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
       {has && !editing && !compact && provider === 'openai' && (
         <p className="muted" style={{ margin: 0 }}>
           Check this API organisation’s{' '}
-          <a href="https://platform.openai.com/settings/organization/analytics/spend" target="_blank" rel="noreferrer">spending by key</a>{' '}
-          and <a href="https://platform.openai.com/settings/organization/billing/credit-grants" target="_blank" rel="noreferrer">credit grants</a>.
+          <a href="https://platform.openai.com/settings/organization/analytics/spend" target="_blank" rel="noreferrer">расход по ключу</a>{' '}
+          and <a href="https://platform.openai.com/settings/organization/billing/credit-grants" target="_blank" rel="noreferrer">начисленные кредиты</a>.
           Quillgon estimates costs before credits.
         </p>
       )}
@@ -145,7 +145,7 @@ export function ApiKeyCard({ provider = 'openai', compact = false }: { provider?
               <a href="https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions" target="_blank" rel="noreferrer">
                 claim API credits
               </a>{' '}in ChatGPT Settings → Billing. Check the organisation before linking.
-            </> : 'Anthropic bills API usage separately from a Claude subscription.'}
+            </> : 'Anthropic оплачивается за использование API отдельно от подписки Claude.'}
           </p>
         </>
       )}

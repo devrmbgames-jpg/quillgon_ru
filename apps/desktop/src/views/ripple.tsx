@@ -12,23 +12,23 @@ import { useConfirm } from '../components/confirm';
 import { ignoreShortcut, openLayers } from '../lib/layers';
 
 const STATUS: Record<string, { label: string; kind?: 'success' | 'warning' | 'danger' | 'info' | 'accent' | 'outline' }> = {
-  pending: { label: 'To review', kind: 'outline' },
-  proposed: { label: 'Proposed', kind: 'accent' },
-  accepted: { label: 'Accepted', kind: 'success' },
-  rejected: { label: 'Rejected' },
-  no_change: { label: 'No change', kind: 'outline' },
-  conflict: { label: 'Conflict', kind: 'danger' },
-  resolved: { label: 'Kept locked', kind: 'info' },
-  error: { label: 'Error', kind: 'danger' },
+  pending: { label: 'На проверку', kind: 'outline' },
+  proposed: { label: 'Предложено', kind: 'accent' },
+  accepted: { label: 'Принято', kind: 'success' },
+  rejected: { label: 'Отклонено' },
+  no_change: { label: 'Без изменений', kind: 'outline' },
+  conflict: { label: 'Конфликт', kind: 'danger' },
+  resolved: { label: 'Оставлено заблокированным', kind: 'info' },
+  error: { label: 'Ошибка', kind: 'danger' },
 };
 
 /** The state of a scene's text during a review, in plain words. */
 const PROSE_STATUS: Record<string, string> = {
-  pending: 'Text to revise',
-  proposed: 'New text proposed',
-  accepted: 'New text accepted',
-  rejected: 'Text kept as it is',
-  locked: 'Text locked',
+  pending: 'Текст для правки',
+  proposed: 'Предложен новый текст',
+  accepted: 'Новый текст принят',
+  rejected: 'Текст оставлен без изменений',
+  locked: 'Текст заблокирован',
 };
 
 function severity(it: RippleItem): string {
@@ -54,7 +54,7 @@ export function RippleReview() {
     if (!d) setPast(await get('/ripples'));
   }, []);
   useEffect(() => {
-    load().catch(fail('Could not load the knock-on changes'));
+    load().catch(fail('Не удалось загрузить связанные изменения'));
   }, [load, fail, p?.ripple?.round]);
 
   const round = data?.rounds[data.rounds.length - 1];
@@ -91,24 +91,24 @@ export function RippleReview() {
   const running = proposing ?? proposingProse ?? applying ?? reverting;
   const busy = localBusy ?? (proposing ? 'Review' : proposingProse ? 'Text revision' : applying ? 'Apply' : reverting ? 'Undo' : null);
 
-  const accept = (scene: string, card?: SceneCard) => act('Accept', () => post('/ripple/accept', { scene, card }));
-  const reject = (scene: string) => act('Reject', () => post('/ripple/reject', { scene }));
-  const proposeOne = (scene?: string) => act('Review', () => runJob('/ripple/propose', { scene }, 'Review'));
-  const proposeProse = (scene?: string) => act('Text revision', () => runJob('/ripple/propose-prose', { scene }, 'Text revision'));
-  const acceptProse = (scene: string) => act('Accept text', () => post('/ripple/accept-prose', { scene }));
-  const rejectProse = (scene: string) => act('Reject text', () => post('/ripple/reject-prose', { scene }));
+  const accept = (scene: string, card?: SceneCard) => act('Принять', () => post('/ripple/accept', { scene, card }));
+  const reject = (scene: string) => act('Отклонить', () => post('/ripple/reject', { scene }));
+  const proposeOne = (scene?: string) => act('Проверить', () => runJob('/ripple/propose', { scene }, 'Проверить'));
+  const proposeProse = (scene?: string) => act('Правка текста', () => runJob('/ripple/propose-prose', { scene }, 'Правка текста'));
+  const acceptProse = (scene: string) => act('Принять текст', () => post('/ripple/accept-prose', { scene }));
+  const rejectProse = (scene: string) => act('Отклонить текст', () => post('/ripple/reject-prose', { scene }));
   const resolve = (scene: string, resolution: string) =>
-    act('Resolve', async () => {
+    act('Разрешить', async () => {
       if (resolution === 'revert') {
-        await runJob('/ripple/revert', {}, 'Undo');
-        toast({ kind: 'success', message: 'The original change was undone' });
+        await runJob('/ripple/revert', {}, 'Отменить');
+        toast({ kind: 'success', message: 'Исходное изменение отменено' });
         return;
       }
       return post('/ripple/resolve', { scene, resolution });
     });
   const apply = () =>
-    act('Apply', async () => {
-      const d = await runJob<RippleData>('/ripple/apply', {}, 'Apply this step');
+    act('Применить', async () => {
+      const d = await runJob<RippleData>('/ripple/apply', {}, 'Применить этот шаг');
       toast({
         kind: d.state === 'capped' ? 'warning' : 'success',
         message: d.state === 'done' ? 'Knock-on changes complete' : d.state === 'capped' ? 'Stopped at the step limit' : `Step ${d.rounds.length - 1} saved`,
@@ -169,12 +169,12 @@ export function RippleReview() {
     const ok = await confirm({
       title: id ? 'Undo these knock-on changes?' : 'Undo everything?',
       message: id ? 'Every change made here is undone, including the original edit. The undo is kept in History as a saved change, so nothing is lost.' : 'The original change and everything applied since are undone. The undo is kept in History as a saved change, so nothing is lost.',
-      confirmLabel: 'Undo',
+      confirmLabel: 'Отменить',
       danger: true,
     });
     if (!ok) return;
-    if (id) await runJob('/ripple/revert', { id }, 'Undo').then(load, () => undefined);
-    else await act('Undo', () => runJob('/ripple/revert', {}, 'Undo'));
+    if (id) await runJob('/ripple/revert', { id }, 'Отменить').then(load, () => undefined);
+    else await act('Отменить', () => runJob('/ripple/revert', {}, 'Отменить'));
   };
 
   if (!p) return null;
@@ -184,14 +184,14 @@ export function RippleReview() {
     return (
       <div className="page">
         <div className="page-inner">
-          <Empty icon={<Waves />} title="No knock-on changes to review" actions={<Button icon={<Eye />} onClick={() => go('outline')}>Open the manuscript</Button>}>
+          <Empty icon={<Waves />} title="Нет связанных изменений для проверки" actions={<Button icon={<Eye />} onClick={() => go('outline')}>Открыть рукопись</Button>}>
             Knock-on changes come up when you change something the rest of the book depends on: a scene plan, who knows what, a thread, a turning point, or the order of scenes. Or describe a change below. You’ll review every proposed change here before anything is rewritten.
           </Empty>
           <ChangeAcrossBook onStarted={(d) => setData(d)} />
           {past.length > 0 && (
             <div className="card" style={{ maxWidth: 720, margin: '0 auto' }}>
               <div className="card-head">
-                <h3>Past knock-on changes</h3>
+                <h3>Предыдущие связанные изменения</h3>
               </div>
               <div className="list">
                 {past.slice(0, 12).map((r) => (
@@ -224,9 +224,9 @@ export function RippleReview() {
   return (
     <div className="review" data-busy={busy ?? ""} data-sel={sel ?? ""} data-editing={editing ? "1" : ""} data-item={item?.status ?? ""}>
       {/* ------------------------------------------------ origin */}
-      <section className="origin" aria-label="The change">
+      <section className="origin" aria-label="Изменение">
         <div>
-          <div className="section-title">The change</div>
+          <div className="section-title">Изменение</div>
           <p style={{ fontSize: 15, lineHeight: 1.5 }} className="serif">{data.description}</p>
           <InstructionBox key={data.id} value={data.instruction ?? ''} reviewed={items.some((i) => i.status !== 'pending' && i.kind === 'card')} onSaved={setData} />
         </div>
@@ -240,12 +240,12 @@ export function RippleReview() {
             colour={severity}
             titles={Object.fromEntries(p.scenes.map((s) => [s.id, s.card.title]))}
           />
-          <div className="blast-legend faint">Inner ring: directly affected. The book runs clockwise from the top.</div>
+          <div className="blast-legend faint">Внутреннее кольцо — напрямую затронутые сцены. Порядок книги идёт по часовой стрелке сверху.</div>
         </div>
         <div className="stack" style={{ gap: 8 }}>
           <div className="row">
-            <span className="label">Step {round!.n}</span>
-            <span className="faint" style={{ fontSize: 'var(--fs-caption)' }}>of up to {data.roundCap}</span>
+            <span className="label">Шаг {round!.n}</span>
+            <span className="faint" style={{ fontSize: 'var(--fs-caption)' }}>из максимум {data.roundCap}</span>
           </div>
           <div className="round-meter" aria-hidden>
             {Array.from({ length: data.roundCap }, (_, i) => (
@@ -277,21 +277,21 @@ export function RippleReview() {
           <div className="banner warning">
             <AlertTriangle />
             <div className="banner-body">
-              <span className="banner-title">Stopped at the step limit</span>
-              <span>Still inconsistent: {data.remaining.map((r) => sceneName(r.scene)).join(', ')}</span>
+              <span className="banner-title">Достигнут предел шагов</span>
+              <span>Оставшиеся противоречия: {data.remaining.map((r) => sceneName(r.scene)).join(', ')}</span>
             </div>
           </div>
         )}
         {round!.listed.length > 0 && (
           <div className="stack" style={{ gap: 6 }}>
-            <div className="section-title">Possibly related</div>
-            <span className="faint" style={{ fontSize: 'var(--fs-caption)', marginTop: -6 }}>Similar scenes that are not clearly affected. They are left alone unless you include them.</span>
+            <div className="section-title">Возможно связанные</div>
+            <span className="faint" style={{ fontSize: 'var(--fs-caption)', marginTop: -6 }}>Похожие сцены без явной зависимости. Останутся без изменений, если их не включить.</span>
             {round!.listed.map((l) => (
               <div key={l.scene} className="row" style={{ justifyContent: 'space-between' }}>
                 <span>
                   <span className="faint">{sceneName(l.scene, true)}</span> {p.scenes.find((s) => s.id === l.scene)?.card.title}
                 </span>
-                <Button size="sm" variant="ghost" icon={<Plus />} onClick={() => act('Include', () => post('/ripple/expand', { scene: l.scene }))}>
+                <Button size="sm" variant="ghost" icon={<Plus />} onClick={() => act('Включить', () => post('/ripple/expand', { scene: l.scene }))}>
                   Include
                 </Button>
               </div>
@@ -303,18 +303,18 @@ export function RippleReview() {
           <Button variant="ghost" size="sm" icon={<RotateCcw />} onClick={() => void revertRipple()}>
             Undo everything
           </Button>
-          <Button variant="ghost" size="sm" icon={<X />} onClick={() => act('Stop', () => post('/ripple/abandon').then(() => undefined))}>
+          <Button variant="ghost" size="sm" icon={<X />} onClick={() => act('Остановить', () => post('/ripple/abandon').then(() => undefined))}>
             Stop reviewing (keep what’s applied)
           </Button>
         </div>
       </section>
 
       {/* ------------------------------------------------ affected */}
-      <section className="affected" aria-label="Affected scenes" role="listbox" ref={list}>
+      <section className="affected" aria-label="Затронутые сцены" role="listbox" ref={list}>
         <div className="row" style={{ padding: '6px 12px 10px', justifyContent: 'space-between' }}>
           <span className="label">{plural(items.length, 'affected scene')}</span>
           <span className="faint" style={{ fontSize: 'var(--fs-caption)' }}>
-            <Kbd>j</Kbd> <Kbd>k</Kbd> move · <Kbd>a</Kbd> <Kbd>r</Kbd> decide
+            <Kbd>j</Kbd> <Kbd>k</Kbd> перемещение · <Kbd>a</Kbd> <Kbd>r</Kbd> decide
           </span>
         </div>
         {items.map((it) => (
@@ -336,7 +336,7 @@ export function RippleReview() {
       </section>
 
       {/* ------------------------------------------------ diff */}
-      <section className="diffpane" aria-label="Proposed change">
+      <section className="diffpane" aria-label="Предлагаемое изменение">
         {item ? (
           <ItemDetail
             key={item.scene}
@@ -353,12 +353,12 @@ export function RippleReview() {
             onProposeProse={() => proposeProse(item.scene)}
             onAcceptProse={() => acceptProse(item.scene)}
             onRejectProse={() => rejectProse(item.scene)}
-            onReopen={() => act('Undo', () => post('/ripple/reopen', { scene: item.scene }))}
+            onReopen={() => act('Отменить', () => post('/ripple/reopen', { scene: item.scene }))}
             onResolve={(r) => resolve(item.scene, r)}
             onOpen={() => go('scene', item.scene)}
           />
         ) : (
-          <Empty icon={<CheckCircle2 />} title="Nothing to review in this step">
+          <Empty icon={<CheckCircle2 />} title="На этом шаге нечего проверять">
             Apply the step to save it.
           </Empty>
         )}
@@ -421,30 +421,30 @@ function ItemDetail(props: {
           <div className="banner danger">
             <Lock />
             <div className="banner-body">
-              <span className="banner-title">This scene is locked ({it.conflict?.lock === 'card' ? 'its plan' : it.conflict?.lock === 'prose' ? 'its text' : 'its plan and its text'})</span>
-              <span>The change contradicts it, but it won’t be touched without your permission.</span>
+              <span className="banner-title">Эта сцена заблокирована ({it.conflict?.lock === 'card' ? 'its plan' : it.conflict?.lock === 'prose' ? 'its text' : 'its plan and its text'})</span>
+              <span>Изменение ей противоречит, но без вашего разрешения сцена не будет затронута.</span>
             </div>
           </div>
           <div className="conflict-options">
             <button className="option" onClick={() => props.onResolve('unlock')} disabled={busy}>
               <LockOpen />
               <span>
-                <div className="ot">Unlock and include it</div>
-                <div className="od">Quillgon proposes a change for this scene like any other.</div>
+                <div className="ot">Разблокировать и включить</div>
+                <div className="od">Quillgon предложит правку для этой сцены.</div>
               </span>
             </button>
             <button className="option" onClick={() => props.onResolve('keep')} disabled={busy}>
               <Lock />
               <span>
-                <div className="ot">Keep it as it is</div>
-                <div className="od">Make a note of the inconsistency and move on.</div>
+                <div className="ot">Оставить как есть</div>
+                <div className="od">Зафиксировать противоречие и продолжить.</div>
               </span>
             </button>
             <button className="option" onClick={() => props.onResolve('revert')} disabled={busy}>
               <Undo2 />
               <span>
-                <div className="ot">Undo the original change</div>
-                <div className="od">Undo the edit that started these knock-on changes. Nothing else changes.</div>
+                <div className="ot">Отменить исходное изменение</div>
+                <div className="od">Отменить правку, запустившую связанные изменения. Остальное не изменится.</div>
               </span>
             </button>
           </div>
@@ -455,8 +455,8 @@ function ItemDetail(props: {
         <div className="banner info">
           <Hourglass />
           <div className="banner-body">
-            <span className="banner-title">Not reviewed yet</span>
-            <span>Quillgon reads the change, why this scene is affected, and the plan for this scene, then proposes the smallest fix, or says nothing needs to change.</span>
+            <span className="banner-title">Ещё не проверено</span>
+            <span>Quillgon изучает изменение, причину зависимости и план сцены, затем предлагает минимальную правку или оставляет всё без изменений.</span>
             <div className="btn-row">
               <Button size="sm" variant="primary" icon={<Wand2 />} onClick={props.onPropose} disabled={busy}>
                 Review this scene
@@ -470,7 +470,7 @@ function ItemDetail(props: {
         <div className="banner danger">
           <AlertTriangle />
           <div className="banner-body">
-            <span className="banner-title">The review of this scene failed</span>
+            <span className="banner-title">Проверка сцены не удалась</span>
             <span className="mono">{it.error}</span>
             <div className="btn-row">
               <Button size="sm" onClick={props.onPropose} disabled={busy}>
@@ -488,7 +488,7 @@ function ItemDetail(props: {
         <div className="banner success">
           <CheckCircle2 />
           <div className="banner-body">
-            <span className="banner-title">No change needed</span>
+            <span className="banner-title">Изменения не нужны</span>
             <span>{it.card?.justification}</span>
           </div>
         </div>
@@ -498,8 +498,8 @@ function ItemDetail(props: {
         <div className="banner info">
           <Lock />
           <div className="banner-body">
-            <span className="banner-title">Kept locked</span>
-            <span>The inconsistency will be noted when this step is applied.</span>
+            <span className="banner-title">Оставлено заблокированным</span>
+            <span>Противоречие будет зафиксировано при применении шага.</span>
           </div>
         </div>
       )}
@@ -515,7 +515,7 @@ function ItemDetail(props: {
             <div className="banner warning" style={{ marginTop: 12, marginBottom: 0 }}>
               <AlertTriangle />
               <div className="banner-body">
-                <span className="banner-title">Needs your decision</span>
+                <span className="banner-title">Требуется ваше решение</span>
                 {it.card.needs_decision.map((n, i) => (
                   <span key={i}>{n}</span>
                 ))}
@@ -566,8 +566,8 @@ function ItemDetail(props: {
             <div className="banner info">
               <PenLine />
               <div className="banner-body">
-                <span className="banner-title">The text needs to follow the plan</span>
-                <span>Quillgon rewrites only the passages the plan change affects, and shows you exactly what changed.</span>
+                <span className="banner-title">Текст должен соответствовать плану</span>
+                <span>Quillgon переписывает только затронутые изменением плана фрагменты и показывает точные правки.</span>
                 <div className="btn-row">
                   <Button size="sm" variant="primary" icon={<Wand2 />} onClick={props.onProposeProse} disabled={busy}>
                     Revise the text
@@ -579,7 +579,7 @@ function ItemDetail(props: {
               </div>
             </div>
           )}
-          {it.prose.status === 'locked' && <p className="muted">The text is locked, so the plan will change without it.</p>}
+          {it.prose.status === 'locked' && <p className="muted">Текст заблокирован, поэтому изменится только план.</p>}
           {it.prose.status === 'proposed' && it.prose.after !== null && (
             <>
               {it.prose.summary && <p className="muted" style={{ marginBottom: 12 }}>{it.prose.summary}</p>}
@@ -602,7 +602,7 @@ function ItemDetail(props: {
           {it.prose.status === 'rejected' && <p className="muted">Text kept as it is; the scene will show “Plan changed since this was written” until you revise it.</p>}
         </div>
       )}
-      {it.kind === 'card' && it.status === 'no_change' && <p className="faint">Checked who knows what: {it.card?.before.mentions.map((m) => `${names(m.character)} → ${factLabel(facts, m.fact)}`).join('; ') || 'none'}</p>}
+      {it.kind === 'card' && it.status === 'no_change' && <p className="faint">Проверено, кто что знает: {it.card?.before.mentions.map((m) => `${names(m.character)} → ${factLabel(facts, m.fact)}`).join('; ') || 'none'}</p>}
     </div>
   );
 }
@@ -625,13 +625,13 @@ function EditCardDialog({ card, onClose, onSave }: { card: SceneCard; onClose: (
       }
     >
       <div className="stack">
-        <Field label="Purpose">
+        <Field label="Цель">
           <textarea className="textarea" value={c.purpose} onChange={(e) => setC({ ...c, purpose: e.target.value })} />
         </Field>
-        <Field label="What happens, step by step">
+        <Field label="Что происходит шаг за шагом">
           <ListEditor items={c.beats} onChange={(beats) => setC({ ...c, beats })} />
         </Field>
-        <Field label="Outcome">
+        <Field label="Результат">
           <textarea className="textarea" value={c.outcome} onChange={(e) => setC({ ...c, outcome: e.target.value })} />
         </Field>
       </div>
@@ -652,15 +652,15 @@ function InstructionBox({ value, reviewed, onSaved }: { value: string; reviewed:
     try {
       onSaved(await put<RippleData>('/ripple/instruction', { text }));
     } catch (e) {
-      fail('Could not save the instruction')(e);
+      fail('Не удалось сохранить указание')(e);
     } finally {
       setSaving(false);
     }
   };
   return (
     <div className="stack" style={{ gap: 6, marginTop: 10 }}>
-      <Field label="How should the book change?" hint={reviewed ? 'Scenes already reviewed keep their proposals; review them again to use a new instruction.' : 'Optional, and best said before you review. Every scene is revised from it, the text included.'}>
-        <textarea className="textarea" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Della names him Jordan when she finds him, then uses his name in the lines she addresses to him. Elsewhere he stays “her brother-in-law”." />
+      <Field label="Как должна измениться книга?" hint={reviewed ? 'Scenes already reviewed keep their proposals; review them again to use a new instruction.' : 'Optional, and best said before you review. Every scene is revised from it, the text included.'}>
+        <textarea className="textarea" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Например, Делла называет его Джорданом при встрече, а затем обращается по имени. В остальных местах он остаётся «её зятем»." />
       </Field>
       {text.trim() !== value.trim() && (
         <div>
@@ -699,7 +699,7 @@ function ChangeAcrossBook({ onStarted }: { onStarted: (d: RippleData) => void })
       toast({ kind: 'success', message: `${plural(d.rounds[0]?.items.length ?? 0, 'scene')} to review` });
       onStarted(d);
     } catch (e) {
-      fail('Could not start the change')(e);
+      fail('Не удалось начать изменение')(e);
     } finally {
       setBusy(false);
     }
@@ -708,15 +708,15 @@ function ChangeAcrossBook({ onStarted }: { onStarted: (d: RippleData) => void })
   return (
     <div className="card stack" style={{ maxWidth: 720, margin: '0 auto 24px' }}>
       <div className="card-head">
-        <h3>Change something across the book</h3>
-        <span className="muted">Say what should change. Every scene that mentions it is reviewed, plan and text, and you accept or reject each one.</span>
+        <h3>Изменить что-либо во всей книге</h3>
+        <span className="muted">Опишите изменение. Все упоминающие его сцены будут проверены по плану и тексту. Каждую правку можно принять или отклонить.</span>
       </div>
-      <Field label="What should change?">
-        <textarea className="textarea" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Her brother-in-law is called Jordan. Della names him when she finds him and uses the name when she speaks to him." />
+      <Field label="Что нужно изменить?">
+        <textarea className="textarea" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Например, её родственника зовут Джордан. Делла называет его при встрече и использует имя при обращении." />
       </Field>
-      <Field label="Who is it about?" hint="Finds every scene that mentions them by name, alias or relationship.">
+      <Field label="О ком идёт речь?" hint="Находит сцены с упоминанием имени, псевдонима или отношений.">
         <select className="input" value={character} onChange={(e) => pick(e.target.value)}>
-          <option value="">Nobody in particular</option>
+          <option value="">Ни о ком конкретно</option>
           {p.characters.map((c) => (
             <option key={c.id} value={c.id}>
               {c.bio.name}
@@ -724,12 +724,12 @@ function ChangeAcrossBook({ onStarted }: { onStarted: (d: RippleData) => void })
           ))}
         </select>
       </Field>
-      <Field label="Words to look for" hint={found?.terms.length && !terms.trim() ? `Looking for: ${found.terms.join(', ')}. Type your own to replace them (comma separated).` : 'Comma separated.'}>
+      <Field label="Слова для поиска" hint={found?.terms.length && !terms.trim() ? `Looking for: ${found.terms.join(', ')}. Type your own to replace them (comma separated).` : 'Через запятую.'}>
         <input className="input" value={terms} onChange={(e) => setTerms(e.target.value)} placeholder={found?.terms.join(', ') || 'e.g. brother-in-law, Jordan'} />
       </Field>
       {found && (
         <p className="muted" style={{ fontSize: 'var(--fs-caption)' }}>
-          {found.scenes.length ? `Affects ${plural(found.scenes.length, 'scene')}: ${found.scenes.map((x) => x.title).join(', ')}` : 'No scene mentions that.'}
+          {found.scenes.length ? `Affects ${plural(found.scenes.length, 'scene')}: ${found.scenes.map((x) => x.title).join(', ')}` : 'Ни одна сцена этого не упоминает.'}
         </p>
       )}
       <div>

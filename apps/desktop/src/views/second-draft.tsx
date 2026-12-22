@@ -54,8 +54,8 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     try {
       const result = session
-        ? await job<EditorialSession>('/editor/preview', { id: session.id, selected, notes }, 'The second draft')
-        : await job<EditorialSession>('/editor/plan', { maxScenes: Number(count), budgetUSD: Number(budget), focus, repetitions, pass: pass || undefined }, 'The editorial letter');
+        ? await job<EditorialSession>('/editor/preview', { id: session.id, selected, notes }, 'Второй черновик')
+        : await job<EditorialSession>('/editor/plan', { maxScenes: Number(count), budgetUSD: Number(budget), focus, repetitions, pass: pass || undefined }, 'Редакторское заключение');
       show(result);
     } finally {
       setBusy(false);
@@ -65,9 +65,9 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
     if (!session || !preview) return;
     try {
       const { dir } = await post<{ dir: string }>('/editor/panel', { id: session.id, previewId: preview.id });
-      toast({ kind: 'success', message: 'Five blind copies saved. Share only individual reader files.', detail: dir });
+      toast({ kind: 'success', message: 'Пять обезличенных копий сохранены. Передавайте только отдельные файлы читателя.', detail: dir });
     } catch (e) {
-      toast({ kind: 'error', message: 'Could not export the panel', detail: (e as Error).message });
+      toast({ kind: 'error', message: 'Не удалось экспортировать комплект для чтения', detail: (e as Error).message });
     }
   };
   const finish = async (accept: boolean) => {
@@ -77,10 +77,10 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
     try {
       if (accept) {
         await post('/editor/accept', { id: session.id, previewId: preview!.id, acknowledge: ack });
-        toast({ kind: 'success', message: 'Second draft saved', detail: 'You can undo the whole revision in History.' });
+        toast({ kind: 'success', message: 'Второй черновик сохранён', detail: 'Всю правку можно отменить в истории.' });
       } else {
         await post('/editor/discard', { id: session.id });
-        toast({ kind: 'info', message: 'Manuscript unchanged' });
+        toast({ kind: 'info', message: 'Рукопись не изменена' });
       }
       show(null);
       await refresh();
@@ -98,66 +98,66 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
   const invalid = !Number.isInteger(Number(count)) || +count < 1 || +count > 20 || !(+budget >= .01 && +budget <= 100);
   const chosen = session?.letter.proposals.flatMap((p, i) => selected.includes(i) ? p.changes : []) ?? [];
   return (
-    <section className="card stack second-draft" aria-label="Second draft">
+    <section className="card stack second-draft" aria-label="Второй черновик">
       <div className="row wrap">
         <Feather size={17} />
         <h3 className="grow">{session ? 'Editorial letter' : 'Second draft'}</h3>
         {session && <span className="muted num">About ${session.spent.toFixed(3)} of ${session.options.budgetUSD.toFixed(2)}</span>}
-        {session && <Button variant="ghost" disabled={working} onClick={() => finish(false)}>Keep the original</Button>}
+        {session && <Button variant="ghost" disabled={working} onClick={() => finish(false)}>Оставить оригинал</Button>}
       </div>
-      {error && <div role="alert">{error} <Button onClick={load}>Reload letter</Button></div>}
+      {error && <div role="alert">{error} <Button onClick={load}>Перезагрузить заключение</Button></div>}
       {session === null && (
         <>
-          <p className="muted">Read the whole novel for changes worth making. You choose what to preview and whether to save it. Locked scenes stay as they are.</p>
-          <Field label="Type of edit">
+          <p className="muted">Анализ всего романа для поиска полезных правок. Вы выбираете, что предварительно просмотреть и сохранить. Заблокированные сцены не изменяются.</p>
+          <Field label="Тип редакторской правки">
             <select className="input" disabled={working} value={pass} onChange={(e) => setPass(e.target.value as typeof pass)}>
-              <option value="">Developmental edit · Rework linked scenes</option>
-              <option value="relationships">Private lives · Deepen one relationship</option>
-              <option value="resistance">A difficult choice · Make a turning point believable</option>
+              <option value="">Сюжетная редактура · Переработать связанные сцены</option>
+              <option value="relationships">Внутренний мир · Углубить отношения</option>
+              <option value="resistance">Трудный выбор · Сделать поворот убедительным</option>
             </select>
           </Field>
-          {pass && <p className="muted">The editor suggests individual passages, then reads them together for conflicts. Preview checks each affected scene. The rest of the prose stays exactly as written.</p>}
-          {pass === 'resistance' && <Field label="Which decision feels unearned?" hint="Leave blank to use the weakest moment from the latest reading of these exact pages.">
+          {pass && <p className="muted">Редактор предлагает отдельные фрагменты, затем проверяет их вместе на конфликты. Предпросмотр проверяет каждую затронутую сцену. Остальной текст сохраняется.</p>}
+          {pass === 'resistance' && <Field label="Какое решение кажется необоснованным?" hint="Оставьте пустым, чтобы использовать самое слабое место из последнего чтения этих страниц.">
             <textarea className="textarea" maxLength={2000} rows={3} value={focus} onChange={(e) => setFocus(e.target.value)} />
           </Field>}
           <details className="advanced">
-            <summary>Priorities and spending limit</summary>
+            <summary>Приоритеты и лимит расходов</summary>
             <div className="stack">
-              {pass !== 'resistance' && <Field label="What do you want the editor to look at?">
+              {pass !== 'resistance' && <Field label="На что редактору обратить внимание?">
                 <textarea className="textarea" maxLength={2000} rows={2} value={focus} onChange={(e) => setFocus(e.target.value)} />
               </Field>}
               <div className="grid-2">
-                <Field label="Maximum scenes"><input className="input num" type="number" min={1} max={20} value={count} onChange={(e) => setCount(e.target.value)} /></Field>
-                <Field label="Letter and previews (USD)" hint="Uses the prices under AI and cost. Stops before a request could exceed your limit."><input className="input num" type="number" min={.01} max={100} step={.01} value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
+                <Field label="Максимум сцен"><input className="input num" type="number" min={1} max={20} value={count} onChange={(e) => setCount(e.target.value)} /></Field>
+                <Field label="Заключение и предпросмотры (USD)" hint="Использует цены из настроек ИИ. Останавливается до запроса, который может превысить лимит."><input className="input num" type="number" min={.01} max={100} step={.01} value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
               </div>
-              {!pass && <label className="row"><input type="checkbox" checked={repetitions} onChange={() => setRepetitions(!repetitions)} /> Look for repeated dramatic moves</label>}
+              {!pass && <label className="row"><input type="checkbox" checked={repetitions} onChange={() => setRepetitions(!repetitions)} /> Искать повторяющиеся драматические приёмы</label>}
             </div>
           </details>
           <div className="btn-row">
-            <Button onClick={generate} disabled={working || invalid}>Plan a second draft</Button>
+            <Button onClick={generate} disabled={working || invalid}>Спланировать второй черновик</Button>
             <span className="muted">{invalid ? 'Choose 1–20 scenes and a limit between $0.01 and $100.' : `Up to ${plural(+count, 'scene')} · $${(+budget).toFixed(2)} limit`}</span>
           </div>
         </>
       )}
       {session && (
         <>
-          {session.options.pass === 'resistance' && <div><strong>Decision under review</strong><p>{session.options.focus}</p></div>}
+          {session.options.pass === 'resistance' && <div><strong>Решение на проверке</strong><p>{session.options.focus}</p></div>}
           <div className="editor-strength"><strong>{session.options.pass ? 'Editorial reading' : 'Protect'}</strong><p>{session.letter.strengths}</p></div>
           {session.letter.repetitions.length > 0 && (
             <details className="advanced">
-              <summary>Patterns across the book</summary>
+              <summary>Повторяющиеся приёмы в книге</summary>
               <div className="stack">{session.letter.repetitions.map((r, i) => <div key={i}>
                 <strong>{r.move}</strong><p>{r.advice}</p><p className="muted">{r.scenes.map(sceneName).join(' / ')}</p>
               </div>)}</div>
             </details>
           )}
-          {session.letter.decisions.length > 0 && <div><strong>For you to decide</strong>{session.letter.decisions.map((d, i) => <p key={i}>{d}</p>)}</div>}
-          {session.letter.proposals.length === 0 && <p>No eligible changes. The manuscript is unchanged.</p>}
+          {session.letter.decisions.length > 0 && <div><strong>Вам решать</strong>{session.letter.decisions.map((d, i) => <p key={i}>{d}</p>)}</div>}
+          {session.letter.proposals.length === 0 && <p>Подходящих изменений нет. Рукопись не изменена.</p>}
           {session.letter.proposals.map((p, i) => (
             <div className="editor-proposal stack" key={i}>
               <label className="row"><input type="checkbox" checked={selected.includes(i)} disabled={working} onChange={() => choose(i)} /><strong>{p.title}</strong></label>
               <div><p>{p.problem}</p><p>{p.solution}</p></div>
-              <p className="muted">At risk · {p.tradeoff}</p>
+              <p className="muted">Под угрозой · {p.tradeoff}</p>
               {p.changes.map((c) => (
                 <details key={c.scene} className="advanced">
                   <summary>{sceneName(c.scene)}</summary>
@@ -169,7 +169,7 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
                       </div>
                     )) : <>
                       <p className="serif">“{c.evidence}”</p><p>{c.change}</p>
-                      <p><strong>Make space</strong> · {c.cut}</p><p><strong>Keep</strong> · <span className="serif">“{c.keep}”</span></p>
+                      <p><strong>Освободить место</strong> · {c.cut}</p><p><strong>Сохранить</strong> · <span className="serif">“{c.keep}”</span></p>
                     </>}
                   </div>
                 </details>
@@ -178,33 +178,33 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
           ))}
           {session.letter.proposals.length > 0 && (
             <>
-              {!session.passages && <Field label="Your instructions for the selected changes">
+              {!session.passages && <Field label="Ваши указания для выбранных правок">
                 <textarea className="textarea" rows={2} maxLength={3000} disabled={working} value={notes} onChange={(e) => { setNotes(e.target.value); setAck(false); }} />
               </Field>}
               <div className="btn-row">
-                <Button icon={<BookOpenCheck />} disabled={working || !chosen.length || !needsPreview || session.spent >= session.options.budgetUSD} onClick={generate}>Preview {plural(chosen.length, 'scene')}</Button>
-                <span className="muted">Linked changes stay together.</span>
+                <Button icon={<BookOpenCheck />} disabled={working || !chosen.length || !needsPreview || session.spent >= session.options.budgetUSD} onClick={generate}>Предпросмотр {plural(chosen.length, 'scene')}</Button>
+                <span className="muted">Связанные правки сохраняются вместе.</span>
               </div>
             </>
           )}
         </>
       )}
-      {working && <Working job={running} fallback="Preparing the second draft" />}
+      {working && <Working job={running} fallback="Подготовка второго черновика" />}
       <StepError path="/editor/plan" hidden={working || !!session} />
       <StepError path="/editor/preview" hidden={working || !session} />
       {preview && review && !needsPreview && (
         <div className="stack editor-proposal">
-          <h3>Preview</h3>
+          <h3>Предпросмотр</h3>
           <p>{review.effect}</p>
           {review.remaining.map((r, i) => <p className="muted" key={i}>{r}</p>)}
           {preview.edits.map((e) => (
             <details key={e.scene} className="advanced">
               <summary>{sceneName(e.scene)} · {e.after.summary}</summary>
               <div className="stack">
-                <p><strong>Outcome</strong> · {e.after.outcome}</p>
+                <p><strong>Результат</strong> · {e.after.outcome}</p>
                 {e.impacts.length > 0 && (
                   <details className="advanced">
-                    <summary>Check connected scenes ({e.impacts.length})</summary>
+                    <summary>Проверить связанные сцены ({e.impacts.length})</summary>
                     <div className="stack">{e.impacts.map((i) => <div key={i.scene}>
                       <strong>{sceneName(i.scene)}{i.conflict && ' · Locked'}</strong>
                       {i.reasons.map((r) => <p key={r}>{r}</p>)}
@@ -212,19 +212,19 @@ export function SecondDraft({ onSaved }: { onSaved: () => void }) {
                   </details>
                 )}
                 <ProseDiff before={e.before} after={e.after.prose} />
-                <details className="advanced"><summary>Read both scenes in full</summary>
-                  <div className="grid-2"><strong>Original</strong><strong>Preview</strong></div>
+                <details className="advanced"><summary>Прочитать обе сцены целиком</summary>
+                  <div className="grid-2"><strong>Оригинал</strong><strong>Предпросмотр</strong></div>
                   <ProseSideBySide before={e.before} after={e.after.prose} /></details>
               </div>
             </details>
           ))}
-          {preview.blockers.map((b, i) => <p role="alert" key={i}><strong>Cannot save</strong> · {b}</p>)}
-          {warnings.map((w, i) => <p key={i}><strong>Check</strong> · {w}</p>)}
-          {warnings.length > 0 && <label className="row"><input type="checkbox" checked={ack} onChange={() => setAck(!ack)} /> I reviewed these warnings and want to proceed.</label>}
+          {preview.blockers.map((b, i) => <p role="alert" key={i}><strong>Невозможно сохранить</strong> · {b}</p>)}
+          {warnings.map((w, i) => <p key={i}><strong>Проверить</strong> · {w}</p>)}
+          {warnings.length > 0 && <label className="row"><input type="checkbox" checked={ack} onChange={() => setAck(!ack)} /> Я проверил предупреждения и хочу продолжить.</label>}
           <div className="btn-row">
-            <Button variant="primary" icon={<Check />} disabled={working || !!preview.blockers.length || (!!warnings.length && !ack)} onClick={() => finish(true)}>Save {plural(preview.edits.length, 'scene')}{preview.edits.length > 1 ? ' together' : ''}</Button>
-            <Button disabled={working || !!preview.blockers.length} onClick={exportPanel}>Export blind reader copies</Button>
-            <span className="muted">Undo the whole change in History.</span>
+            <Button variant="primary" icon={<Check />} disabled={working || !!preview.blockers.length || (!!warnings.length && !ack)} onClick={() => finish(true)}>Сохранить {plural(preview.edits.length, 'scene')}{preview.edits.length > 1 ? ' together' : ''}</Button>
+            <Button disabled={working || !!preview.blockers.length} onClick={exportPanel}>Экспортировать обезличенные копии для чтения</Button>
+            <span className="muted">Отменить всё изменение в истории.</span>
           </div>
         </div>
       )}

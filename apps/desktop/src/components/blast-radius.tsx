@@ -83,7 +83,7 @@ export function BlastRadius({
       })}
       <g className="blast-node origin" transform={`translate(${c} ${c})`} onClick={() => origin && onSelect(origin.scene)} role="button" tabIndex={-1}>
         {origin && origin.scene === selected && <circle r={13} className="blast-sel" />}
-        <title>{origin ? `Scene ${order.indexOf(origin.scene) + 1}: your edit` : 'The change'}</title>
+        <title>{origin ? `Scene ${order.indexOf(origin.scene) + 1}: your edit` : 'Изменение'}</title>
         <circle r={8} className="blast-origin" />
       </g>
     </svg>
