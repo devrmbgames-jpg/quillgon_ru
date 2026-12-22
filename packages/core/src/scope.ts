@@ -186,6 +186,7 @@ export function sceneLiterarySamples(p: Project, sceneId: string, raw: string, r
   const chapter = chapters.find(c => c.scenes.includes(sceneId));
   const card = p.scenes.get(sceneId)?.card;
   const opening = chapters[0]?.scenes[0] === sceneId;
+  if (!raw.includes('quillgon-sample:')) return pickSamples(raw, [card?.title, card?.purpose, ...(card?.beats ?? [])].filter(Boolean).join('\n'), sceneOrder(p).indexOf(sceneId) + rotate * 2, maxChars);
   return pickLiterarySamples(raw, [chapter?.summary, card?.title, card?.purpose, ...(card?.beats ?? [])].filter(Boolean).join('\n'),
     rotate, opening ? 'opening' : card?.narrative_mode, maxChars);
 }

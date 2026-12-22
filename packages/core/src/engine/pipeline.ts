@@ -405,7 +405,7 @@ export class Pipeline {
         let error: string | undefined;
         if (serious.length) {
           try {
-            const revised = await this.agents.cards({ ...input, revise: serious.map(f => f.where + ': ' + f.evidence + ' ' + f.suggestion) });
+            const revised = await this.agents.cards({ ...input, revise: ['Исходные варианты, которые требуется уточнить, сохраняя работающие решения: ' + JSON.stringify(initial.alternatives), ...serious.map(f => f.where + ': ' + f.evidence + ' ' + f.suggestion)] });
             if (revised.alternatives.length === initial.alternatives.length) { out = revised; replanned = true; }
             else error = 'Повторный план вернул другое число вариантов; сохранены исходные варианты.';
           } catch (e) { error = String(e); }

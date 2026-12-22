@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { authorPlanningContext, Book, Intent, runReader, sceneOrder, mapLimit, pickSamples, runStylePasses, tail, withoutOrnament, writerContext, type SpanEdit } from '@quillgon/core';
+import { authorPlanningContext, Book, Intent, runReader, sceneOrder, mapLimit, pickSamples, pickLiterarySamples, activeFacts, extractInput, deriveExtraction, runStylePasses, tail, withoutOrnament, writerContext, type SpanEdit } from '@quillgon/core';
 import { ModelAdapter, ModelSuite, ScriptedSuite, parseWriterText, proseStream, QUESTIONS_MARKER, type Backend, type RawRequest, type UsageRecord } from '../src/index.js';
 import { fixtureEngine, fixtureExtractor } from './helpers.js';
 
@@ -368,5 +368,83 @@ describe('review reports contain only problems', () => {
     const suite = new ModelSuite(new ModelAdapter({ openai: b }, () => book), { book: () => book, intent: () => intent });
     const result = await suite.critique({ intent, level: 'book', plan: 'План романа', characters: [] });
     expect(result).toEqual({ findings: [], strengths: [] });
+  });
+});
+
+
+describe('literary intent and separate reader knowledge', () => {
+  it('chooses a complete tagged opening even when the editor has a smaller budget', () => {
+    const opening = '# Opening\n<!-- quillgon-sample: opening comedy -->\n\n' + 'Открытие мира. '.repeat(240) + '\n\nКонец вступления.';
+    const satire = '## Satire\n<!-- quillgon-sample: satire -->\n\nОбразец политического совета.';
+    const samples = opening + '\n\n' + satire;
+    expect(pickLiterarySamples(samples, 'политический совет', 0, 'opening', 3000)).toContain('Конец вступления.');
+    expect(pickLiterarySamples(samples, 'открытие мира', 0, 'satire')).toContain('Образец политического совета.');
+    expect(pickLiterarySamples(samples, 'открытие мира', 0, 'satire')).not.toContain('Конец вступления.');
+  });
+
+  it('supplies the chapter task and the suggested route in freely mode', async () => {
+    const { store } = await fixtureEngine();
+    try {
+      const scene = 's03';
+      const structure = structuredClone(store.project.structure);
+      const chapter = structure.acts.flatMap(a => a.chapters).find(c => c.scenes.includes(scene))!;
+      chapter.summary = 'CHAPTER ARTISTIC TASK MARKER';
+      store.saveStructure(structure);
+      store.saveCard({ ...store.scene(scene).card, beats: ['SUGGESTED ROUTE MARKER'] });
+      store.updateBook({ writing: { ...store.book.writing, plan_use: 'freely' } });
+      const b = backend(() => 'Текст сцены.');
+      const suite = new ModelSuite(new ModelAdapter({ openai: b }, () => store.book), {
+        book: () => store.book, intent: () => store.project.intent, project: () => store.project,
+      });
+      const input = writerContext(store.project, scene, null);
+      expect(input.chapter_context?.summary).toBe(chapter.summary);
+      await suite.write(input);
+      const prompt = b.requests[0].messages[0].content;
+      expect(prompt).toContain(chapter.summary);
+      expect(prompt).toContain('SUGGESTED ROUTE MARKER');
+      expect(prompt).not.toContain('План сцены в заданном порядке');
+    } finally { store.close(); }
+  });
+
+  it('records a narrator disclosure without granting the viewpoint character knowledge', async () => {
+    const { store, engine } = await fixtureEngine();
+    try {
+      const sid = store.order()[0];
+      const card = store.scene(sid).card;
+      const id = 'reader-only-test';
+      const evidence = 'Под городом располагались десять огромных миров.';
+      store.addFacts([{ id, statement: evidence }]);
+      store.saveCard({ ...card, reveals: [id] });
+      engine.pipeline.planStates([sid]);
+      expect(store.project.characters.get(card.pov)!.state[sid].knows).not.toContain(id);
+      store.saveProse(sid, evidence, 'generated');
+      const input = extractInput(store, sid);
+      const result = deriveExtraction(store, input, {
+        facts: [], states: [{ character: card.pov, learns: [], forgets: [], location: card.location, wants: null, feels: {}, alive: true }],
+        timeline: [], new_facts: [], contradictions: [], obligations: [],
+        reader_reveals: [{ fact: id, evidence }],
+      });
+      expect(result.contradictions.some(c => c.field === 'reveals')).toBe(false);
+      expect(result.states[card.pov].knows).not.toContain(id);
+      expect(result.proposedCard.reveals).toContain(id);
+    } finally { store.close(); }
+  });
+
+  it('withdraws facts from an obsolete draft without changing author canon', async () => {
+    const { store } = await fixtureEngine();
+    try {
+      const sid = store.order()[0];
+      const next = store.order()[1];
+      store.addFacts([{ id: 'author-fixed-test', statement: 'Авторский канон.' }]);
+      store.saveProse(sid, 'Временная деталь.', 'generated');
+      store.replaceDraftFacts(sid, [{ id: 'draft-only-test', statement: 'Временная деталь.' }, { id: 'author-fixed-test', statement: 'Замена авторского канона.' }]);
+      expect(activeFacts(store.project, next, false).some(f => f.id === 'draft-only-test')).toBe(true);
+      expect(activeFacts(store.project, sid, false).some(f => f.id === 'draft-only-test')).toBe(false);
+      store.saveProse(sid, 'Другой черновик.', 'generated');
+      expect(activeFacts(store.project).some(f => f.id === 'draft-only-test')).toBe(false);
+      store.replaceDraftFacts(sid, []);
+      expect(store.project.factGlossary.facts.find(f => f.id === 'draft-only-test')?.draft_source?.retired).toBe(true);
+      expect(activeFacts(store.project).find(f => f.id === 'author-fixed-test')?.statement).toBe('Авторский канон.');
+    } finally { store.close(); }
   });
 });
