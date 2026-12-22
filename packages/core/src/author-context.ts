@@ -43,7 +43,12 @@ export function authorSceneContext(p: Project, card: SceneCard, opts: { voices?:
     const ch = p.characters.get(id);
     return ch ? [ch] : [];
   });
-  const known = new Set([...ids].flatMap((id) => stateBefore(p, id, card.id)?.snapshot.knows ?? []));
+  const knowledge = [...ids].map((id) => ({
+    id,
+    name: p.characters.get(id)?.bio.name ?? id,
+    knows: stateBefore(p, id, card.id)?.snapshot.knows ?? [],
+  }));
+  const known = new Set(knowledge.flatMap((entry) => entry.knows));
   const reveals = new Set(card.reveals);
   const mentioned = new Set(card.mentions.map((m) => m.fact));
   const facts = opts.facts === false ? [] : p.factGlossary.facts.filter((f) => {
@@ -67,6 +72,9 @@ export function authorSceneContext(p: Project, card: SceneCard, opts: { voices?:
     ].filter(Boolean).join('\n')),
     location?.description && `## Location\n${location.name}: ${location.description}`,
     facts.length && ['## Relevant canon facts (do not automatically reveal or attribute knowledge)', ...facts.map((f) => `- ${f.id}${f.private_until_revealed ? ' [restricted to planned knowledge/reveal]' : ''}: ${f.statement}`)].join('\n'),
-    known.size && 'Known fact ids at scene start (union, individual knowledge still follows the scene states): ' + [...known].join(', '),
+    knowledge.length && [
+      '## Established knowledge at scene start (per character, not shared automatically)',
+      ...knowledge.map((entry) => `- ${entry.name} (${entry.id}): ${entry.knows.join(', ') || '(no tracked knowledge)'}`),
+    ].join('\n'),
   ].filter(Boolean).join('\n\n');
 }

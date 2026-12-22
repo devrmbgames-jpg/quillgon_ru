@@ -301,7 +301,10 @@ export class Pipeline {
       })),
       locations: this.p.locations.locations.map((l) => ({ id: l.id, name: l.name })),
       facts: relevantFacts(this.p, {
-        must: previous.flatMap((c) => [...c.reveals, ...c.mentions.map((m) => m.fact)]),
+        must: [
+          ...previous.flatMap((c) => [...c.reveals, ...c.mentions.map((m) => m.fact)]),
+          ...(usesCharacterProfiles(this.p) ? this.p.factGlossary.facts.filter((f) => f.private_until_revealed).map((f) => f.id) : []),
+        ],
         query: `${ch.title} ${ch.summary} ${plotPoints.map((pp) => pp.description).join(' ')} ${previous.map((c) => c.outcome).join(' ')}`,
         prefer: unrevealedFacts(this.p),
       }),

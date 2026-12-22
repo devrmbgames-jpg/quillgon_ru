@@ -106,3 +106,29 @@ describe('phase 4: generation pipeline', () => {
     await expect(engine.pipeline.writeScene(id)).rejects.toThrow(/resolve first/);
   });
 });
+
+
+describe('author-owned cast', () => {
+  it('retains existing bios and voices when proposing and choosing a structure, including later author edits', async () => {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'book-')), 'author-cast');
+    const store = await initProject(dir, { title: 'Author cast', offline: true });
+    store.updateBook({ writing: { ...store.book.writing, use_character_profiles: true } });
+    const initial = store.saveCharacter({
+      bio: { id: 'lead', name: 'Lead', role: 'protagonist', background: 'Original approved biography' },
+      voice: { speech_patterns: ['Approved speech pattern'] },
+    });
+    const engine = new Engine(store, new OfflineSuite());
+    const pl = engine.pipeline;
+    await pl.approveIntent({ premise: 'A traveler returns home.' });
+    await pl.proposePlotPoints();
+    for (const pp of store.project.plotPoints.values()) pl.acceptPlotPoint(pp.id);
+    await pl.finishPlotPoints();
+    const proposals = await pl.proposeStructures();
+    expect(proposals.alternatives[0].characters.find((c) => c.bio.id === 'lead')?.bio.background).toBe(initial.bio.background);
+    store.saveCharacter({ bio: { ...initial.bio, background: 'Edited by the author after planning' }, voice: initial.voice });
+    await pl.pickStructure(0);
+    expect(store.project.characters.get('lead')?.bio.background).toBe('Edited by the author after planning');
+    expect(store.project.characters.get('lead')?.voice.speech_patterns).toEqual(['Approved speech pattern']);
+    expect(loadProject(dir).project.characters.get('lead')?.bio.background).toBe('Edited by the author after planning');
+  });
+});

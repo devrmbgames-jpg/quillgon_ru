@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Book, Intent, mapLimit, pickSamples, runStylePasses, tail, withoutOrnament, writerContext, type SpanEdit } from '@quillgon/core';
+import { authorPlanningContext, Book, Intent, mapLimit, pickSamples, runStylePasses, tail, withoutOrnament, writerContext, type SpanEdit } from '@quillgon/core';
 import { ModelAdapter, ModelSuite, ScriptedSuite, parseWriterText, proseStream, QUESTIONS_MARKER, type Backend, type RawRequest, type UsageRecord } from '../src/index.js';
 import { fixtureEngine, fixtureExtractor } from './helpers.js';
 
@@ -240,5 +240,64 @@ describe('planning in parallel', () => {
     });
     expect(out).toEqual([10, 2, 8, 4, 6]);
     expect(peak).toBe(2);
+  });
+});
+
+
+describe('authored character context', () => {
+  it('passes the current cast and linked canon to the real writer prompt, but not unrelated profiles or premature secrets', async () => {
+    const { store } = await fixtureEngine();
+    const card = store.scene('s03').card;
+    const lead = store.project.characters.get(card.pov)!;
+    store.saveCharacter({
+      bio: { ...lead.bio, background: 'AUTHOR PROFILE MARKER' },
+      voice: { ...lead.voice, notes: 'AUTHOR VOICE MARKER' },
+      state: lead.state,
+    });
+    store.saveCharacter({ bio: { id: 'offstage-profile-test', name: 'Offstage', background: 'OFFSTAGE PROFILE MARKER' } });
+    const secret = { id: 'secret-profile-test', statement: 'HIDDEN CANON MARKER', characters: [card.pov], private_until_revealed: true };
+    const publicFact = { id: 'public-profile-test', statement: 'LINKED WORLD MARKER', locations: [card.location] };
+    store.saveFactGlossary({ facts: [...store.project.factGlossary.facts, secret, publicFact] });
+    store.updateBook({ writing: { ...store.book.writing, use_character_profiles: true } });
+
+    const b = backend(() => 'A scene.');
+    const suite = new ModelSuite(new ModelAdapter({ openai: b }, () => store.book), {
+      book: () => store.book, intent: () => store.project.intent, project: () => store.project,
+    });
+    const input = writerContext(store.project, 's03', null);
+    await suite.write(input);
+    const prompt = b.requests[0].messages[0].content;
+    expect(prompt).toContain('AUTHOR PROFILE MARKER');
+    expect(prompt).toContain('AUTHOR VOICE MARKER');
+    expect(prompt).toContain('LINKED WORLD MARKER');
+    expect(prompt).toContain('Established knowledge at scene start (per character');
+    expect(prompt).not.toContain('OFFSTAGE PROFILE MARKER');
+    expect(prompt).not.toContain('HIDDEN CANON MARKER');
+
+    // Mere mention is not a reveal, and the old fixed-facts block must not bypass the gate.
+    await suite.write({
+      ...input,
+      card: { ...input.card, mentions: [...input.card.mentions, { character: card.pov, fact: secret.id }] },
+      facts: [...input.facts, secret], fixed: [secret.statement],
+    });
+    expect(b.requests[1].messages[0].content).not.toContain(secret.statement);
+
+    await suite.write({
+      ...input,
+      card: { ...input.card, reveals: [...input.card.reveals, secret.id] },
+      facts: [...input.facts, secret],
+    });
+    expect(b.requests[2].messages[0].content.split(secret.statement)).toHaveLength(2);
+
+    const plan = authorPlanningContext(store.project);
+    expect(plan).toContain('AUTHOR PROFILE MARKER');
+    expect(plan).toContain('OFFSTAGE PROFILE MARKER');
+    expect(plan).toContain(secret.statement);
+    expect(plan).toContain('[private until revealed]');
+
+    store.updateBook({ writing: { ...store.book.writing, use_character_profiles: false } });
+    await suite.write(writerContext(store.project, 's03', null));
+    expect(b.requests[3].messages[0].content).not.toContain('AUTHOR PROFILE MARKER');
+    expect(authorPlanningContext(store.project)).toBe('');
   });
 });
