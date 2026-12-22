@@ -24,6 +24,7 @@ export function Welcome() {
   const [audience, setAudience] = useState<'family' | 'public'>('family');
   const [born, setBorn] = useState('');
   const [title, setTitle] = useState('');
+  const [language, setLanguage] = useState<'ru-RU' | 'en'>('ru-RU');
   const [dir, setDir] = useState('');
   const film = kind === 'screenplay';
   const life = kind === 'life-story' || kind === 'memoir';
@@ -60,6 +61,7 @@ export function Welcome() {
     try {
       await post('/init', {
         title,
+        language,
         dir: dir || `~/${folder}/${(title.replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s+/g, '-') || 'my-book')}`,
         target_words: life ? lifeWords : words,
         offline: provider === 'offline',
@@ -150,6 +152,9 @@ export function Welcome() {
               )}
               <Field label="Название">
                 <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Название произведения" autoFocus onKeyDown={(e) => e.key === 'Enter' && create()} />
+              </Field>
+              <Field label="Язык произведения">
+                <Segmented value={language} options={[{ value: 'ru-RU', label: 'Русский' }, { value: 'en', label: 'English' }]} onChange={setLanguage} />
               </Field>
               {film ? (
                 <>

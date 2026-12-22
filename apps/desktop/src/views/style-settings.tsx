@@ -3,6 +3,7 @@ import { Check, Fingerprint as FingerprintIcon, GraduationCap, Plus, ScanText, X
 import { get, post, put } from '../lib/api';
 import { useApp } from '../lib/app';
 import type { Fingerprint, RuleSuggestion, StyleSheet } from '../lib/types';
+import { bookLanguage } from '@quillgon/core/schemas';
 import { cx, plural } from '../lib/util';
 import { Badge, Button, Field, ListEditor, Segmented } from '../components/ui';
 import { useDraft } from '../hooks/use-draft';
@@ -14,6 +15,7 @@ import { useUnsavedChanges } from '../lib/unsaved';
  */
 export function StyleSettings() {
   const { project: p, toast, refresh, markSaved, fail } = useApp();
+  const russian = !!p && bookLanguage(p.book) === 'ru-RU';
   // Drafts follow the server copy only while untouched, so a refresh never wipes edits.
   const sheetDraft = useDraft<StyleSheet>(p!.style.sheet);
   const samplesDraft = useDraft(p!.style.samples);
@@ -70,17 +72,18 @@ export function StyleSettings() {
             Check the whole book
           </Button>
         </div>
+        {russian && <p className="muted">Русский режим: английские эвристики сокращений, глаголов речи, наречий и слов-фильтров отключены. Стиль оценивается по русским образцам, длине предложений, диалогам и вашим правилам.</p>}
         <div className="dials">
-          <Dial label="Орфография" enforced>
-            <Segmented value={sheet.spelling} onChange={(v) => set('spelling', v)} options={[{ value: 'any', label: 'Любая' }, { value: 'uk', label: 'Британская' }, { value: 'us', label: 'Американская' }]} />
+          <Dial label="Орфография" enforced={!russian} hint={russian ? 'Русские нормы передаются модели. Это не словарная проверка.' : undefined}>
+            <Segmented value={sheet.spelling} onChange={(v) => set('spelling', v)} options={[{ value: 'any', label: 'Любая' }, { value: 'uk', label: 'Британская' }, { value: 'us', label: 'Американская' }, { value: 'ru', label: 'Русская' }]} />
           </Dial>
           <Dial label="Кавычки в диалогах" enforced>
-            <Segmented value={sheet.quotes} onChange={(v) => set('quotes', v)} options={[{ value: 'any', label: 'Любая' }, { value: 'single', label: '«Одинарные»' }, { value: 'double', label: '«Двойные»' }]} />
+            <Segmented value={sheet.quotes} onChange={(v) => set('quotes', v)} options={[{ value: 'any', label: 'Любая' }, { value: 'single', label: '«Одинарные»' }, { value: 'double', label: '«Двойные»' }, { value: 'guillemets', label: '«Ёлочки»' }]} />
           </Dial>
-          <Dial label="Глаголы речи" enforced hint="Выразительные глаголы речи (прошипел, воскликнул) заменяются нейтральным «сказал».">
+          {!russian && (<Dial label="Глаголы речи" enforced hint="Выразительные глаголы речи (прошипел, воскликнул) заменяются нейтральным «сказал».">
             <Segmented value={sheet.dialogue_tags} onChange={(v) => set('dialogue_tags', v)} options={[{ value: 'any', label: 'Любая' }, { value: 'simple', label: 'Простые' }, { value: 'said-only', label: 'Только «сказал»' }]} />
-          </Dial>
-          <Dial label="Длинное тире" enforced>
+          </Dial>)}
+          <Dial label="Длинное тире" enforced={!russian} hint={russian ? 'Ограничение только для повествования. Разделители прямой речи не удаляются.' : undefined}>
             <div className="row">
               <Segmented value={sheet.em_dashes} onChange={(v) => set('em_dashes', v)} options={[{ value: 'allow', label: 'Разрешить' }, { value: 'limit', label: 'Ограничить' }, { value: 'ban', label: 'Нет' }]} />
               {sheet.em_dashes === 'limit' && <Num value={sheet.em_dashes_per_1000} onChange={(v) => set('em_dashes_per_1000', v)} suffix="per 1,000 words" step={0.5} />}
@@ -95,9 +98,9 @@ export function StyleSettings() {
           <Dial label="Максимальная длина предложения" enforced>
             <Num value={sheet.sentence_words.max} onChange={(v) => set('sentence_words', { ...sheet.sentence_words, max: v })} suffix="words" />
           </Dial>
-          <Dial label="Сокращения в повествовании">
+          {!russian && (<Dial label="Сокращения в повествовании">
             <Segmented value={sheet.contractions} onChange={(v) => set('contractions', v)} options={[{ value: 'any', label: 'Допустимо' }, { value: 'avoid-in-narration', label: 'Избегать' }]} />
-          </Dial>
+          </Dial>)}
           <Dial label="Средняя длина предложения">
             <div className="row">
               <Num value={sheet.sentence_words.mean_min} onChange={(v) => set('sentence_words', { ...sheet.sentence_words, mean_min: v })} />
@@ -115,12 +118,12 @@ export function StyleSettings() {
           <Dial label="Длина абзаца">
             <Num value={sheet.paragraph_sentences_max} onChange={(v) => set('paragraph_sentences_max', v)} suffix="sentences at most" />
           </Dial>
-          <Dial label="Наречия">
+          {!russian && (<Dial label="Наречия">
             <Num value={sheet.adverbs_per_1000_max} onChange={(v) => set('adverbs_per_1000_max', v)} suffix="per 1,000 words at most" />
-          </Dial>
-          <Dial label="Слова-фильтры" hint="«Она увидела», «он почувствовал», «она заметила».">
+          </Dial>)}
+          {!russian && (<Dial label="Слова-фильтры" hint="«Она увидела», «он почувствовал», «она заметила».">
             <Num value={sheet.filter_words_per_1000_max} onChange={(v) => set('filter_words_per_1000_max', v)} suffix="per 1,000 words at most" />
-          </Dial>
+          </Dial>)}
           <Dial label="Раунды литературной правки" hint="Сколько раз редактируется формулировка после черновика. Раунд сохраняется, только если улучшает текст без новых проблем.">
             <Segmented value={String(sheet.repair_passes) as '0'} onChange={(v) => set('repair_passes', Number(v))} options={['0', '1', '2', '3', '4'].map((n) => ({ value: n as '0', label: n }))} />
           </Dial>
@@ -194,7 +197,7 @@ export function StyleSettings() {
       <div className="card stack">
         <h3>Запрещённые фразы</h3>
         <p className="muted">
-          One per list item. Plain phrases match whole words. Add <span className="mono">(не более 2 на сцену)</span> чтобы разрешить несколько употреблений. Расширенный формат: <span className="mono">/a pattern/</span> between slashes (a regular expression). Checked automatically each time a scene is written, and underlined in the editor.
+          Одна фраза на пункт списка. Совпадения проверяются по целым словам. Добавьте <span className="mono">(max 2 per scene)</span> чтобы разрешить несколько употреблений. Расширенный формат: <span className="mono">/a pattern/</span> между косыми чертами — регулярное выражение. Проверка выполняется автоматически; совпадения отмечаются в редакторе.
         </p>
         <textarea className="textarea mono" rows={14} value={banned} onChange={(e) => setBanned(e.target.value)} style={{ fontSize: 12.5 }} />
       </div>

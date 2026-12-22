@@ -13,6 +13,8 @@ import {
   Engine,
   GraphStore,
   initProject,
+  BookLanguage,
+  bookLanguage,
   isLifeBook,
   loadProject,
   mechanicalContinuity,
@@ -191,7 +193,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
   },
 
   init: {
-    help: "init <dir> [--title T] [--words 12000] [--offline | --codex] [--life | --memoir | --screenplay --pages 100 --brief file [--character-led] [--two-takes] [--no-story-check] [--no-dialogue-pass]] [--about \"Name\"] [--born 1948]   Создать книгу (по умолчанию OpenAI API); --life или --memoir для истории жизни, --about для рассказа о другом человеке",
+    help: "init <dir> [--title T] [--language ru-RU|en] [--words 12000] [--offline | --codex] [--life | --memoir | --screenplay --pages 100 --brief file [--character-led] [--two-takes] [--no-story-check] [--no-dialogue-pass]] [--about \"Name\"] [--born 1948]   Создать книгу (по умолчанию OpenAI API); --life или --memoir для истории жизни, --about для рассказа о другом человеке",
     async run() {
       const dir = args[0] ?? (await ask('Папка новой книги:', 'my-book'));
       const title = (flags.title as string) ?? (await ask('Название:', path.basename(dir)));
@@ -199,6 +201,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
       const kind = flags.screenplay ? 'screenplay' : flags.memoir ? 'memoir' : flags.life ? 'life-story' : 'novel';
       const store = await initProject(dir, {
         title,
+        language: flags.language === undefined ? undefined : BookLanguage.parse(flags.language),
         target_words: Number(flags.words) || undefined,
         genre: typeof flags.genre === 'string' ? flags.genre : undefined,
         ...(kind === 'screenplay' ? {
@@ -502,7 +505,7 @@ const commands: Record<string, { help: string; run: () => Promise<void> | void }
         if (lex.length) say(dim('\nWritten to reports/slop-lexicon.json. Add the ones that are tics, not vocabulary this book needs, to style/banned-patterns.md.'));
       } else if (sub === 'learn') {
         const edits = readEdits(store);
-        const s = suggestRules(edits, p.style.sheet);
+        const s = suggestRules(edits, p.style.sheet, [], bookLanguage(p.book) === 'ru-RU');
         say(dim(`${edits.length} hand edit(s) recorded.`));
         for (const x of s) say(`  ${cyan('+')} ${x.title} ${dim(`(${x.evidence})`)}`);
         if (!s.length) say(dim('  Повторяющихся шаблонов пока нет.'));

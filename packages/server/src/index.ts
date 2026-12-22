@@ -10,6 +10,8 @@ import {
   AgentName,
   Book,
   BookKind,
+  BookLanguage,
+  bookLanguage,
   Intent,
   RETIRED_AGENTS,
   analyseImpact,
@@ -526,6 +528,7 @@ export class NovelServer {
         const kind = BookKind.parse(body.kind ?? 'novel');
         const store = await initProject(dir, {
           title: body.title,
+          language: body.language === undefined ? undefined : BookLanguage.parse(body.language),
           genre: body.genre,
           target_words: Number(body.target_words) || undefined,
           ...(kind === 'screenplay' ? { screenplay: body.screenplay, premise: String(body.premise ?? '') } : {}),
@@ -1062,7 +1065,7 @@ export class NovelServer {
       return { fingerprint: fp, suggested: suggestSheet(fp, engine.store.project.style.sheet) };
     });
     const dismissed = (e: Engine): string[] => JSON.parse(e.store.readReport('style-dismissed.json') ?? '[]');
-    const suggestions = (e: Engine) => suggestRules(readEdits(e.store), e.store.project.style.sheet, dismissed(e));
+    const suggestions = (e: Engine) => suggestRules(readEdits(e.store), e.store.project.style.sheet, dismissed(e), bookLanguage(e.store.book) === 'ru-RU');
     r('GET', '/api/style/suggestions', ({ engine }) => ({ edits: readEdits(engine.store).length, suggestions: suggestions(engine) }));
     r('POST', '/api/style/suggestions/accept', async ({ engine, body }) => {
       const s = suggestions(engine).find((x) => x.id === body.id);

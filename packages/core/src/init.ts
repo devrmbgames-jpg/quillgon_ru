@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GraphStore } from './store.js';
-import { BASE_MODELS, CODEX_MODELS, HYBRID_E, DEFAULT_LIFE, isLifeBook, ScreenplaySettings, type BookKind, type LifeSettings } from './schemas/index.js';
+import { BASE_MODELS, CODEX_MODELS, HYBRID_E, DEFAULT_LIFE, isLifeBook, ScreenplaySettings, bookLanguage, type BookLanguage, type BookKind, type LifeSettings } from './schemas/index.js';
 import { openingQuestions } from './life.js';
 import { slugify } from './util.js';
 
@@ -27,6 +27,7 @@ export { DEFAULT_SAMPLES } from './style-sheet.js';
 
 export interface InitOptions {
   title: string;
+  language?: BookLanguage;
   genre?: string;
   target_words?: number;
   offline?: boolean;
@@ -46,6 +47,8 @@ export async function initProject(dir: string, opts: InitOptions) {
   if (fs.existsSync(path.join(root, 'book.yaml'))) throw new Error(`${root} already has a book.yaml`);
   const kind = opts.kind ?? 'novel';
   const life = isLifeBook({ kind });
+  const language = bookLanguage(opts);
+  const russian = language === 'ru-RU';
   const screenplay = kind === 'screenplay' ? ScreenplaySettings.parse(opts.screenplay ?? {}) : undefined;
   fs.mkdirSync(root, { recursive: true });
   const dirs = ['plot-points', 'threads', 'obligations', 'characters', 'scenes', 'style', 'reports', ...(life ? ['stories', 'sessions', 'ghostwriter'] : [])];
@@ -61,6 +64,8 @@ export async function initProject(dir: string, opts: InitOptions) {
   const narrator = life ? (subject === 'self' && !opts.subject_name?.trim() ? 'me' : slugify(narratorName)) : null;
   store.saveBook({
     title: opts.title,
+    ...(opts.language || russian ? { language } : {}),
+    ...(russian ? { orthography: { dialogue_format: 'dash', yo_policy: 'where-needed', quotation_marks: 'guillemets', nested_quotes: 'double-low-high', preserve_author_punctuation: true } } : {}),
     kind,
     genre: opts.genre ?? (kind === 'memoir' ? 'memoir' : life ? 'life story' : ''),
     target_words: opts.target_words ?? (life ? 40000 : 12000),
@@ -81,8 +86,11 @@ export async function initProject(dir: string, opts: InitOptions) {
   // A life story's chapters live in one act: the shape comes later, from what the interviews find.
   store.saveStructure({ acts: life ? [{ id: 'life', title: '', chapters: [] }] : [] });
   store.saveTimeline({ events: [] });
-  store.saveStyle(screenplay ? { samples: '', banned: '' } : { samples: '# Voice samples\n', banned: DEFAULT_BANNED });
-  store.saveStyleSheet({});
+  store.saveStyle(screenplay ? { samples: '', banned: '' } : russian
+    ? { samples: '# Образцы авторского стиля\n', banned: '# Запрещённые выражения\n\nДобавляйте по одной фразе на пункт списка.\n' }
+    : { samples: '# Voice samples\n', banned: DEFAULT_BANNED });
+  store.saveStyleSheet(russian ? { spelling: 'ru', quotes: 'guillemets', em_dashes: 'allow', exclamations: 'allow', dialogue_share: { min: 0, max: 1 } } : {});
+  if (russian && kind === 'novel') fs.writeFileSync(path.join(root, 'narrator.md'), '# Профиль рассказчика\n\nОпишите авторскую перспективу, голос, знания и границы смены POV.\n');
   for (const d of dirs.filter((x) => x !== 'style')) {
     const keep = path.join(root, d, '.gitkeep');
     if (!fs.readdirSync(path.join(root, d)).length) fs.writeFileSync(keep, '');

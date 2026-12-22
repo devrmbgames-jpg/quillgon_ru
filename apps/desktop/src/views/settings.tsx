@@ -9,7 +9,7 @@ import { WritingSettings } from './writing-settings';
 import { StyleSettings } from './style-settings';
 import { ApiKeyCard } from '../components/api-key';
 import { VoiceSettings } from './voice-settings';
-import { BASE_MODELS, CODEX_MODELS, DEFAULT_AGENT_EFFORT, DEFAULT_AGENT_TIERS, HYBRID_E, modelForTier } from '@quillgon/core/schemas';
+import { BASE_MODELS, CODEX_MODELS, DEFAULT_AGENT_EFFORT, DEFAULT_AGENT_TIERS, HYBRID_E, modelForTier, bookLanguage } from '@quillgon/core/schemas';
 
 const TABS = [
   { id: 'book', label: 'Книга', icon: BookOpen },
@@ -92,6 +92,12 @@ function BookSettings() {
           <Field label="Целевой объём (слов)">
             <input className="input num" type="number" step={1000} value={b.target_words} onChange={(e) => setB({ ...b, target_words: Number(e.target.value) })} />
           </Field>
+          <Field label="Язык книги" hint="Определяет язык моделей, редактуру и правила пунктуации.">
+            <select className="select" value={bookLanguage(b)} onChange={(e) => setB({ ...b, language: e.target.value as Book['language'] })}>
+              <option value="ru-RU">Русский</option>
+              <option value="en">English</option>
+            </select>
+          </Field>
           <Field label="Точка зрения">
             <select className="select" value={b.pov_mode} onChange={(e) => setB({ ...b, pov_mode: e.target.value as Book['pov_mode'] })}>
               <option value="first">Первое лицо</option>
@@ -108,6 +114,43 @@ function BookSettings() {
             </select>
           </Field>
         </div>
+        {b.kind === 'novel' && <>
+          <div className="section-title">Рассказчик и авторская перспектива</div>
+          <div className="grid-2">
+            <Field label="Дистанция рассказчика">
+              <select className="select" value={b.narration?.distance ?? 'custom'} onChange={(e) => setB({ ...b, narration: { ...b.narration, distance: e.target.value as NonNullable<Book['narration']>['distance'] } })}>
+                <option value="custom">По профилю автора</option>
+                <option value="close">Близкая</option><option value="medium">Средняя</option><option value="distant">Отстранённая</option>
+              </select>
+            </Field>
+            <Field label="Смена точки зрения">
+              <select className="select" value={b.narration?.allow_pov_switch ?? 'custom'} onChange={(e) => setB({ ...b, narration: { ...b.narration, allow_pov_switch: e.target.value as NonNullable<Book['narration']>['allow_pov_switch'] } })}>
+                <option value="custom">По профилю автора</option>
+                <option value="scene">Между сценами</option><option value="chapter">Между главами</option><option value="within-scene">Внутри сцены</option>
+              </select>
+            </Field>
+          </div>
+          <Field label="Профиль рассказчика" hint="Свободно опишите голос, знания, степень надёжности, отношение к героям и способ смены POV. В режиме «Авторская перспектива» описание определяет повествование.">
+            <textarea className="textarea" rows={8} maxLength={8000} value={b.narration?.profile ?? ''} onChange={(e) => setB({ ...b, narration: { ...b.narration, profile: e.target.value } })} placeholder="Рассказчик, его голос, ограничения, правила повествования…" />
+          </Field>
+          <label className="row"><input type="checkbox" checked={b.narration?.narrator_profile === 'narrator.md'} onChange={(e) => setB({ ...b, narration: { ...b.narration, narrator_profile: e.target.checked ? 'narrator.md' : undefined } })} /> Дополнительно использовать narrator.md из папки книги</label>
+        </>}
+        {bookLanguage(b) === 'ru-RU' && <>
+          <div className="section-title">Русская орфография и оформление</div>
+          <div className="grid-2">
+            <Field label="Прямая речь">
+              <select className="select" value={b.orthography?.dialogue_format ?? 'dash'} onChange={(e) => setB({ ...b, orthography: { ...b.orthography, dialogue_format: e.target.value as NonNullable<Book['orthography']>['dialogue_format'] } })}>
+                <option value="dash">Тире — с новой строки</option><option value="quotes">Кавычки «ёлочки»</option>
+              </select>
+            </Field>
+            <Field label="Буква ё">
+              <select className="select" value={b.orthography?.yo_policy ?? 'where-needed'} onChange={(e) => setB({ ...b, orthography: { ...b.orthography, yo_policy: e.target.value as NonNullable<Book['orthography']>['yo_policy'] } })}>
+                <option value="where-needed">При необходимости</option><option value="always">Всегда по норме</option><option value="optional">По авторским образцам</option>
+              </select>
+            </Field>
+          </div>
+          <p className="muted">Русская пунктуация сохраняется при генерации и редактуре. Внешние кавычки — «ёлочки», вложенные — „лапки“. Орфографические правила передаются модели; отдельный словарный анализатор настраивается дополнительно.</p>
+        </>}
         <div>
           <Button variant="primary" icon={<Check />} onClick={() => save(() => put('/book', { book: b }))}>
             Сохранить
