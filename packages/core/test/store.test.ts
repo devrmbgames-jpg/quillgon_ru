@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GraphStore, loadProject, ProjectIndex, sceneOrder, stateAt, cardHash } from '../src/index.js';
+import { GraphStore, loadProject, ProjectIndex, sceneOrder, stateAt, cardHash, canGenerate } from '../src/index.js';
 import { copyFixture, edit, FIXTURE } from './helpers.js';
 
 describe('phase 1: schemas and store', () => {
@@ -160,12 +160,17 @@ describe('first novel draft and empty editor', () => {
       const previous = store.scene('s03').prose!.meta.generated_from;
       store.saveProse('s03', '', 'author');
       expect(store.scene('s03').prose?.meta.generated_from).toBe(previous);
-      expect(store.sceneSync('s03').state).toBe('prose_ahead');
+      expect(store.sceneSync('s03').state).toBe('unwritten');
     } finally { store.close(); }
     const reopened = GraphStore.open(dir, { memoryIndex: true });
     try {
       expect(reopened.scene('s03').prose).not.toBeNull();
-      expect(reopened.sceneSync('s03').state).toBe('prose_ahead');
+      expect(reopened.sceneSync('s03').state).toBe('unwritten');
+      expect(canGenerate(reopened.scene('s03')).ok).toBe(true);
+      reopened.saveCard({ ...reopened.scene('s03').card, outcome: 'Другой исход.' });
+      expect(canGenerate(reopened.scene('s03')).ok).toBe(true);
+      reopened.setSceneStatus('s03', { lock: 'prose' });
+      expect(canGenerate(reopened.scene('s03')).ok).toBe(false);
     } finally { reopened.close(); }
   });
 });

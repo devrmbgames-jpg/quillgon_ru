@@ -1,6 +1,6 @@
 import type { AgentSuite, ExtractInput, ExtractOutput } from '../agents/contracts.js';
 import { relevantFacts } from '../scope.js';
-import type { Contradiction, Fact, SceneCard, StateSnapshot } from '../schemas/index.js';
+import { Id, type Contradiction, type Fact, type SceneCard, type StateSnapshot } from '../schemas/index.js';
 import type { GraphStore } from '../store.js';
 import { sceneOrder, stateBefore } from '../project.js';
 import { factsDiff } from '../impact.js';
@@ -109,12 +109,37 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
   // warnings separate from prose problems that can trigger a paid rewrite.
   const people = new Set(input.characters.map((c) => c.id));
   const unassigned = new Set<string>();
+  // Fact.object also holds ordinary prose for events, wants and feelings.
+  // Knowledge references, however, must be valid IDs before they enter the graph.
+  // Reuse an existing/new fact when the model returned its exact, unique statement.
+  // Ambiguous or malformed references are diagnostics, not invented knowledge.
+  const statements = new Map<string, Set<string>>();
+  for (const fact of [...store.project.factGlossary.facts, ...raw.new_facts]) {
+    const key = fact.statement.trim();
+    const ids = statements.get(key) ?? new Set<string>();
+    ids.add(fact.id);
+    statements.set(key, ids);
+  }
+  const knowledgeId = (value: string, character: string): string | null => {
+    if (Id.safeParse(value).success) return value;
+    const matches = statements.get(value.trim());
+    if (matches?.size === 1) {
+      const id = [...matches][0];
+      if (Id.safeParse(id).success) return id;
+    }
+    unassigned.add(`Некорректная ссылка на факт у персонажа «${character}»: ${value}. Запись требует уточнения.`);
+    return null;
+  };
   const output: ExtractOutput = {
     ...raw,
-    facts: raw.facts.filter((f) => {
-      if ((f.predicate !== 'knows' && f.predicate !== 'mentions') || people.has(f.subject)) return true;
-      unassigned.add(`Unknown character “${f.subject}”. Check who ${f.predicate} “${f.object}”.`);
-      return false;
+    facts: raw.facts.flatMap((f) => {
+      if (f.predicate !== 'knows' && f.predicate !== 'mentions') return [f];
+      if (!people.has(f.subject)) {
+        unassigned.add(`Unknown character “${f.subject}”. Check who ${f.predicate} “${f.object}”.`);
+        return [];
+      }
+      const object = knowledgeId(f.object, f.subject);
+      return object === null ? [] : [{ ...f, object }];
     }),
     states: raw.states.filter((state) => {
       if (people.has(state.character)) return true;

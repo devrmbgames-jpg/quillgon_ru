@@ -261,7 +261,8 @@ export function SceneEditor({ id }: { id: string }) {
     );
 
   const sceneNumber = (sid: string) => p.scenes.findIndex((s) => s.id === sid) + 1;
-  const sync = detail.sync.state;
+  const blankNovel = p.book.kind === 'novel' && !prose.text.trim();
+  const sync = blankNovel ? 'unwritten' : detail.sync.state;
   const chars = p.characters;
   const name = (cid: string) => firstName(chars, cid);
   const charOpts = chars.map((c) => ({ id: c.id, label: c.bio.name }));
@@ -540,7 +541,7 @@ export function SceneEditor({ id }: { id: string }) {
           )}
           <span className="grow" />
           {!proseLocked && <MicButton dictation={dictation} hint={isMac ? "hold ⌥D" : "hold Alt+D"} />}
-          {detail.prose && !p.life ? (
+          {detail.prose && !blankNovel && !p.life ? (
             <>
               <Button size="sm" variant="ghost" icon={<ScanText />} onClick={readBack} disabled={!!busy} tip="Зафиксировать изменения сюжета после моей правки, чтобы обновить память книги">
                 <span className="btn-text">Проверить изменения</span>
@@ -593,19 +594,19 @@ export function SceneEditor({ id }: { id: string }) {
               </div>
             ) : null}
             {!p.life && <SyncBanner state={sync} busy={!!busy} onReadBack={readBack} onRevise={() => regenerate('minimal')} onFresh={() => regenerate('fresh')} onKeep={() => withBusy('Разметка', async () => void (await post(`/scenes/${id}/mark-in-sync`)))} cardDirty={cardDirty} />}
-            {detail.facts?.unattributed?.length ? (
+            {!blankNovel && detail.facts?.unattributed?.length ? (
               <div className="banner warning">
                 <AlertTriangle />
                 <div className="banner-body">
                   <span className="banner-title">Проверить участников</span>
-                  <p>При последнем анализе обнаружены имена вне списка персонажей. Эти записи исключены из памяти сюжета.</p>
+                  <p>При последнем анализе обнаружены ссылки на неизвестных участников или некорректные идентификаторы фактов. Эти записи исключены из памяти сюжета.</p>
                   <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {detail.facts.unattributed.map((message) => <li key={message}>{message}</li>)}
                   </ul>
                 </div>
               </div>
             ) : null}
-            {detail.facts?.contradictions.length ? (
+            {!blankNovel && detail.facts?.contradictions.length ? (
               <div className="banner warning">
                 <AlertTriangle />
                 <div className="banner-body">
@@ -623,13 +624,13 @@ export function SceneEditor({ id }: { id: string }) {
               </div>
             ) : null}
 
-            {!detail.prose && !prose.text && !busy ? (
+            {(blankNovel || (!detail.prose && !prose.text)) && !busy ? (
               <Empty
                 icon={<PenLine />}
-                title="Эта сцена ещё не написана"
+                title={blankNovel && detail.prose ? 'Текст сцены очищен' : 'Эта сцена ещё не написана'}
                 actions={
-                  <Button variant="primary" icon={<Wand2 />} onClick={write} disabled={!!busy || !(card.beats.length || card.outcome)}>
-                    Написать эту сцену
+                  <Button variant="primary" icon={<Wand2 />} onClick={write} disabled={!!busy || proseLocked || cardDirty || !(card.beats.length || card.outcome)}>
+                    {detail.prose ? 'Написать сцену заново' : 'Написать эту сцену'}
                   </Button>
                 }
               >

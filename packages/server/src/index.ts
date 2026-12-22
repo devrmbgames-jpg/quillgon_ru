@@ -795,7 +795,7 @@ export class NovelServer {
           progress: (stage, detail) => progress(stage, detail, { scene: params.id }), onText: (text) => stream(params.id, text),
         }).finally(() => stream(params.id, null));
         return engine.pipeline
-          .writeScene(params.id, { progress: (stage, detail) => progress(stage, detail, { scene: params.id }), onText: (t) => stream(params.id, t) })
+          .writeScene(params.id, { progress: (stage, detail, at) => progress(stage, detail, { ...at, scene: params.id }), onText: (t) => stream(params.id, t) })
           .then((r) => ({ words: r.words, contradictions: r.extraction.contradictions, style: r.style, fixed: r.fixed, drafts: r.drafts, superseded: r.superseded }))
           .finally(() => stream(params.id, null));
       }),

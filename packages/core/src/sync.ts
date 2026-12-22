@@ -36,6 +36,11 @@ export interface SyncReport {
   lastExtracted: string | null;
 }
 
+/** A saved file may contain only metadata after the author clears the editor. */
+export function hasSceneText(scene: SceneEntry): boolean {
+  return !!scene.prose?.body.trim();
+}
+
 export function sceneSync(scene: SceneEntry): SyncReport {
   const ch = cardHash(scene.card);
   if (!scene.prose) {
@@ -43,6 +48,10 @@ export function sceneSync(scene: SceneEntry): SyncReport {
   }
   const ph = proseHash(scene.prose.body);
   const { generated_from, last_extracted } = scene.prose.meta;
+  // Empty text is writable again, while its old reconciliation hashes are retained.
+  if (!hasSceneText(scene)) {
+    return { scene: scene.id, state: 'unwritten', cardHash: ch, proseHash: ph, generatedFrom: generated_from, lastExtracted: last_extracted };
+  }
   const cardMoved = generated_from !== ch;
   const proseMoved = last_extracted !== ph;
   const state: SyncState = cardMoved && proseMoved ? 'conflict' : cardMoved ? 'card_ahead' : proseMoved ? 'prose_ahead' : 'in_sync';

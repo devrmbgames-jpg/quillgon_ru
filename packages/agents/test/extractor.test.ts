@@ -204,3 +204,37 @@ describe('phase 3: extractor', () => {
     expect(store.scene('s05').card.reveals).toEqual(['ink-mismatch']);
   });
 });
+
+
+describe('invalid knowledge references in model output', () => {
+  it('resolves exact statements and reports malformed references without rejecting valid facts', async () => {
+    const { store, engine } = await fixtureEngine();
+    try {
+      const known = { id: 'known-example', statement: 'Мара видит синюю книгу.' };
+      const coined = { id: 'new-example', statement: 'Мара открывает окно.' };
+      store.addFacts([known]);
+      const fact = (predicate: 'knows' | 'mentions' | 'event', object: string) => ({
+        subject: 'mara', predicate, object, confidence: 1,
+      });
+      const invalid = 'Неподтверждённое знание персонажа';
+      const invalidMention = 'Another invalid reference!';
+      engine.agents.extract = async () => ({
+        facts: [fact('knows', known.statement), fact('knows', coined.id),
+          fact('knows', invalid), fact('mentions', invalidMention), fact('event', 'Мара открывает окно.')],
+        states: [{ character: 'mara', learns: [], forgets: [], location: null, wants: null, feels: {}, alive: true }],
+        timeline: [], new_facts: [coined], contradictions: [], obligations: [],
+      });
+      const ex = await runExtraction(store, engine.agents, 's05');
+      expect(ex.states.mara.knows).toEqual(expect.arrayContaining([known.id, coined.id]));
+      expect(ex.states.mara.knows).not.toContain(invalid);
+      expect(ex.facts).toContainEqual(fact('event', 'Мара открывает окно.'));
+      expect(ex.facts.some((f) => f.object === invalid || f.object === invalidMention)).toBe(false);
+      expect(ex.unattributed?.join(' ')).toContain(invalid);
+      expect(ex.unattributed?.join(' ')).toContain(invalidMention);
+      applyExtraction(store, ex);
+      store.reload();
+      expect(store.project.characters.get('mara')?.state.s05.knows).toContain(coined.id);
+      expect(store.scene('s05').facts?.unattributed).toEqual(ex.unattributed);
+    } finally { store.close(); }
+  });
+});

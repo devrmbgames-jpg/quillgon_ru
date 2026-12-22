@@ -15,7 +15,7 @@ import type {
 import { bookLanguage, Intent, SceneCard, type PipelineStage, type StateSnapshot } from '../schemas/index.js';
 import type { GraphStore } from '../store.js';
 import { paths, sceneOrder } from '../project.js';
-import { canGenerate, cardHash, sceneSync } from '../sync.js';
+import { canGenerate, cardHash, hasSceneText, sceneSync } from '../sync.js';
 import { writerContext } from '../context.js';
 import { usesCharacterProfiles } from '../author-context.js';
 import { fitSceneCounts, relevantFacts, unrevealedFacts, wordsPerScene } from '../scope.js';
@@ -649,7 +649,14 @@ export class Pipeline {
     }
     const draft = out.prose.trim();
     this.store.saveProse(sceneId, draft, 'generated', { status: 'draft' });
-    progress('polish', 'Draft saved. Line edit and read-back');
+    // A stop requested while writing can now finish at the saved draft, before
+    // starting another paid extraction or editing request.
+    try {
+      progress('polish', 'Draft saved. Line edit and read-back', { scene: sceneId, safe: true });
+    } catch (error) {
+      if (opts.commit !== false) await this.store.commit(`Save draft of ${sceneId} before stopping`);
+      throw error;
+    }
     const [styled, extraction] = await Promise.all([
       opts.style !== false ? runStylePasses(this.store, this.agents, sceneId, draft, progress) : null,
       // The line edit may not change events or facts, so what the draft establishes is what the scene establishes.
@@ -685,17 +692,17 @@ export class Pipeline {
     const ch = this.chapters().find((c) => c.id === chapterId);
     if (!ch) throw new Error(`unknown chapter "${chapterId}"`);
     const results: WriteResult[] = [];
-    const todo = ch.scenes.filter((s) => !this.store.scene(s).prose);
+    const todo = ch.scenes.filter((s) => !hasSceneText(this.store.scene(s)));
     const total = opts.count?.total ?? todo.length;
     let done = opts.count?.done ?? 0;
     try {
       for (const sid of todo) {
-        if (this.store.scene(sid).prose) continue;
+        if (hasSceneText(this.store.scene(sid))) continue;
         const title = this.store.scene(sid).card.title || sid;
         const where = total > 1 ? `Scene ${done + 1} of ${total} · ` : '';
         const at = { scene: sid, done, total };
         opts.progress?.('write', `${where}Writing “${title}”`, { ...at, safe: true });
-        const progress: Progress = (stage, detail) => opts.progress?.(stage, `${where}${stage === 'write' ? `Writing “${title}”` : (detail ?? '')}`, at);
+        const progress: Progress = (stage, detail, step) => opts.progress?.(stage, `${where}${stage === 'write' ? `Writing “${title}”` : (detail ?? '')}`, { ...at, ...(step?.safe ? { safe: true } : {}) });
         try {
           results.push(await this.writeScene(sid, { progress, commit: false, onText: opts.onText ? (t) => opts.onText!(sid, t) : undefined }));
         } catch (e) {
@@ -710,16 +717,16 @@ export class Pipeline {
     } finally {
       await this.store.commit(`Write chapter ${ch.title || chapterId}`);
     }
-    if (sceneOrder(this.p).every((s) => this.store.scene(s).prose)) this.advance('complete');
+    if (sceneOrder(this.p).every((s) => hasSceneText(this.store.scene(s)))) this.advance('complete');
     return results;
   }
 
   /** Write every unwritten scene in the book, chapter by chapter, counting across the whole run. */
   async writeAll(opts: { progress?: Progress; onText?: (scene: string, text: string | null) => void } = {}): Promise<WriteResult[]> {
-    const total = sceneOrder(this.p).filter((s) => !this.store.scene(s).prose).length;
+    const total = sceneOrder(this.p).filter((s) => !hasSceneText(this.store.scene(s))).length;
     const out: WriteResult[] = [];
     for (const ch of this.chapters()) {
-      if (ch.scenes.every((s) => this.store.scene(s).prose)) continue;
+      if (ch.scenes.every((s) => hasSceneText(this.store.scene(s)))) continue;
       out.push(...(await this.writeChapter(ch.id, { ...opts, count: { done: out.length, total } })));
     }
     return out;
@@ -734,7 +741,7 @@ export class Pipeline {
   ): Promise<{ before: string; after: string }> {
     const s = this.store.scene(sceneId);
     const before = s.prose?.body ?? '';
-    if (mode === 'fresh' || !s.prose) {
+    if (mode === 'fresh' || !hasSceneText(s)) {
       await this.writeScene(sceneId, opts);
       return { before, after: this.store.scene(sceneId).prose!.body };
     }
