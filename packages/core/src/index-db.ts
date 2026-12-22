@@ -144,7 +144,7 @@ export class ProjectIndex {
   }
 
   vector(sceneId: string): number[] | null {
-    const r = this.db.prepare('SELECT vector FROM embeddings WHERE scene_id = ?').get(sceneId) as { vector: string } | undefined;
+    const r = this.db.prepare('SELECT vector FROM embeddings WHERE scene_id = ? AND model = ?').get(sceneId, this.embedder.name) as { vector: string } | undefined;
     return r ? JSON.parse(r.vector) : null;
   }
 
@@ -155,7 +155,7 @@ export class ProjectIndex {
   }
 
   similarToVector(q: number[], opts: { limit?: number; exclude?: string[] } = {}) {
-    const rows = this.db.prepare('SELECT scene_id, vector FROM embeddings').all() as { scene_id: string; vector: string }[];
+    const rows = this.db.prepare('SELECT scene_id, vector FROM embeddings WHERE model = ?').all(this.embedder.name) as { scene_id: string; vector: string }[];
     const ex = new Set(opts.exclude ?? []);
     return rows
       .filter((r) => !ex.has(r.scene_id))

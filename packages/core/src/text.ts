@@ -44,7 +44,7 @@ function dashLine(line: string, offset: number): { spans: SpeechSpan[]; dashes: 
     // In speech, comma/terminal punctuation followed by an em dash and lower
     // case usually marks attribution. In author words it resumes the same turn.
     const next = line.slice(sep.index! + sep[0].length);
-    if (speech && !/^[\p{Ll}«„"'(]/u.test(next)) continue;
+    if (speech && !/^[\p{Ll}«„"'(]/u.test(next) && !/^[\p{Lu}][\p{L}-]+(?:\s+[\p{L}-]+){0,2}\s+(?:сказал[аи]?|ответил[аи]?|спросил[аи]?|прошептал[аи]?|воскликнул[аи]?|пробормотал[аи]?|возразил[аи]?|произн[её]с(?:ла|ли)?|кивнул[аи]?|усмехнул(?:ся|ась|ись)|поднял[аи]?|покачал[аи]?)(?![\p{L}])/u.test(next)) continue;
     dashes.push(offset + dash);
     if (speech) push(dash);
     speech = !speech;

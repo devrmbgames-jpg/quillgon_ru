@@ -5,6 +5,7 @@ import { dialogue } from '../context.js';
 import { cosine, LocalEmbedder, tokens } from '../embed.js';
 import { findBannedPatterns } from '../style.js';
 import { timestamp } from '../util.js';
+import { narrationMask } from '../text.js';
 
 export interface VoiceReport {
   ran_at: string;
@@ -25,7 +26,7 @@ export function voiceReport(p: Project, opts: { ngram?: number; minRepeats?: num
   const grams = new Map<string, { count: number; scenes: Set<string> }>();
   for (const sid of order) {
     const narration = p.scenes.get(sid)!.prose!.body;
-    const words = narration.toLowerCase().replace(/[‘’]/g, "'").match(/[a-z']+/g) ?? [];
+    const words = narration.toLowerCase().replace(/[‘’]/g, "'").match(/[\p{L}']+/gu) ?? [];
     for (let i = 0; i + n <= words.length; i++) {
       const g = words.slice(i, i + n);
       if (tokens(g.join(' ')).length < 2) continue;
@@ -46,9 +47,9 @@ export function voiceReport(p: Project, opts: { ngram?: number; minRepeats?: num
   const openers = new Map<string, number>();
   let sentences = 0;
   for (const sid of order) {
-    const body = p.scenes.get(sid)!.prose!.body.replace(/['‘"“][^'’"”]*['’"”]/g, ' ');
+    const body = narrationMask(p.scenes.get(sid)!.prose!.body);
     for (const s of body.split(/(?<=[.!?])\s+/)) {
-      const w = s.trim().match(/^[A-Za-z']+\s+[A-Za-z']+/)?.[0]?.toLowerCase();
+      const w = s.trim().match(/^[\p{L}']+\s+[\p{L}']+/u)?.[0]?.toLowerCase();
       if (!w) continue;
       sentences++;
       openers.set(w, (openers.get(w) ?? 0) + 1);

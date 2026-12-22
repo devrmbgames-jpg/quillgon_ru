@@ -20,6 +20,42 @@ const STOP = new Set(
   said says say just like out over back down off now one all any some about could did do does get got go going know more only own same should through very can will after before again once here how why still even s t d ll re ve m o`.split(/\s+/),
 );
 
+// A light Russian suffix stemmer for local similarity, not a morphological dictionary.
+// Fold ё only in the search index, never in the manuscript.
+const RU_STOP = new Set(
+  'а без бы был была были было быть в вам вас весь во вот все всё вы где да даже для до его ее её ей если есть еще ещё же за здесь и из или им их к как ко когда кого кто ли либо мне мог мой мы на над нам нас не него нее неё нет ни них но ну о об один он она они оно от по под при про раз с сам себе себя со так там те тем то того той только том тот ту тут ты у уж уже хотя чем что чтобы это этот эта эти я'.split(' '),
+);
+
+export function russianStem(word: string): string {
+  const w = word.toLowerCase().replace(/ё/g, 'е');
+  const rv = w.search(/[аеиоуыэюя]/u);
+  if (rv < 0 || rv >= w.length - 2 || w.length < 4) return w;
+  const prefix = w.slice(0, rv + 1);
+  let tail = w.slice(rv + 1);
+  const cut = (re: RegExp): boolean => {
+    const next = tail.replace(re, '');
+    if (next === tail) return false;
+    tail = next;
+    return true;
+  };
+  if (!cut(/(?:ивши|ывши|ившись|ывшись|ив|ыв)$/u) && !cut(/(?<=[ая])(?:вшись|вши|в)$/u)) {
+    cut(/(?:ся|сь)$/u);
+    if (cut(/(?:ими|ыми|его|ого|ему|ому|ее|ие|ые|ое|ей|ий|ый|ой|ем|им|ым|ом|их|ых|ую|юю|ая|яя|ою|ею)$/u)) {
+      if (!cut(/(?:ивш|ывш|ующ)$/u)) cut(/(?<=[ая])(?:ем|нн|вш|ющ|щ)$/u);
+    } else if (!cut(/(?:ила|ыла|ена|ейте|уйте|ите|или|ыли|ей|уй|ил|ыл|им|ым|ен|ило|ыло|ено|ят|ует|уют|ит|ыт|ены|ить|ыть|ишь|ую|ю)$/u)
+      && !cut(/(?<=[ая])(?:ла|на|ете|йте|ли|й|л|ем|н|ло|но|ет|ют|ны|ть|ешь|нно)$/u)) {
+      cut(/(?:иями|ями|ами|ией|иям|ием|иях|ев|ов|ие|ье|еи|ии|ей|ой|ий|ям|ям|ем|ам|ом|ах|иях|ях|ию|ью|ия|ья|а|е|и|й|о|у|ы|ь|ю|я)$/u);
+    }
+  }
+  cut(/и$/u);
+  if (!cut(/ь$/u)) {
+    cut(/(?:ейше|ейш)$/u);
+    tail = tail.replace(/нн$/u, 'н');
+  }
+  const stem = prefix + tail;
+  return stem.length >= 3 ? stem : w;
+}
+
 /** Light stemmer: enough to fold plurals and common suffixes together. */
 function stem(w: string): string {
   if (w.length > 5 && w.endsWith('ing')) return w.slice(0, -3);
@@ -30,10 +66,10 @@ function stem(w: string): string {
 }
 
 export function tokens(text: string): string[] {
-  return (text.toLowerCase().match(/[a-z][a-z'’-]*/g) ?? [])
+  return (text.normalize('NFC').toLowerCase().match(/[\p{L}][\p{L}'’-]*/gu) ?? [])
     .map((w) => w.replace(/['’].*$/, ''))
-    .filter((w) => w.length > 2 && !STOP.has(w))
-    .map(stem);
+    .filter((w) => w.length > 2 && !STOP.has(w) && !RU_STOP.has(w.replace(/ё/g, 'е')))
+    .map((w) => /^[а-яё]+$/u.test(w) ? russianStem(w) : /^[a-z-]+$/.test(w) ? stem(w) : w);
 }
 
 function fnv1a(s: string): number {
@@ -46,7 +82,7 @@ function fnv1a(s: string): number {
 }
 
 export class LocalEmbedder implements Embedder {
-  readonly name = 'local-hash-v1';
+  readonly name = 'local-hash-v2-ru';
   constructor(readonly dims = 512) {}
 
   embedOne(text: string): number[] {
