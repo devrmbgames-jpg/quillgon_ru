@@ -1,7 +1,9 @@
 import { bookLanguage, preserveBookPunctuation, readNarratorProfile, NARRATOR_MAX_CHARS, type Book } from '@quillgon/core';
+import { stripPromptNotes } from '../agents/define.js';
 
 /** Keep the author contract separate from manuscript evidence and the output schema. */
 export function bookSystem(system: string, book: Book, projectDir?: string): string {
+  system = stripPromptNotes(system);
   const russian = bookLanguage(book) === 'ru-RU';
   if (preserveBookPunctuation(book)) {
     // Remove only the two stock English prompt instructions, not arbitrary dashes or prose.

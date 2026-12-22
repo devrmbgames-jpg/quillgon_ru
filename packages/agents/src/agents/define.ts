@@ -35,9 +35,20 @@ export function builtinPrompt(name: AgentName | 'shared' | 'shared-life', film =
 export function loadPrompt(name: AgentName, projectDir?: string, film = false): string {
   if (projectDir) {
     const override = path.join(projectDir, 'prompts', `${name}.md`);
-    if (fs.existsSync(override)) return fs.readFileSync(override, 'utf8');
+    if (fs.existsSync(override)) {
+      const custom = fs.readFileSync(override, 'utf8');
+      if (/^<!-- quillgon-agent:[^\r\n]* -->/.test(custom)) return custom;
+      // Old overrides keep their full instructions; display the current built-in help.
+      const note = /^<!-- quillgon-agent:[^\r\n]* -->/.exec(builtinPrompt(name, film))?.[0];
+      return note ? note + '\n\n' + custom : custom;
+    }
   }
   return builtinPrompt(name, film);
+}
+
+/** Documentation comments are for the author, not model instructions. Preserve all other text. */
+export function stripPromptNotes(system: string): string {
+  return system.replace(/^<!-- quillgon-agent:[^\r\n]* -->\r?\n(?:\r?\n)?/gm, '');
 }
 
 /** The intent and its hard rules always go in the system prompt. */
