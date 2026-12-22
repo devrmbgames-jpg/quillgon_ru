@@ -3,7 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GraphStore } from '@quillgon/core';
+import { GraphStore, initProject, loadProject } from '@quillgon/core';
 import { stripPromptNotes } from '../../agents/src/agents/define.js';
 import { NovelServer } from '../src/index.js';
 import { copyFixture } from '../../core/test/helpers.js';
@@ -389,5 +389,35 @@ describe('narrator profile API', () => {
     expect(disabled.enabled).toBe(false);
     expect((await api('GET', '/api/project')).book.narration?.narrator_profile).toBeUndefined();
     expect(fs.readFileSync(path.join(initial.dir, 'narrator.md'), 'utf8')).toBe(text);
+  });
+});
+
+
+describe('imported structure gate API', () => {
+  it('opens scene planning and persists the stage without starting a generation job', async () => {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ql-structure-')), 'book');
+    const store = await initProject(dir, { title: 'Imported', offline: true });
+    store.updateBook({ stage: 'structure' });
+    store.saveStructure({ acts: [{ id: 'act-1', chapters: [{ id: 'ch01', title: 'First', planned_scenes: 2 }] }] });
+    await store.checkpoint('Import');
+    store.close();
+    const local = new NovelServer();
+    try {
+      local.open(dir);
+      const url = `http://127.0.0.1:${await local.listen(0)}`;
+      const headers = { 'x-quillgon-token': local.token, 'content-type': 'application/json' };
+      const before = await fetch(url + '/api/project', { headers }).then((res) => res.json());
+      expect(before.book.stage).toBe('structure');
+      const response = await fetch(url + '/api/pipeline/finish-structure', { method: 'POST', headers, body: '{}' });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ stage: 'cards' });
+      const after = await fetch(url + '/api/project', { headers }).then((res) => res.json());
+      expect(after.book.stage).toBe('cards');
+      expect(after.structure).toEqual(before.structure);
+      expect(after.scenes).toEqual([]);
+      expect(loadProject(dir).project.book.stage).toBe('cards');
+    } finally {
+      await local.close();
+    }
   });
 });

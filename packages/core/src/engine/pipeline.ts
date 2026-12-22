@@ -267,6 +267,24 @@ export class Pipeline {
     return alt;
   }
 
+  /** Continue an already saved outline, including one imported or edited outside Quillgon.
+   * This is an explicit author decision, not a model job or an inferred UI-only stage.
+   */
+  async finishStructure(): Promise<PipelineStage> {
+    if (this.p.book.kind !== 'novel') throw new Error('Этот переход предназначен для романов.');
+    const stage = this.p.book.stage;
+    if (STAGES.indexOf(stage) < STAGES.indexOf('structure'))
+      throw new Error('Сначала завершите предыдущие этапы планирования.');
+    if (!this.p.structure.acts.some((act) => act.chapters.length > 0))
+      throw new Error('Сначала создайте структуру хотя бы с одной главой.');
+    if (stage !== 'structure') return stage;
+    if ([...this.p.plotPoints.values()].some((point) => point.proposed))
+      throw new Error('Сначала примите или отклоните оставшиеся предложенные сюжетные точки.');
+    this.advance('cards');
+    await this.store.commit('Confirm existing structure', { files: [paths.book] });
+    return this.p.book.stage;
+  }
+
   // ---------------------------------------------------------------- 4. scene cards
 
   chapters() {

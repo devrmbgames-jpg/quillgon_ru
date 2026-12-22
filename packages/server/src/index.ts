@@ -1048,6 +1048,10 @@ export class NovelServer {
     r('POST', '/api/pipeline/propose-structures', ({ engine, body, server }) => server.job('structures', () => pl(engine).proposeStructures({ more: !!body.more })));
     // A job, not a plain request: choosing a structure writes the cast's voice sheets, a model call.
     r('POST', '/api/pipeline/pick-structure', ({ engine, body, server }) => server.job('pick-structure', () => pl(engine).pickStructure(Number(body.index)).then((alt) => ({ label: alt.label }))));
+    r('POST', '/api/pipeline/finish-structure', async ({ engine, server }) => {
+      server.assertIdle('перейти к планам сцен');
+      return { stage: await pl(engine).finishStructure() };
+    });
     r('POST', '/api/pipeline/propose-cards', ({ engine, body, server }) => server.job('cards', () => pl(engine).proposeCards(body.chapter)));
     r('POST', '/api/pipeline/pick-cards', async ({ engine, body }) => ({ scenes: await pl(engine).pickCards(body.chapter, Number(body.index)) }));
     r('POST', '/api/pipeline/default-cards', ({ engine, server }) => server.job('cards', (progress) => pl(engine).defaultCards(progress)));

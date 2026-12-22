@@ -5,6 +5,7 @@ import { useApp } from '../lib/app';
 import { StepError } from '../components/step-error';
 import { useResumable } from '../lib/jobs';
 import { useConfirm } from '../components/confirm';
+import { canResumeScenePlanning, hasSavedChapters, useScenePlanning } from '../hooks/use-scene-planning';
 import type { CardsOutput, CritiqueOutput, Intent, InterviewState, StructureOutput } from '../lib/types';
 import { cx, plural } from '../lib/util';
 import { Badge, Button, Empty, Field, ListEditor, Working, Avatar } from '../components/ui';
@@ -24,6 +25,7 @@ interface PipelineState {
 
 export function Build({ step }: { step?: string }) {
   const { project: p, go, jobs, fail } = useApp();
+  const { continuing, openScenePlans } = useScenePlanning();
   const [state, setState] = useState<PipelineState | null>(null);
   const load = () => get<PipelineState>('/pipeline').then(setState, fail('Не удалось загрузить план сюжета'));
   useEffect(() => {
@@ -31,6 +33,7 @@ export function Build({ step }: { step?: string }) {
   }, [p?.book.stage, p?.plotPoints.length, p?.structure]);
   if (!p) return null;
   const stage = p.book.stage;
+  const resumeStructure = canResumeScenePlanning(p);
   const at = STAGES.findIndex((s) => s.id === stage);
   const current = step && STAGES.findIndex((s) => s.id === step) <= at ? step : stage;
   const job = jobs[jobs.length - 1];
@@ -43,7 +46,8 @@ export function Build({ step }: { step?: string }) {
             <p className="sub">Найдите замысел, выстройте историю и оживите каждую сцену.</p>
           </div>
         </div>
-        <Stepper stage={stage} current={current} onPick={(id) => go('build', id)} />
+        <Stepper stage={stage} current={current} resumeStructure={resumeStructure} continuingStructure={continuing}
+          onPick={(id) => id === 'cards' && resumeStructure ? void openScenePlans() : go('build', id)} />
         {!p.life && (current === 'plot-points' || current === 'structure') &&
           <DiscoveryPanel key={p.dir + '-discovery'} step="discovery" canSuggest={!!state && !state.structures && !p.structure.acts.length} />}
         {!p.life && current === 'prose' && p.scenes.length > 1 &&
@@ -51,7 +55,7 @@ export function Build({ step }: { step?: string }) {
         {current === 'idea' && <IdeaStep job={jobs.find((j) => (j.path === '/idea/diverge' || j.path === '/idea/expand') && j.state === 'running')} />}
         {current === 'intent' && <IntentStep state={state} reload={load} job={job} />}
         {current === 'plot-points' && <PlotPointsStep reload={load} job={job} />}
-        {current === 'structure' && <StructureStep state={state} reload={load} job={job} />}
+        {current === 'structure' && <StructureStep state={state} reload={load} job={job} continuing={continuing} onContinue={openScenePlans} />}
         {current === 'cards' && <CardsStep state={state} reload={load} job={job} />}
         {current === 'prose' && <ProseStep job={job} />}
         {current === 'complete' && <ReviewStep />}
@@ -329,7 +333,7 @@ function ProposedPoint({ pp }: { pp: { id: string; title: string; description: s
 
 // ------------------------------------------------------------------ 3. structure
 
-function StructureStep({ state, reload, job: _job }: { state: PipelineState | null; reload: () => void; job: any }) {
+function StructureStep({ state, reload, job: _job, continuing, onContinue }: { state: PipelineState | null; reload: () => void; job: any; continuing: boolean; onContinue: () => Promise<void> }) {
   const { project: p, job: run, refresh, go, toast } = useApp();
   const [busy, setBusy] = useState(false);
   const alts = state?.structures?.alternatives ?? [];
@@ -371,28 +375,34 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
     setPicking(i);
     try {
       await run('/pipeline/pick-structure', { index: i }, 'Выбор структуры');
-      toast({ kind: 'success', message: `Structure chosen: ${alts[i].label}`, detail: 'Далее: спланируйте сцены по главам.' });
+      toast({ kind: 'success', message: `Структура выбрана: ${alts[i].label}`, detail: 'Далее: спланируйте сцены по главам.' });
       await afterPick();
     } finally {
       setPicking(null);
     }
   };
-  if (p!.structure.acts.length && !alts.length)
-    return (
-      <div className="card">
-        <div className="card-head">
-          <h3>Структура выбрана</h3>
-        </div>
-        <p className="muted" style={{ marginBottom: 12 }}>
-          {plural(p!.structure.acts.length, 'act')}, {plural(p!.structure.acts.flatMap((a) => a.chapters).length, 'chapter')}. You can change the order of scenes in the manuscript at any time.
-        </p>
+  const savedStructure = hasSavedChapters(p!) ? (
+    <div className="card">
+      <div className="card-head">
+        <h3>Структура выбрана</h3>
+      </div>
+      <p className="muted" style={{ marginBottom: 12 }}>
+        {plural(p!.structure.acts.length, 'act')}, {plural(p!.structure.acts.flatMap((a) => a.chapters).length, 'chapter')}. Следующий этап — составить планы сцен. Сохранённые главы останутся без изменений.
+      </p>
+      <div className="btn-row">
+        <Button variant="primary" icon={<ArrowRight />} onClick={onContinue} disabled={continuing || working || judgingNow || pickingNow}>
+          {continuing ? 'Сохранение этапа…' : 'Перейти к планам сцен'}
+        </Button>
         <Button icon={<Layers />} onClick={() => go('outline')}>
           Открыть рукопись
         </Button>
       </div>
-    );
+    </div>
+  ) : null;
+  if (savedStructure && !alts.length) return savedStructure;
   return (
     <div className="stack lg">
+      {savedStructure}
       {!alts.length && !working && (
         <Empty icon={<Shuffle />} title="Три варианта книги" actions={<Button variant="primary" icon={<Sparkles />} onClick={() => propose()}>Предложить три структуры</Button>}>
           One shaped the way most readers would expect, one that breaks an expectation, and one surprising take. You’re choosing between genuinely different books, not three versions of the same one.
@@ -435,17 +445,17 @@ function StructureStep({ state, reload, job: _job }: { state: PipelineState | nu
                     <FindingList findings={critiques[i].findings} empty="Слабых мест не найдено." />
                   </div>
                 )}
-                <Button className="pick" variant="primary" icon={<Check />} onClick={() => pick(i)} disabled={working || judgingNow || pickingNow}>
-                  {picking === i ? 'Setting it up…' : 'Pick this one'}
+                <Button className="pick" variant="primary" icon={<Check />} onClick={() => pick(i)} disabled={working || judgingNow || pickingNow || continuing}>
+                  {picking === i ? 'Подготовка…' : 'Выбрать этот вариант'}
                 </Button>
               </article>
             ))}
           </div>
           <div className="btn-row">
-            <Button icon={<ScanSearch />} onClick={critique} disabled={working || judgingNow || pickingNow}>
+            <Button icon={<ScanSearch />} onClick={critique} disabled={working || judgingNow || pickingNow || continuing}>
               {critiques ? 'Check them again' : 'Check them for weak spots first'}
             </Button>
-            <Button variant="ghost" icon={<RefreshCw />} onClick={() => propose(true)} disabled={working || judgingNow || pickingNow}>
+            <Button variant="ghost" icon={<RefreshCw />} onClick={() => propose(true)} disabled={working || judgingNow || pickingNow || continuing}>
               Show me more alternatives
             </Button>
           </div>
@@ -522,7 +532,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
         </div>
         {chapters.some((c) => !c.scenes.length) && (
           <Button variant="ghost" size="sm" style={{ width: '100%', marginTop: 8 }} onClick={defaults} disabled={working} title="Quillgon выбирает первый вариант для каждой главы без плана сцен">
-            Choose for me for the rest
+            Спланировать остальные главы автоматически
           </Button>
         )}
       </div>
@@ -550,7 +560,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
               })}
             </div>
             <Button variant="ghost" size="sm" icon={<RefreshCw />} onClick={propose} disabled={working} style={{ marginTop: 8 }}>
-              Propose new alternatives
+              Предложить новые варианты
             </Button>
           </div>
         )}
@@ -559,7 +569,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
         <StepError path="/pipeline/default-cards" hidden={working} retry={defaults} />
         {ch && !ch.scenes.length && !alts && !working && (
           <Empty icon={<BookText />} title="Два способа рассказать эту главу" actions={<Button variant="primary" icon={<Sparkles />} onClick={propose}>Предложить два плана</Button>}>
-            One expected, one that does something different with the same material.
+            Один естественный вариант и один с другим подходом к тем же событиям.
           </Empty>
         )}
         {alts && (
@@ -593,7 +603,7 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
                   </div>
                 )}
                 <Button className="pick" variant="primary" icon={<Check />} onClick={() => pick(i)} disabled={picking || working}>
-                  {picking ? 'Saving…' : 'Pick this one'}
+                  {picking ? 'Сохранение…' : 'Выбрать этот вариант'}
                 </Button>
               </article>
             ))}

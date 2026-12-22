@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { get } from '../lib/api';
 import { useApp } from '../lib/app';
+import { canResumeScenePlanning, useScenePlanning } from '../hooks/use-scene-planning';
 import type { Commit, Snapshot } from '../lib/types';
 import { ago, loadPref, money, plural } from '../lib/util';
 import { Badge, Button, SyncBadge } from '../components/ui';
@@ -38,16 +39,16 @@ export const STAGES = [
   { id: 'complete', name: 'Проверка', desc: 'Пробное чтение', icon: Telescope },
 ] as const;
 
-export function Stepper({ stage, onPick, current }: { stage: string; onPick: (id: string) => void; current?: string }) {
+export function Stepper({ stage, onPick, current, resumeStructure = false, continuingStructure = false }: { stage: string; onPick: (id: string) => void; current?: string; resumeStructure?: boolean; continuingStructure?: boolean }) {
   const at = STAGES.findIndex((s) => s.id === stage);
   return (
     <nav className="stepper" aria-label="Этапы планирования сюжета">
       {STAGES.map((s, i) => {
         const done = i < at || (stage === 'complete' && i === at);
-        const locked = i > at;
+        const locked = i > at && !(stage === 'structure' && resumeStructure && s.id === 'cards');
         const isCurrent = (current ?? stage) === s.id;
         return (
-          <button key={s.id} className={`step ${done ? 'done' : ''} ${locked ? 'locked' : ''}`} aria-current={isCurrent ? 'step' : undefined} onClick={() => !locked && onPick(s.id)} disabled={locked} title={locked ? 'Finish the earlier steps first' : s.desc}>
+          <button key={s.id} className={`step ${done ? 'done' : ''} ${locked ? 'locked' : ''}`} aria-current={isCurrent ? 'step' : undefined} onClick={() => !locked && onPick(s.id)} disabled={locked || (continuingStructure && s.id === 'cards')} title={locked ? 'Сначала завершите предыдущие этапы' : s.desc}>
             <span className="step-dot">{done && !isCurrent ? <Check /> : i + 1}</span>
             <span className="step-text">
               <div className="step-name">{s.name}</div>
@@ -90,7 +91,9 @@ function nextStep(p: Snapshot): { label: string; view: Parameters<ReturnType<typ
     case 'plot-points':
       return { label: 'Выбрать поворотные моменты', view: 'build', id: 'plot-points' };
     case 'structure':
-      return { label: 'Выбрать структуру', view: 'build', id: 'structure' };
+      return canResumeScenePlanning(p)
+        ? { label: 'Перейти к планам сцен', view: 'build', id: 'cards' }
+        : { label: 'Выбрать структуру', view: 'build', id: 'structure' };
     case 'cards':
       return { label: 'Спланировать сцены', view: 'build', id: 'cards' };
     case 'prose':
@@ -102,6 +105,7 @@ function nextStep(p: Snapshot): { label: string; view: Parameters<ReturnType<typ
 
 export function Dashboard() {
   const { project: p, go } = useApp();
+  const { continuing, openScenePlans } = useScenePlanning();
   const [history, setHistory] = useState<Commit[]>([]);
   useEffect(() => {
     get<Commit[]>('/history?limit=6').then(setHistory).catch(() => setHistory([]));
@@ -109,6 +113,8 @@ export function Dashboard() {
   if (!p) return null;
 
   const next = nextStep(p);
+  const openNext = () => next.view === 'build' && next.id === 'cards' && canResumeScenePlanning(p)
+    ? void openScenePlans() : go(next.view, next.id);
   // " · Scene 12" for a scene id, or nothing when the scene is unknown.
   const sceneName = (id?: string | null) => {
     const s = p.scenes.find((x) => x.id === id);
@@ -141,7 +147,7 @@ export function Dashboard() {
   const t = p.totals;
   const written = p.scenes.filter((s) => s.sync !== 'unwritten').length;
   const lastScene = loadPref<string>(`lastScene:${p.dir}`, '');
-  const resume = p.scenes.find((s) => s.id === lastScene) ?? p.scenes.find((s) => s.sync !== 'unwritten') ?? p.scenes[0];
+  const resume = canResumeScenePlanning(p) ? undefined : (p.scenes.find((s) => s.id === lastScene) ?? p.scenes.find((s) => s.sync !== 'unwritten') ?? p.scenes[0]);
   const progress = Math.min(100, Math.round(t.words / Math.max(1, p.book.target_words) * 100));
   const chapters = p.structure.acts.flatMap((a) => a.chapters);
 
@@ -161,7 +167,7 @@ export function Dashboard() {
               <div className="book-metadata"><span>{plural(chapters.length, 'chapter')}</span><span>{plural(t.scenes, 'scene')}</span><span>{({ first: 'первое лицо', 'third-limited': 'третье лицо (ограниченная)', 'third-omniscient': 'третье лицо (всеведущий)', multiple: 'несколько точек зрения' } as Record<string, string>)[p.book.pov_mode] ?? p.book.pov_mode} · {p.book.tense === 'past' ? 'прошедшее время' : 'настоящее время'}</span></div>
             )}
             <div className="btn-row">
-              <Button variant="primary" size="lg" icon={<PenLine />} onClick={() => resume ? go('scene', resume.id) : go(next.view, next.id)}>{resume ? 'Continue writing' : next.label}</Button>
+              <Button variant="primary" size="lg" icon={<PenLine />} disabled={continuing} onClick={() => resume ? go('scene', resume.id) : openNext()}>{continuing ? 'Сохранение этапа…' : resume ? 'Продолжить написание' : next.label}</Button>
               <Button variant="ghost" size="lg" icon={<ArrowRight />} onClick={() => go('outline')}>Открыть рукопись</Button>
             </div>
           </div>
@@ -200,7 +206,7 @@ export function Dashboard() {
             <p className="section-description">Внимание к деталям.</p>
             <div className="editor-notes">{attention.length ? attention.slice(0, 4).map((a, i) => <button key={i} onClick={a.onClick}>{a.icon}<span><strong>{a.title}</strong><small>{a.sub}</small></span><ArrowRight size={14} /></button>) : <div className="notes-clear"><ShieldCheck size={20} /><strong>Всё согласовано.</strong><p>Конфликтов и нарушений согласованности нет.</p></div>}</div>
             {attention.length > 4 && <details className="more-notes"><summary>Show {attention.length - 4} more notes</summary>{attention.slice(4).map((a, i) => <button key={i} onClick={a.onClick}>{a.title}<ArrowRight size={14} /></button>)}</details>}
-            <div className="next-step"><span className="eyebrow">СЛЕДУЮЩИЙ ЭТАП</span><h3>{p.life ? lifeNext(p).stage : STAGES.find(s => s.id === p.book.stage)?.name || 'Проверка'}</h3><p>Ещё один шаг к окончательной рукописи.</p><Button variant="ghost" onClick={() => go(next.view, next.id)}>{next.label}<ArrowRight size={14} /></Button></div>
+            <div className="next-step"><span className="eyebrow">СЛЕДУЮЩИЙ ЭТАП</span><h3>{p.life ? lifeNext(p).stage : STAGES.find(s => s.id === p.book.stage)?.name || 'Проверка'}</h3><p>Ещё один шаг к окончательной рукописи.</p><Button variant="ghost" disabled={continuing} onClick={openNext}>{next.label}<ArrowRight size={14} /></Button></div>
             <div className="desk-tools"><button onClick={() => go('reader')}><Activity size={16} /><span>Отчёт читателя</span><strong>{p.reader?.pageStatus === 'changed' ? 'Earlier draft' : p.reader ? `${p.reader.mean.toFixed(1)} / 5` : 'Not run'}</strong></button>{p.life ? <button onClick={() => go('share')}><ShieldCheck size={16} /><span>Перед публикацией</span><ArrowRight size={14} /></button> : <button onClick={() => go('threads', 'ledger')}><Link2 size={16} /><span>Завязки и раскрытия</span><strong>{p.obligations.filter(o => o.payoff_scene).length} / {p.obligations.length}</strong></button>}<button onClick={() => go('settings', 'style')}><SpellCheck size={16} /><span>Авторский стиль</span><ArrowRight size={14} /></button><button onClick={() => go('settings', 'models')}><Coins size={16} /><span>Расход ИИ на данный момент</span><strong>{money(p.costs.total_usd)}</strong></button></div>
           </aside>
         </div>

@@ -132,3 +132,54 @@ describe('author-owned cast', () => {
     expect(loadProject(dir).project.characters.get('lead')?.bio.background).toBe('Edited by the author after planning');
   });
 });
+
+
+describe('continuing a saved novel structure', () => {
+  it('persists cards without regenerating the imported outline or its cast', async () => {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'book-')), 'imported');
+    const store = await initProject(dir, { title: 'Владыки подземелья', language: 'ru-RU', offline: true });
+    try {
+      store.updateBook({ stage: 'structure' });
+      store.saveCharacter({ bio: { id: 'dan', name: 'Дан', background: 'Авторская биография' }, voice: {} });
+      store.saveStructure({ acts: [{ id: 'act-1', title: 'Часть I', chapters: [
+        { id: 'ch01', title: 'Глотка Тьмы', summary: 'Авторский план', planned_scenes: 2, scenes: [] },
+      ] }] });
+      await store.checkpoint('Import outline');
+      const structure = fs.readFileSync(path.join(dir, 'structure.yaml'), 'utf8');
+      const bio = fs.readFileSync(path.join(dir, 'characters', 'dan', 'bio.md'), 'utf8');
+      const agents = new ScriptedSuite();
+      const pl = new Engine(store, agents).pipeline;
+      expect(await pl.finishStructure()).toBe('cards');
+      expect(loadProject(dir).project.book.stage).toBe('cards');
+      expect(fs.readFileSync(path.join(dir, 'structure.yaml'), 'utf8')).toBe(structure);
+      expect(fs.readFileSync(path.join(dir, 'characters', 'dan', 'bio.md'), 'utf8')).toBe(bio);
+      expect(store.project.scenes.size).toBe(0);
+      expect(agents.count('structures')).toBe(0);
+      expect(agents.count('cards')).toBe(0);
+      expect(agents.count('castVoices')).toBe(0);
+      expect(await pl.finishStructure()).toBe('cards');
+      store.updateBook({ stage: 'prose' });
+      expect(await pl.finishStructure()).toBe('prose');
+    } finally {
+      store.close();
+    }
+  });
+
+  it('does not skip earlier stages or accept an empty outline', async () => {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'book-')), 'empty');
+    const store = await initProject(dir, { title: 'Empty', offline: true });
+    try {
+      const pl = new Engine(store, new OfflineSuite()).pipeline;
+      store.updateBook({ stage: 'structure' });
+      store.saveStructure({ acts: [{ id: 'act-1', chapters: [] }] });
+      await expect(pl.finishStructure()).rejects.toThrow('хотя бы с одной главой');
+      expect(store.book.stage).toBe('structure');
+      store.saveStructure({ acts: [{ id: 'act-1', chapters: [{ id: 'ch01' }] }] });
+      store.updateBook({ stage: 'plot-points' });
+      await expect(pl.finishStructure()).rejects.toThrow('предыдущие этапы');
+      expect(store.book.stage).toBe('plot-points');
+    } finally {
+      store.close();
+    }
+  });
+});
