@@ -58,44 +58,44 @@ const sceneName = (scenes: { id: string }[], id: string | undefined | null, capi
 
 type NavEntry = { view: View; label: string; icon: typeof LayoutDashboard; shortcut: string };
 const NAV: NavEntry[] = [
-  { view: 'dashboard', label: 'Writing desk', icon: LayoutDashboard, shortcut: '1' },
-  { view: 'build', label: 'Story planning', icon: Hammer, shortcut: '2' },
-  { view: 'outline', label: 'Manuscript', icon: ListTree, shortcut: '3' },
-  { view: 'ripple', label: 'Knock-on changes', icon: Waves, shortcut: '4' },
-  { view: 'threads', label: 'Threads', icon: Spline, shortcut: '5' },
-  { view: 'characters', label: 'Characters', icon: Users, shortcut: '6' },
-  { view: 'reader', label: 'Reader report', icon: Activity, shortcut: '7' },
-  { view: 'covers', label: 'Book covers', icon: BookOpen, shortcut: '8' },
+  { view: 'dashboard', label: 'Рабочий стол', icon: LayoutDashboard, shortcut: '1' },
+  { view: 'build', label: 'Планирование сюжета', icon: Hammer, shortcut: '2' },
+  { view: 'outline', label: 'Рукопись', icon: ListTree, shortcut: '3' },
+  { view: 'ripple', label: 'Связанные изменения', icon: Waves, shortcut: '4' },
+  { view: 'threads', label: 'Сюжетные линии', icon: Spline, shortcut: '5' },
+  { view: 'characters', label: 'Персонажи', icon: Users, shortcut: '6' },
+  { view: 'reader', label: 'Отчёт читателя', icon: Activity, shortcut: '7' },
+  { view: 'covers', label: 'Обложки книги', icon: BookOpen, shortcut: '8' },
 ];
 
 const FILM_NAV: NavEntry[] = [
-  { view: 'dashboard', label: 'Film desk', icon: LayoutDashboard, shortcut: '1' },
-  { view: 'build', label: 'Scene plan', icon: ListTree, shortcut: '2' },
-  { view: 'outline', label: 'Script pages', icon: FileText, shortcut: '3' },
-  { view: 'characters', label: 'Cast & voices', icon: Users, shortcut: '4' },
-  { view: 'reader', label: 'Table read', icon: Activity, shortcut: '5' },
+  { view: 'dashboard', label: 'Рабочий стол сценариста', icon: LayoutDashboard, shortcut: '1' },
+  { view: 'build', label: 'План сцен', icon: ListTree, shortcut: '2' },
+  { view: 'outline', label: 'Страницы сценария', icon: FileText, shortcut: '3' },
+  { view: 'characters', label: 'Персонажи и голоса', icon: Users, shortcut: '4' },
+  { view: 'reader', label: 'Читка сценария', icon: Activity, shortcut: '5' },
 ];
 
 /** A life story's sidebar: the same shell, with sessions, a timeline, people and a pre-publication check. */
 const LIFE_NAV: NavEntry[] = [
-  { view: 'dashboard', label: 'Writing desk', icon: LayoutDashboard, shortcut: '1' },
-  { view: 'sessions', label: 'Sessions', icon: Mic, shortcut: '2' },
-  { view: 'build', label: 'Shaping the book', icon: Hammer, shortcut: '3' },
-  { view: 'outline', label: 'Manuscript', icon: ListTree, shortcut: '4' },
-  { view: 'timeline', label: 'Timeline', icon: CalendarDays, shortcut: '5' },
-  { view: 'characters', label: 'People', icon: Users, shortcut: '6' },
-  { view: 'threads', label: 'Themes', icon: Spline, shortcut: '7' },
-  { view: 'share', label: 'Before you share', icon: ShieldCheck, shortcut: '8' },
-  { view: 'ripple', label: 'Knock-on changes', icon: Waves, shortcut: '' },
-  { view: 'notebook', label: 'Ghostwriter’s notebook', icon: NotebookPen, shortcut: '' },
-  { view: 'covers', label: 'Book covers', icon: BookOpen, shortcut: '' },
+  { view: 'dashboard', label: 'Рабочий стол', icon: LayoutDashboard, shortcut: '1' },
+  { view: 'sessions', label: 'Сеансы', icon: Mic, shortcut: '2' },
+  { view: 'build', label: 'Структура книги', icon: Hammer, shortcut: '3' },
+  { view: 'outline', label: 'Рукопись', icon: ListTree, shortcut: '4' },
+  { view: 'timeline', label: 'Хронология', icon: CalendarDays, shortcut: '5' },
+  { view: 'characters', label: 'Люди', icon: Users, shortcut: '6' },
+  { view: 'threads', label: 'Темы', icon: Spline, shortcut: '7' },
+  { view: 'share', label: 'Перед публикацией', icon: ShieldCheck, shortcut: '8' },
+  { view: 'ripple', label: 'Связанные изменения', icon: Waves, shortcut: '' },
+  { view: 'notebook', label: 'Заметки литературного помощника', icon: NotebookPen, shortcut: '' },
+  { view: 'covers', label: 'Обложки книги', icon: BookOpen, shortcut: '' },
 ];
 
 /** The sidebar for this kind of book, split into the workspace and review groups. */
 export function navFor(kind: string | undefined): { all: NavEntry[]; workspace: NavEntry[]; review: NavEntry[]; reviewLabel: string } {
   if (kind === 'screenplay') return { all: FILM_NAV, workspace: FILM_NAV.slice(0, 3), review: FILM_NAV.slice(3), reviewLabel: 'Performance' };
-  if (kind === 'life-story' || kind === 'memoir') return { all: LIFE_NAV, workspace: LIFE_NAV.slice(0, 4), review: LIFE_NAV.slice(4), reviewLabel: 'Life & review' };
-  return { all: NAV, workspace: NAV.slice(0, 3), review: NAV.slice(3), reviewLabel: 'Story & review' };
+  if (kind === 'life-story' || kind === 'memoir') return { all: LIFE_NAV, workspace: LIFE_NAV.slice(0, 4), review: LIFE_NAV.slice(4), reviewLabel: 'Жизнь и проверка' };
+  return { all: NAV, workspace: NAV.slice(0, 3), review: NAV.slice(3), reviewLabel: 'Сюжет и проверка' };
 }
 
 export function Sidebar({ rail, onToggle }: { rail: boolean; onToggle: () => void }) {
@@ -121,7 +121,7 @@ export function Sidebar({ rail, onToggle }: { rail: boolean; onToggle: () => voi
         <span className="brand-mark">
           <Feather size={21} strokeWidth={1.5} />
         </span>
-        <span className="brand-name">Quillgon<span className="brand-caption">A SPACE FOR YOUR STORY</span></span>
+        <span className="brand-name">Quillgon<span className="brand-caption">ПРОСТРАНСТВО ДЛЯ ВАШЕЙ ИСТОРИИ</span></span>
       </div>
       <button className="book-switch" onClick={() => project.film ? go('dashboard') : go('settings', 'book')} title={project.dir}>
         <span className="eyebrow">{project.film ? 'CURRENT SCREENPLAY' : 'CURRENT MANUSCRIPT'}</span><span className="book-title">{project.book.title}</span>
@@ -129,9 +129,9 @@ export function Sidebar({ rail, onToggle }: { rail: boolean; onToggle: () => voi
           {project.film ? plural(project.film.pages, 'page') : plural(project.totals.words, 'word')} · {project.book.genre || (project.film ? 'screenplay' : project.life ? 'life story' : 'novel')}
         </span>
       </button>
-      <button className="sidebar-search" onClick={() => setPalette(true)} title="Search and commands"><Search size={15} /><span>Find anything</span><Kbd>{keys('K')}</Kbd></button>
-      <nav className="nav" aria-label="Main">
-        <div className="nav-group">Workspace</div>
+      <button className="sidebar-search" onClick={() => setPalette(true)} title="Поиск и команды"><Search size={15} /><span>Найти что угодно</span><Kbd>{keys('K')}</Kbd></button>
+      <nav className="nav" aria-label="Главное">
+        <div className="nav-group">Рабочая область</div>
         {nav.workspace.map((n) => (
           <NavItem key={n.view} {...n} current={route.view === n.view || (n.view === 'outline' && route.view === 'scene')} count={counts[n.view]} onClick={() => go(n.view)} />
         ))}
@@ -149,11 +149,11 @@ export function Sidebar({ rail, onToggle }: { rail: boolean; onToggle: () => voi
       </nav>
       <div className="sidebar-foot">
         <NavItem view="books" label={project.film ? 'Your projects' : 'Your books'} icon={Library} current={false} onClick={() => go('books')} />
-        <NavItem view="history" label="History" icon={History} current={route.view === 'history'} onClick={() => go('history')} />
-        <NavItem view="settings" label="Settings" icon={Settings} current={route.view === 'settings'} onClick={() => go('settings')} />
+        <NavItem view="history" label="История" icon={History} current={route.view === 'history'} onClick={() => go('history')} />
+        <NavItem view="settings" label="Настройки" icon={Settings} current={route.view === 'settings'} onClick={() => go('settings')} />
         <button className="nav-item" onClick={onToggle} aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={`${rail ? 'Expand' : 'Collapse'} sidebar (${mod}\\)`}>
           <PanelLeft />
-          <span className="label">Collapse</span>
+          <span className="label">Свернуть</span>
         </button>
       </div>
     </aside>
@@ -170,25 +170,25 @@ function NavItem({ label, icon: Icon, current, count, onClick }: { view: View; l
   );
 }
 
-const LIFE_TITLES: Partial<Record<View, string>> = { build: 'Shaping the book', characters: 'People', threads: 'Themes' };
+const LIFE_TITLES: Partial<Record<View, string>> = { build: 'Структура книги', characters: 'Люди', threads: 'Темы' };
 
 const TITLES: Record<View, string> = {
-  books: 'Your books',
-  dashboard: 'Writing desk',
-  build: 'Story planning',
-  outline: 'Manuscript',
+  books: 'Ваши книги',
+  dashboard: 'Рабочий стол',
+  build: 'Планирование сюжета',
+  outline: 'Рукопись',
   scene: 'Scene',
-  ripple: 'Knock-on changes',
-  threads: 'Threads',
-  characters: 'Characters',
-  reader: 'Reader report',
-  covers: 'Book covers',
-  history: 'History',
-  settings: 'Settings',
-  sessions: 'Sessions',
-  timeline: 'Timeline',
-  notebook: 'Ghostwriter’s notebook',
-  share: 'Before you share',
+  ripple: 'Связанные изменения',
+  threads: 'Сюжетные линии',
+  characters: 'Персонажи',
+  reader: 'Отчёт читателя',
+  covers: 'Обложки книги',
+  history: 'История',
+  settings: 'Настройки',
+  sessions: 'Сеансы',
+  timeline: 'Хронология',
+  notebook: 'Заметки литературного помощника',
+  share: 'Перед публикацией',
   revision: 'Revision',
 };
 
@@ -262,11 +262,11 @@ export function TopBar() {
   const newWhatIf = async () => {
     closeMenu();
     const name = await prompt({
-      title: 'New what-if',
-      message: 'A what-if is a separate copy of your book for trying an idea. Changes made there stay there until you bring them into the main version.',
-      label: 'Name',
+      title: 'Новый альтернативный вариант',
+      message: 'Альтернативный вариант — отдельная копия книги для проверки идеи. Изменения не попадут в основную версию, пока вы их не объедините.',
+      label: 'Название',
       initial: 'what-if-',
-      confirmLabel: 'Create what-if',
+      confirmLabel: 'Создать вариант',
       validate: (v) => (project.branches.all.includes(v.replace(/\s+/g, '-')) ? 'A what-if with that name already exists.' : null),
     });
     if (!name) return;
@@ -275,7 +275,7 @@ export function TopBar() {
       toast({ kind: 'success', message: `Now exploring “${name}”`, detail: 'Changes here stay in this what-if until you bring them into the main version.' });
       refresh();
     } catch (e) {
-      toast({ kind: 'error', message: 'Could not create the what-if', detail: (e as Error).message });
+      toast({ kind: 'error', message: 'Не удалось создать вариант', detail: (e as Error).message });
     }
   };
   const switchTo = async (b: string) => {
@@ -293,7 +293,7 @@ export function TopBar() {
     try {
       await post('/branches/switch', { name: 'main' });
       const r = await post<{ ok: boolean; conflicts: string[] }>('/branches/merge', { from: branch });
-      toast(r.ok ? { kind: 'success', message: `Brought “${branch}” into the main version` } : { kind: 'error', message: 'Both versions changed the same parts, so they could not be combined', detail: r.conflicts.join(', ') });
+      toast(r.ok ? { kind: 'success', message: `Brought “${branch}” into the main version` } : { kind: 'error', message: 'В обеих версиях изменены одни и те же фрагменты; объединение невозможно', detail: r.conflicts.join(', ') });
     } catch (e) {
       fail(`Could not bring “${branch}” into the main version`)(e);
     }
@@ -315,7 +315,7 @@ export function TopBar() {
       </div>
       <div className="spacer" /><WorkChip /><ThemeToggle />
       {project.mode === 'offline' && (
-        <span className="badge warning" title="Practice mode: no AI is used, and anything written is placeholder text. You can change this in Settings.">
+        <span className="badge warning" title="Демонстрационный режим: ИИ не используется, вместо текста подставляются примеры. Режим можно изменить в настройках.">
           <CloudOff /> Practice mode
         </span>
       )}
@@ -341,14 +341,14 @@ export function TopBar() {
             id="branch-menu"
             className="menu"
             role="menu"
-            aria-label="What-ifs"
+            aria-label="Альтернативные варианты"
             style={{ right: 0, top: 34 }}
             onKeyDown={(e) => {
               if (e.key === 'Tab') closeMenu(false);
               else menuKeyDown(e);
             }}
           >
-            <div className="menu-label" aria-hidden>What-ifs</div>
+            <div className="menu-label" aria-hidden>Альтернативные варианты</div>
             {project.branches.all.map((b) => (
               <button key={b} role="menuitem" tabIndex={-1} aria-current={b === branch || undefined} onClick={() => switchTo(b)}>
                 {b === branch ? <Check /> : <GitBranch />} {versionName(b)}
@@ -371,8 +371,8 @@ export function TopBar() {
           </div>
         )}
       </div>
-      <Button size="sm" variant="ghost" icon={<Search />} onClick={() => setPalette(true)} tip="Search and commands" kbd={keys('K')}>
-        <span className="muted">Search</span>
+      <Button size="sm" variant="ghost" icon={<Search />} onClick={() => setPalette(true)} tip="Поиск и команды" kbd={keys('K')}>
+        <span className="muted">Поиск</span>
       </Button>
     </header>
   );
@@ -420,18 +420,18 @@ function HealthSection() {
   if (!p) return null;
   const h = p.health;
   const rows = [
-    ...h.failed.map((e) => ({ e, tone: 'var(--danger)', label: 'Failed' })),
-    ...h.lowered.map((e) => ({ e, tone: 'var(--warning)', label: 'Ran with less effort' })),
-    ...h.slow.map((e) => ({ e, tone: 'var(--warning)', label: 'Slow' })),
-    ...h.fixes.map((e) => ({ e, tone: 'var(--accent)', label: 'Fixed its draft' })),
-    ...h.repairs.map((e) => ({ e, tone: 'var(--success)', label: 'Repaired' })),
+    ...h.failed.map((e) => ({ e, tone: 'var(--danger)', label: 'Ошибка' })),
+    ...h.lowered.map((e) => ({ e, tone: 'var(--warning)', label: 'Выполнено с меньшим усилием' })),
+    ...h.slow.map((e) => ({ e, tone: 'var(--warning)', label: 'Медленно' })),
+    ...h.fixes.map((e) => ({ e, tone: 'var(--accent)', label: 'Исправлен черновик' })),
+    ...h.repairs.map((e) => ({ e, tone: 'var(--success)', label: 'Исправлено' })),
   ]
     .sort((a, b) => b.e.ts.localeCompare(a.e.ts))
     // Older logs have one line per scene for the same repair: show it once.
     .filter((r, n, all) => n === 0 || !(all[n - 1].label === r.label && all[n - 1].e.message.replace(/\bs\d+\b/g, '') === r.e.message.replace(/\bs\d+\b/g, '')));
   return (
     <section>
-      <h3 className="issues-head">How the AI has been doing (last 7 days)</h3>
+      <h3 className="issues-head">Работа ИИ за последние 7 дней</h3>
       <p className="secondary-text" style={{ marginBottom: 8 }}>
         {plural(h.calls, 'request')} to the AI: {h.counts.failed} failed, {h.counts.lowered} ran with less effort, {h.counts.slow} were slow. On its own it fixed {plural(h.counts.fixes, 'draft')} and made {plural(h.counts.repairs, 'repair')}.
       </p>
@@ -452,7 +452,7 @@ function HealthSection() {
           ))}
         </div>
       ) : (
-        <p className="muted">Nothing went wrong, and nothing needed repairing.</p>
+        <p className="muted">Ошибок и необходимых исправлений нет.</p>
       )}
     </section>
   );
@@ -507,15 +507,15 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
   const check = async () => {
     setChecking(true);
     try {
-      await run('/quality/continuity', {}, 'Continuity');
-      toast({ kind: 'success', message: 'Continuity checked' });
+      await run('/quality/continuity', {}, 'Согласованность');
+      toast({ kind: 'success', message: 'Согласованность проверена' });
     } finally {
       setChecking(false);
     }
   };
   return (
     <Drawer
-      title="Issues"
+      title="Проблемы"
       onClose={onClose}
       footer={
         <Button icon={<ShieldCheck />} onClick={check} disabled={checking}>
@@ -525,7 +525,7 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
     >
       <div className="stack lg">
         <section>
-          <h3 className="issues-head">Continuity</h3>
+          <h3 className="issues-head">Согласованность</h3>
           {issues.length ? (
             <div className="list">
               {issues.map((i, n) => {
@@ -551,7 +551,7 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
                       <Button size="sm" disabled={!!acting} onClick={() => act(i, 'rewrite')} title={c.plan}>
                         {busy ? 'Working…' : c.prose ? 'Keep the plan' : 'Rewrite the scene'}
                       </Button>
-                      <Button size="sm" variant="ghost" disabled={!!acting} onClick={() => act(i, 'dismiss')} title="Hide this issue; it is not a problem">
+                      <Button size="sm" variant="ghost" disabled={!!acting} onClick={() => act(i, 'dismiss')} title="Скрыть: это не проблема">
                         Not a problem
                       </Button>
                     </div>
@@ -561,12 +561,12 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
               })}
             </div>
           ) : (
-            <p className="muted">No continuity issues.</p>
+            <p className="muted">Нарушений согласованности нет.</p>
           )}
         </section>
         <HealthSection />
         <section>
-          <h3 className="issues-head">Scenes that no longer match their plan</h3>
+          <h3 className="issues-head">Сцены, больше не соответствующие плану</h3>
           {unsynced.length ? (
             <div className="list">
               {unsynced.map((s) => (
@@ -581,7 +581,7 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           ) : (
-            <p className="muted">Every written scene matches its plan.</p>
+            <p className="muted">Все написанные сцены соответствуют плану.</p>
           )}
         </section>
       </div>
@@ -620,7 +620,7 @@ export function StatusBar() {
         </span>
       ) : (
         <span className="item">
-          <Cloud /> {savedAt ? `Saved ${ago(savedAt)}` : 'All changes saved'}
+          <Cloud /> {savedAt ? `Saved ${ago(savedAt)}` : 'Все изменения сохранены'}
         </span>
       )}
       <span className="grow" />
@@ -630,17 +630,17 @@ export function StatusBar() {
           <button type="button" className="item" onClick={() => go('outline')}>{project.film.pages} / {project.film.target} pages</button>
         </>
       ) : <>
-      <button type="button" className="item" title="Scenes whose plan and text no longer match" onClick={() => setShowIssues(true)}>
+      <button type="button" className="item" title="Сцены, в которых план и текст расходятся" onClick={() => setShowIssues(true)}>
         {out ? <AlertTriangle style={{ color: 'var(--warning)' }} /> : <ShieldCheck style={{ color: 'var(--success)' }} />}
         {out ? (out === 1 ? '1 scene doesn’t match its plan' : `${out} scenes don’t match their plans`) : 'Every scene matches its plan'}
       </button>
-      <button type="button" className="item" title="Open continuity issues" onClick={() => setShowIssues(true)}>
+      <button type="button" className="item" title="Открытые нарушения согласованности" onClick={() => setShowIssues(true)}>
         <CircleAlert style={{ color: issues ? 'var(--danger)' : undefined }} />
         {plural(issues, 'issue')}
       </button>
       {recentFailures > 0 && (
-        <button type="button" className="item" title="Times in the last day that the AI did not finish what it was asked" onClick={() => setShowIssues(true)} style={{ color: 'var(--danger)' }}>
-          <CircleAlert /> {plural(recentFailures, 'AI error')}
+        <button type="button" className="item" title="Сколько раз за сутки ИИ не завершил задачу" onClick={() => setShowIssues(true)} style={{ color: 'var(--danger)' }}>
+          <CircleAlert /> {plural(recentFailures, 'Ошибка ИИ')}
         </button>
       )}
       {showIssues && <IssuesDrawer onClose={() => setShowIssues(false)} />}
@@ -655,7 +655,7 @@ export function Toasts() {
   const { toasts, dismiss } = useApp();
   const icon = { success: <CheckCircle2 />, error: <CircleAlert />, warning: <AlertTriangle />, info: <Info /> };
   return (
-    <div className="toasts" role="region" aria-live="polite" aria-label="Notifications">
+    <div className="toasts" role="region" aria-live="polite" aria-label="Уведомления">
       {toasts.map((t) => (
         <div key={t.id} className={cx('toast', t.kind)}>
           {icon[t.kind]}
@@ -709,11 +709,11 @@ export function CommandPalette() {
   return (
     <>
       <div className="scrim" onClick={() => setPalette(false)} />
-      <Command className="cmdk" label="Command palette" loop>
+      <Command className="cmdk" label="Палитра команд" loop>
         <Command.Input autoFocus placeholder={project.film ? "Search scenes, cast, or type a command…" : "Search scenes, characters, threads, or type a command…"} />
         <Command.List>
-          <Command.Empty>Nothing matches.</Command.Empty>
-          <Command.Group heading="Go to">
+          <Command.Empty>Ничего не найдено.</Command.Empty>
+          <Command.Group heading="Перейти">
             {navFor(project?.book.kind).all.map((n) => (
               <Command.Item key={n.view} value={`go ${n.label}`} onSelect={run(() => go(n.view))}>
                 <n.icon /> {n.label}
@@ -738,13 +738,13 @@ export function CommandPalette() {
                 <Activity /> Review the screenplay
               </Command.Item>
             ) : <>
-            <Command.Item value="run reader test read simulated first reader" onSelect={run(() => job('/quality/reader', {}, 'Test read').then(() => (toast({ kind: 'success', message: 'Test read finished' }), go('reader')), quiet))}>
+            <Command.Item value="run reader test read simulated first reader" onSelect={run(() => job('/quality/reader', {}, 'Пробное чтение').then(() => (toast({ kind: 'success', message: 'Пробное чтение завершено' }), go('reader')), quiet))}>
               <Activity /> Run the test reader
             </Command.Item>
-            <Command.Item value="check continuity" onSelect={run(() => job('/quality/continuity', {}, 'Continuity check').then(() => toast({ kind: 'success', message: 'Continuity checked' }), quiet))}>
+            <Command.Item value="check continuity" onSelect={run(() => job('/quality/continuity', {}, 'Проверка согласованности').then(() => toast({ kind: 'success', message: 'Согласованность проверена' }), quiet))}>
               <ShieldCheck /> Check continuity
             </Command.Item>
-            <Command.Item value="voice repetition report" onSelect={run(() => post('/quality/voice').then((r: any) => toast({ kind: 'info', message: r.warnings ? `${plural(r.warnings, 'thing', 'things')} to look at in how characters speak` : 'Nothing to fix in how characters speak' }), fail('Could not run that check')))}>
+            <Command.Item value="voice repetition report" onSelect={run(() => post('/quality/voice').then((r: any) => toast({ kind: 'info', message: r.warnings ? `${plural(r.warnings, 'thing', 'things')} to look at in how characters speak` : 'Речь персонажей не требует исправлений' }), fail('Не удалось выполнить проверку')))}>
               <Sparkles /> Check how characters speak, and repeated wording
             </Command.Item>
             </>}
@@ -759,7 +759,7 @@ export function CommandPalette() {
               <Command.Item value="export PDF Final Draft Fountain" onSelect={run(() => go('outline'))}>
                 <Download /> Preview and export the script
               </Command.Item>
-            ) : <Command.Item value="export manuscript markdown" onSelect={run(() => get('/export?format=md').then((r: any) => toast({ kind: 'success', message: 'Exported', detail: r.file }), fail('Export failed')))}>
+            ) : <Command.Item value="export manuscript markdown" onSelect={run(() => get('/export?format=md').then((r: any) => toast({ kind: 'success', message: 'Экспортировано', detail: r.file }), fail('Export failed')))}>
               <Download /> Export the manuscript as a text file
             </Command.Item>}
             <Command.Item value="theme light" onSelect={run(() => theme('light'))}>
@@ -779,14 +779,14 @@ export function CommandPalette() {
               </Command.Item>
             ))}
           </Command.Group>
-          <Command.Group heading="Characters">
+          <Command.Group heading="Персонажи">
             {project.characters.map((c) => (
               <Command.Item key={c.id} value={`character ${c.bio.name} ${c.bio.role}`} onSelect={run(() => go('characters', c.id))}>
                 <Users /> {c.bio.name} <span className="faint">{c.bio.role}</span>
               </Command.Item>
             ))}
           </Command.Group>
-          <Command.Group heading="Threads">
+          <Command.Group heading="Сюжетные линии">
             {project.threads.map((t) => (
               <Command.Item key={t.id} value={`thread ${t.title} ${t.id}`} onSelect={run(() => go('threads', t.id))}>
                 <Spline /> {t.title || t.id}

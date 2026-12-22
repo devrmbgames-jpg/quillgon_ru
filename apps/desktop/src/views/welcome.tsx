@@ -9,10 +9,10 @@ import { ApiKeyCard } from '../components/api-key';
 
 type Kind = 'novel' | 'life-story' | 'memoir' | 'screenplay';
 const KINDS: { value: Kind; label: string; desc: string }[] = [
-  { value: 'novel', label: 'A novel', desc: 'Plan, draft and revise fiction' },
-  { value: 'screenplay', label: 'A screenplay', desc: 'Develop a film, scene by scene' },
-  { value: 'life-story', label: 'A life story', desc: 'A whole life, gathered by interview' },
-  { value: 'memoir', label: 'A memoir', desc: 'One part of a life, told with hindsight' },
+  { value: 'novel', label: 'Роман', desc: 'Планируйте, пишите и редактируйте художественную прозу' },
+  { value: 'screenplay', label: 'Сценарий', desc: 'Создавайте фильм, сцена за сценой' },
+  { value: 'life-story', label: 'История жизни', desc: 'История всей жизни на основе интервью' },
+  { value: 'memoir', label: 'Мемуары', desc: 'Воспоминания об отдельном периоде жизни' },
 ];
 
 export function Welcome() {
@@ -39,7 +39,7 @@ export function Welcome() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    get('/health').then((h) => setRecent(h.recent ?? []), fail('Could not reach the Quillgon server'));
+    get('/health').then((h) => setRecent(h.recent ?? []), fail('Не удалось подключиться к серверу Quillgon'));
   }, []);
 
   const open = async (d: string) => {
@@ -49,7 +49,7 @@ export function Welcome() {
       await refresh();
       go('dashboard');
     } catch (e) {
-      toast({ kind: 'error', message: 'Could not open that folder', detail: (e as Error).message });
+      toast({ kind: 'error', message: 'Не удалось открыть папку', detail: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -85,13 +85,13 @@ export function Welcome() {
       await refresh();
       go('dashboard');
     } catch (e) {
-      toast({ kind: 'error', message: 'Could not open the sample', detail: (e as Error).message });
+      toast({ kind: 'error', message: 'Не удалось открыть пример', detail: (e as Error).message });
     } finally {
       setBusy(false);
     }
   };
   const choose = async () => {
-    const d = await window.quillgon?.chooseFolder?.().catch(fail('Could not choose a folder'));
+    const d = await window.quillgon?.chooseFolder?.().catch(fail('Не удалось выбрать папку'));
     if (d) open(d);
   };
 
@@ -112,14 +112,14 @@ export function Welcome() {
           </span>
         </div>
         <h1>Quillgon</h1>
-        <p className="tag">Write a book or screenplay with an AI writing partner, from the first idea to the last page.</p>
+        <p className="tag">Напишите книгу или сценарий вместе с ИИ — от первой идеи до последней страницы.</p>
         <div className="welcome-grid">
           <div className="card">
-            <h3>Start a new project</h3>
+            <h3>Создать проект</h3>
             <p className="muted" style={{ lineHeight: 1.55, marginBottom: 12 }}>{film ? 'Start with a film idea or import an existing Fountain script after creating the project.' : 'You only need a title to begin. Quillgon then asks about your idea and plans the story with you, one step at a time.'}</p>
             <div className="stack">
-              <Field label="What are you writing?">
-                <div className="kinds" role="radiogroup" aria-label="Kind of project">
+              <Field label="Что вы пишете?">
+                <div className="kinds" role="radiogroup" aria-label="Тип проекта">
                   {KINDS.map((k) => (
                     <button key={k.value} type="button" role="radio" aria-checked={kind === k.value} className="kind" onClick={() => setKind(k.value)}>
                       <span className="kind-name">{k.label}</span>
@@ -130,71 +130,71 @@ export function Welcome() {
               </Field>
               {life && (
                 <>
-                  <Field label="Whose story is it?" hint={subject === 'other' ? 'The ghostwriter will interview them, and write in their voice.' : 'The ghostwriter will interview you, and write in your voice.'}>
-                    <Segmented value={subject} options={[{ value: 'self', label: 'Mine' }, { value: 'other', label: 'Someone else’s' }]} onChange={setSubject} />
+                  <Field label="Чья это история?" hint={subject === 'other' ? 'The ghostwriter will interview them, and write in their voice.' : 'The ghostwriter will interview you, and write in your voice.'}>
+                    <Segmented value={subject} options={[{ value: 'self', label: 'Моя' }, { value: 'other', label: 'Другого человека' }]} onChange={setSubject} />
                   </Field>
                   {subject === 'other' && (
-                    <Field label="Their name">
-                      <input className="input" value={subjectName} onChange={(e) => setSubjectName(e.target.value)} placeholder="Margaret Ellis" />
+                    <Field label="Имя рассказчика">
+                      <input className="input" value={subjectName} onChange={(e) => setSubjectName(e.target.value)} placeholder="Маргарита" />
                     </Field>
                   )}
                   <div className="grid-2">
-                    <Field label="Who is it for?">
-                      <Segmented value={audience} options={[{ value: 'family', label: 'Family' }, { value: 'public', label: 'Publishing it' }]} onChange={setAudience} />
+                    <Field label="Для кого книга?">
+                      <Segmented value={audience} options={[{ value: 'family', label: 'Для семьи' }, { value: 'public', label: 'Для публикации' }]} onChange={setAudience} />
                     </Field>
-                    <Field label="Year of birth" hint="Optional; for ages on the timeline.">
+                    <Field label="Год рождения" hint="Необязательно; для расчёта возраста в хронологии.">
                       <input className="input" value={born} onChange={(e) => setBorn(e.target.value)} placeholder="1948" inputMode="numeric" />
                     </Field>
                   </div>
                 </>
               )}
-              <Field label="Title">
-                <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Your title" autoFocus onKeyDown={(e) => e.key === 'Enter' && create()} />
+              <Field label="Название">
+                <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Название произведения" autoFocus onKeyDown={(e) => e.key === 'Enter' && create()} />
               </Field>
               {film ? (
                 <>
                   <div className="grid-2">
-                    <Field label="Script pages" hint="1 to 180, excluding the title page">
+                    <Field label="Страницы сценария" hint="От 1 до 180, без титульной страницы">
                       <input className="input" type="number" min="1" max="180" value={pages} onChange={(e) => setPages(e.target.value)} />
                     </Field>
-                    <Field label="Genre" hint="Optional">
-                      <input className="input" value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="e.g. Legal drama" />
+                    <Field label="Жанр" hint="Необязательно">
+                      <input className="input" value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="Например, судебная драма" />
                     </Field>
                   </div>
-                  <Field label="Film idea" hint="You can develop it on the film desk.">
-                    <textarea className="input" rows={3} value={premise} onChange={(e) => setPremise(e.target.value)} placeholder="Who wants what, and what stands in the way?" />
+                  <Field label="Идея фильма" hint="Можно развить на рабочем столе сценариста.">
+                    <textarea className="input" rows={3} value={premise} onChange={(e) => setPremise(e.target.value)} placeholder="Чего хотят герои и что им мешает?" />
                   </Field>
                 </>
               ) : kind === 'novel' ? (
-                <Field label="How long should it be?" hint="A guide for planning, not a limit. You can change it later.">
+                <Field label="Какой объём планируется?" hint="Ориентир для планирования, не ограничение. Можно изменить позже.">
                   <select className="select" value={words} onChange={(e) => setWords(Number(e.target.value))}>
-                    <option value={12000}>Novella · about 50 pages (12,000 words)</option>
-                    <option value={40000}>Short novel · about 160 pages (40,000 words)</option>
-                    <option value={80000}>Novel · about 320 pages (80,000 words)</option>
-                    <option value={110000}>Long novel · about 440 pages (110,000 words)</option>
+                    <option value={12000}>Повесть · около 50 страниц (12 000 слов)</option>
+                    <option value={40000}>Короткий роман · около 160 страниц (40 000 слов)</option>
+                    <option value={80000}>Роман · около 320 страниц (80 000 слов)</option>
+                    <option value={110000}>Большой роман · около 440 страниц (110 000 слов)</option>
                   </select>
                 </Field>
               ) : (
-                <Field label="How long should it be?" hint="A guide for planning, not a limit. You can change it later.">
+                <Field label="Какой объём планируется?" hint="Ориентир для планирования, не ограничение. Можно изменить позже.">
                   <select className="select" value={lifeWords} onChange={(e) => setLifeWords(Number(e.target.value))}>
-                    <option value={25000}>A family book · about 100 pages (25,000 words)</option>
-                    <option value={50000}>A memoir · about 200 pages (50,000 words)</option>
-                    <option value={80000}>A full autobiography · about 320 pages (80,000 words)</option>
+                    <option value={25000}>Семейная книга · около 100 страниц (25 000 слов)</option>
+                    <option value={50000}>Мемуары · около 200 страниц (50 000 слов)</option>
+                    <option value={80000}>Автобиография · около 320 страниц (80 000 слов)</option>
                   </select>
                 </Field>
               )}
               {provider === 'openai' && <ApiKeyCard provider="openai" compact />}
               <details className="advanced">
-                <summary>More options</summary>
+                <summary>Дополнительные параметры</summary>
                 <div className="stack">
-                  <Field label="Where the AI comes from" hint={provider === 'codex' ? 'Sign in to ChatGPT with “codex login” on this computer first. Your plan’s limits apply.' : provider === 'offline' ? 'No AI and no cost: Quillgon fills in placeholder text so you can look around.' : 'The usual choice: you pay OpenAI for what you use.'}>
+                  <Field label="Источник моделей ИИ" hint={provider === 'codex' ? 'Sign in to ChatGPT with “codex login” on this computer first. Your plan’s limits apply.' : provider === 'offline' ? 'No AI and no cost: Quillgon fills in placeholder text so you can look around.' : 'The usual choice: you pay OpenAI for what you use.'}>
                     <select className="select" value={provider} onChange={(e) => setProvider(e.target.value)}>
-                      <option value="openai">OpenAI, with your own key</option>
-                      <option value="codex">A ChatGPT plan, through Codex</option>
-                      <option value="offline">Practice mode (no AI)</option>
+                      <option value="openai">OpenAI, собственный API-ключ</option>
+                      <option value="codex">Подписка ChatGPT через Codex</option>
+                      <option value="offline">Демонстрационный режим (без ИИ)</option>
                     </select>
                   </Field>
-                  <Field label="Where to save it" hint={`Leave empty to save in ${folder} in your home folder.`}>
+                  <Field label="Папка сохранения" hint={`Leave empty to save in ${folder} in your home folder.`}>
                     <input className="input" value={dir} onChange={(e) => setDir(e.target.value)} placeholder={`~/${folder}/${title.replace(/\s+/g, '-') || 'my-book'}`} />
                   </Field>
                 </div>
@@ -206,7 +206,7 @@ export function Welcome() {
           </div>
           <div className="stack">
             <div className="card">
-              <h3>Open a project</h3>
+              <h3>Открыть проект</h3>
               {recent.length > 0 && (
                 <div className="list" style={{ marginBottom: 12 }}>
                   {recent.slice(0, 5).map((r) => (
@@ -223,7 +223,7 @@ export function Welcome() {
                 </div>
               )}
               <div className="row">
-                <input className="input grow" value={openPath} onChange={(e) => setOpenPath(e.target.value)} placeholder="Your project folder" aria-label="Folder of the book to open" onKeyDown={(e) => e.key === 'Enter' && openPath && open(openPath)} />
+                <input className="input grow" value={openPath} onChange={(e) => setOpenPath(e.target.value)} placeholder="Папка проекта" aria-label="Папка книги" onKeyDown={(e) => e.key === 'Enter' && openPath && open(openPath)} />
                 {window.quillgon?.chooseFolder ? (
                   <Button icon={<FolderOpen />} onClick={choose}>
                     Browse
@@ -236,9 +236,9 @@ export function Welcome() {
               </div>
             </div>
             <div className="card">
-              <h3>Explore the sample</h3>
+              <h3>Посмотреть пример</h3>
               <p className="muted" style={{ lineHeight: 1.55, marginBottom: 12 }}>
-                <span className="serif" style={{ color: 'var(--text)' }}>The Tidekeeper’s Ledger</span> is a short Cornish mystery, already written. A safe place to try things: change a detail and see what else in the story it affects.
+                <span className="serif" style={{ color: 'var(--text)' }}>Книга хранителя приливов</span> is a short Cornish mystery, already written. A safe place to try things: change a detail and see what else in the story it affects.
               </p>
               <Button onClick={sample} disabled={busy} icon={<BookOpen />}>
                 Open the sample novella

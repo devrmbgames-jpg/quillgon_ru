@@ -12,13 +12,13 @@ import { VoiceSettings } from './voice-settings';
 import { BASE_MODELS, CODEX_MODELS, DEFAULT_AGENT_EFFORT, DEFAULT_AGENT_TIERS, HYBRID_E, modelForTier } from '@quillgon/core/schemas';
 
 const TABS = [
-  { id: 'book', label: 'Book', icon: BookOpen },
-  { id: 'models', label: 'AI and cost', icon: Cpu },
-  { id: 'writing', label: 'Writing', icon: ScrollText },
-  { id: 'style', label: 'Style', icon: Type },
-  { id: 'voice', label: 'Dictation', icon: Mic },
-  { id: 'prompts', label: 'AI instructions (advanced)', icon: ScrollText },
-  { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'book', label: 'Книга', icon: BookOpen },
+  { id: 'models', label: 'ИИ и расход', icon: Cpu },
+  { id: 'writing', label: 'Написание', icon: ScrollText },
+  { id: 'style', label: 'Стиль', icon: Type },
+  { id: 'voice', label: 'Диктовка', icon: Mic },
+  { id: 'prompts', label: 'Инструкции ИИ (расширенные)', icon: ScrollText },
+  { id: 'appearance', label: 'Внешний вид', icon: Palette },
 ] as const;
 
 export function SettingsView({ tab }: { tab?: string }) {
@@ -33,12 +33,12 @@ export function SettingsView({ tab }: { tab?: string }) {
       <div className="page-inner">
         <div className="page-head">
           <div>
-            <h1>Settings</h1>
+            <h1>Настройки</h1>
             <p className="sub">{p.film ? 'Manage model choices, costs and screenplay instructions.' : 'Make this space your own. Manage your book, writing style, and preferences.'}</p>
           </div>
         </div>
         <div className="settings-layout">
-          <nav className="settings-nav list" aria-label="Settings">
+          <nav className="settings-nav list" aria-label="Настройки">
             {tabs.map((t) => (
               <button key={t.id} className="nav-item" aria-current={current === t.id ? 'page' : undefined} onClick={() => go('settings', t.id)}>
                 <t.icon /> <span className="label">{t.label}</span>
@@ -69,7 +69,7 @@ function useSaver() {
       toast({ kind: 'success', message: msg });
       refresh();
     } catch (e) {
-      toast({ kind: 'error', message: 'Not saved', detail: (e as Error).message });
+      toast({ kind: 'error', message: 'Не сохранено', detail: (e as Error).message });
     }
   };
 }
@@ -82,28 +82,28 @@ function BookSettings() {
   return (
     <div className="stack lg">
       <div className="card stack lg">
-        <Field label="Title">
+        <Field label="Название">
           <input className="input" value={b.title} onChange={(e) => setB({ ...b, title: e.target.value })} />
         </Field>
         <div className="grid-2">
-          <Field label="Genre">
+          <Field label="Жанр">
             <input className="input" value={b.genre} onChange={(e) => setB({ ...b, genre: e.target.value })} />
           </Field>
-          <Field label="Target length (words)">
+          <Field label="Целевой объём (слов)">
             <input className="input num" type="number" step={1000} value={b.target_words} onChange={(e) => setB({ ...b, target_words: Number(e.target.value) })} />
           </Field>
-          <Field label="Point of view">
+          <Field label="Точка зрения">
             <select className="select" value={b.pov_mode} onChange={(e) => setB({ ...b, pov_mode: e.target.value as Book['pov_mode'] })}>
-              <option value="first">First person</option>
-              <option value="third-limited">Third person limited</option>
-              <option value="third-omniscient">Third person omniscient</option>
-              <option value="multiple">Multiple</option>
+              <option value="first">Первое лицо</option>
+              <option value="third-limited">Третье лицо, ограниченная перспектива</option>
+              <option value="third-omniscient">Третье лицо, всеведущий рассказчик</option>
+              <option value="multiple">Несколько точек зрения</option>
             </select>
           </Field>
-          <Field label="Tense">
+          <Field label="Время повествования">
             <select className="select" value={b.tense} onChange={(e) => setB({ ...b, tense: e.target.value as Book['tense'] })}>
-              <option value="past">Past</option>
-              <option value="present">Present</option>
+              <option value="past">Прошедшее</option>
+              <option value="present">Настоящее</option>
             </select>
           </Field>
         </div>
@@ -117,20 +117,20 @@ function BookSettings() {
       <div className="card stack">
         <div className="card-head">
           <Waves size={16} />
-          <h3>Ripples</h3>
+          <h3>Связанные изменения</h3>
         </div>
         <div className="grid-3">
-          <Field label="Hop limit" hint="1 = direct references only; 2 adds threads and character state.">
+          <Field label="Глубина поиска связей" hint="1 — прямые ссылки; 2 — также сюжетные линии и состояния персонажей.">
             <select className="select" value={b.ripple.hop_limit} onChange={(e) => setB({ ...b, ripple: { ...b.ripple, hop_limit: Number(e.target.value) } })}>
               {[1, 2, 3].map((n) => (
                 <option key={n}>{n}</option>
               ))}
             </select>
           </Field>
-          <Field label="Cascade cap" hint="Rounds before a ripple stops and reports.">
+          <Field label="Предел каскада" hint="Число раундов перед остановкой и формированием отчёта.">
             <input className="input num" type="number" min={1} max={10} value={b.ripple.round_cap} onChange={(e) => setB({ ...b, ripple: { ...b.ripple, round_cap: Number(e.target.value) } })} />
           </Field>
-          <Field label="Similarity threshold" hint="For listing related scenes (hop 3).">
+          <Field label="Порог сходства" hint="Для поиска связанных сцен (глубина 3).">
             <input className="input num" type="number" step={0.02} min={0} max={1} value={b.ripple.similarity_threshold} onChange={(e) => setB({ ...b, ripple: { ...b.ripple, similarity_threshold: Number(e.target.value) } })} />
           </Field>
         </div>
@@ -143,21 +143,21 @@ function BookSettings() {
       <div className="card stack">
         <div className="card-head">
           <FolderOpen size={16} />
-          <h3>Files</h3>
+          <h3>Файлы</h3>
         </div>
         <p className="mono muted">{p!.dir}</p>
         <div className="btn-row">
-          <Button icon={<Download />} onClick={() => save(() => get('/export?format=md'), 'Exported to export/')}>
+          <Button icon={<Download />} onClick={() => save(() => get('/export?format=md'), 'Экспортировано в export/')}>
             Export Markdown
           </Button>
-          <Button icon={<Download />} onClick={() => save(() => get('/export?format=docx'), 'Exported .docx')}>
+          <Button icon={<Download />} onClick={() => save(() => get('/export?format=docx'), 'Экспортировано в .docx')}>
             Export .docx
           </Button>
-          <Button icon={<Download />} onClick={() => save(() => get('/export?format=epub'), 'Exported .epub')}>
+          <Button icon={<Download />} onClick={() => save(() => get('/export?format=epub'), 'Экспортировано в .epub')}>
             Export .epub
           </Button>
         </div>
-        <span className="faint">.docx and .epub need Pandoc installed.</span>
+        <span className="faint">Для .docx и .epub необходим Pandoc.</span>
       </div>
     </div>
   );
@@ -191,13 +191,13 @@ function ModelSettings() {
       {usesAnthropic && <ApiKeyCard provider="anthropic" />}
       <div className="card stack">
         <div className="row">
-          <h3 className="grow">Where the AI comes from</h3>
+          <h3 className="grow">Источник моделей ИИ</h3>
           <Segmented
             value={offline ? 'offline' : TIERS.every((t) => tier(t).provider === 'codex') ? 'codex' : openAI ? 'live' : 'custom'}
             options={[
-              { value: 'live', label: 'OpenAI, your own key' },
-              { value: 'codex', label: 'ChatGPT plan (Codex)' },
-              { value: 'offline', label: 'Practice mode' },
+              { value: 'live', label: 'OpenAI, собственный ключ' },
+              { value: 'codex', label: 'Подписка ChatGPT (Codex)' },
+              { value: 'offline', label: 'Демонстрационный режим' },
             ]}
             onChange={(v) => {
               if (v === 'live' && b.kind === 'novel') {
@@ -214,28 +214,28 @@ function ModelSettings() {
             ? 'Practice mode uses no AI and costs nothing: Quillgon fills in placeholder text so you can look around.'
             : TIERS.every((t) => tier(t).provider === 'codex')
               ? 'Uses your ChatGPT plan. Sign in first by running “codex login” on this computer. Your plan’s limits apply, and nothing is charged per use.'
-              : 'The usual choice. Quillgon uses the OpenAI key above, and you pay OpenAI for what you use.'}
+              : 'Quillgon использует указанный ключ OpenAI. Оплата по фактическому расходу.'}
         </p>
         {openAI && b.kind === 'novel' && (
           <div className="row wrap">
             <p className="muted grow">
               Hybrid E uses Sol to plan, write, revise, proofread and review. Terra edits the lines and Luna records story facts.
-              {!hybrid && ' Applying it resets the models, job assignments and effort settings for this book when you save.'}
+              {!hybrid && ' При сохранении будут сброшены модели, назначения агентов и уровни рассуждений этой книги.'}
             </p>
             {hybrid
               ? <Badge kind="accent">Hybrid E</Badge>
-              : <Button icon={<RotateCcw />} onClick={() => setB({ ...b, ...HYBRID_E })}>Use Hybrid E</Button>}
+              : <Button icon={<RotateCcw />} onClick={() => setB({ ...b, ...HYBRID_E })}>Использовать Hybrid E</Button>}
           </div>
         )}
         {!offline && (
-          <Field label="How hard the AI thinks" hint="More thorough takes longer and costs more. Standard suits most books.">
+          <Field label="Глубина рассуждений ИИ" hint="Глубокие рассуждения требуют больше времени и ресурсов. Стандарт подходит большинству книг.">
             <Segmented
               value={thinking}
               options={[
-                { value: 'low', label: 'Quicker' },
-                { value: 'standard', label: 'Standard' },
-                { value: 'high', label: 'More thorough' },
-                ...(thinking === 'custom' ? [{ value: 'custom', label: 'Your own settings' }] : []),
+                { value: 'low', label: 'Быстрее' },
+                { value: 'standard', label: 'Стандарт' },
+                { value: 'high', label: 'Тщательнее' },
+                ...(thinking === 'custom' ? [{ value: 'custom', label: 'Свои настройки' }] : []),
               ]}
               onChange={(v) => {
                 if (v === 'custom') return;
@@ -246,24 +246,24 @@ function ModelSettings() {
           </Field>
         )}
         <Field
-          label="How the AI uses your scene plans"
+          label="Как ИИ следует планам сцен"
           hint={(b.writing?.plan_use ?? 'freely') === 'freely' ? 'The AI is told what the scene is for, where it must end and what comes out in it, and finds its own way there. In our tests this gave clearly better scenes.' : 'The AI follows the steps in each scene plan, in order. Choose this if you have worked out the steps yourself and want them kept.'}
         >
           <Segmented
             value={b.writing?.plan_use ?? 'freely'}
             options={[
-              { value: 'freely', label: 'Finds its own way' },
-              { value: 'closely', label: 'Follows every step' },
+              { value: 'freely', label: 'Свободное написание' },
+              { value: 'closely', label: 'Строго по плану' },
             ]}
             onChange={(v) => setB({ ...b, writing: { ...b.writing, plan_use: v as 'freely' | 'closely' } })}
           />
         </Field>
-        {offline && <div className="banner warning" style={{ marginBottom: 0 }}><Cpu /><div className="banner-body"><span className="banner-title">Offline models</span><span>Placeholder output for trying the app. No API calls, no cost.</span></div></div>}
+        {offline && <div className="banner warning" style={{ marginBottom: 0 }}><Cpu /><div className="banner-body"><span className="banner-title">Офлайн-модели</span><span>Демонстрационный текст. Без API-запросов и расходов.</span></div></div>}
         {!offline && (
         <details className="advanced">
-          <summary>Advanced: choose the models yourself</summary>
+          <summary>Расширенные настройки: выбор моделей</summary>
           <div className="stack">
-          <p className="muted">Each job uses one of four tiers. You can assign the same model to several tiers. Prices are estimates in dollars per million tokens.</p>
+          <p className="muted">Каждая задача использует одну из четырёх групп. Одну модель можно назначить нескольким группам. Цены указаны в долларах за миллион токенов.</p>
         {TIERS.map((t) => {
             const m = tier(t);
             return (
@@ -271,25 +271,25 @@ function ModelSettings() {
                 <div style={{ paddingBottom: 8 }}>
                   <Badge kind="outline">{t}</Badge>
                 </div>
-                <Field label="Model">
+                <Field label="Модель">
                   <input className="input mono" value={m.model} placeholder={m.provider === 'codex' ? 'Account default' : 'Model ID'} onChange={(e) => setTier(t, { model: e.target.value })} />
                 </Field>
-                <Field label="Provider">
+                <Field label="Провайдер">
                   <select className="select" value={m.provider} onChange={(e) => setTier(t, e.target.value === 'codex' ? CODEX_MODELS[t] : e.target.value === 'openai' ? defaults[t] : { provider: e.target.value, model: e.target.value === 'anthropic' ? 'claude-sonnet-5-5' : '', effort: undefined, base_url: undefined, api_key_env: undefined, price_in: 0, price_out: 0 })}>
                     <option value="openai">OpenAI Responses API</option>
-                    <option value="codex">Codex subscription</option>
+                    <option value="codex">Подписка Codex</option>
                     <option value="anthropic">Anthropic</option>
-                    <option value="openai-compatible">OpenAI-compatible</option>
+                    <option value="openai-compatible">Совместимый с OpenAI</option>
                   </select>
                 </Field>
-                <Field label="Effort">
+                <Field label="Глубина рассуждений">
                   <select className="select" value={m.effort ?? 'medium'} onChange={(e) => setTier(t, { effort: e.target.value })}>
                     {['low', 'medium', 'high', 'xhigh', 'max'].map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </select>
                 </Field>
-                <Field label="$ / M tokens in · out">
+                <Field label="$ / млн токенов: вход · выход">
                   <div className="row">
                     <input className="input num" type="number" step={0.1} disabled={m.provider === 'codex'} value={m.provider === 'codex' ? 0 : m.price_in ?? 0} onChange={(e) => setTier(t, { price_in: Number(e.target.value) })} />
                     <input className="input num" type="number" step={0.1} disabled={m.provider === 'codex'} value={m.provider === 'codex' ? 0 : m.price_out ?? 0} onChange={(e) => setTier(t, { price_out: Number(e.target.value) })} />
@@ -298,10 +298,10 @@ function ModelSettings() {
                 {(m.provider === 'openai-compatible' || m.provider === 'openai' || m.provider === 'anthropic') && (
                   <>
                     <div />
-                    <Field label="Base URL">
+                    <Field label="Адрес API">
                       <input className="input mono" value={m.base_url ?? ''} onChange={(e) => setTier(t, { base_url: e.target.value })} placeholder="https://api.example.com/v1" />
                     </Field>
-                    <Field label="Key variable (advanced)" hint="Leave blank to use the key above. Only the name of an environment variable goes here, never the key.">
+                    <Field label="Переменная ключа (расширенные)" hint="Оставьте пустым для использования ключа выше. Указывайте только имя переменной окружения, не сам ключ.">
                       <input className="input mono" value={m.api_key_env ?? ''} onChange={(e) => setTier(t, { api_key_env: e.target.value })} placeholder={m.provider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY'} />
                     </Field>
                   </>
@@ -310,7 +310,7 @@ function ModelSettings() {
             );
           })}
           <>
-            <div className="section-title">Which model each job uses</div>
+            <div className="section-title">Модели и глубина рассуждений по агентам</div>
             <div className="grid-3">
               {AGENTS.filter((a) => p?.film ? ['planner', 'writer', 'reader', 'reviser', 'judge'].includes(a) : a !== 'editor' || !p?.life).map((a) => (
                 <Field key={a} label={a}>
@@ -331,7 +331,7 @@ function ModelSettings() {
                         setB({ ...b, efforts: efforts as Book['efforts'] });
                       }}
                     >
-                      <option value="">{DEFAULT_AGENT_EFFORT[a] ? `${DEFAULT_AGENT_EFFORT[a]} effort (default)` : 'tier’s effort'}</option>
+                      <option value="">{DEFAULT_AGENT_EFFORT[a] ? `${DEFAULT_AGENT_EFFORT[a]} effort (default)` : 'Настройка группы'}</option>
                       {EFFORTS.map((x) => (
                         <option key={x} value={x}>
                           {x} effort
@@ -342,26 +342,26 @@ function ModelSettings() {
                 </Field>
               ))}
             </div>
-            <p className="muted">Effort is how long a model thinks before it answers, and most of the wait. The judge gives a one-line verdict, so it runs at low; the writer drafts at medium because the scene is already planned on its card.</p>
-            <div className="section-title">Scene writer (optional)</div>
-            <p className="muted">A model just for drafting scenes, instead of the writer’s tier: a fiction-tuned or open-weight model behind an OpenAI-compatible endpoint, say. Leave the model blank to use the tier.</p>
+            <p className="muted">Глубина рассуждений влияет на время и расход ресурсов. Судье обычно достаточно low, а писателю — medium, поскольку план сцены уже готов.</p>
+            <div className="section-title">Отдельная модель писателя (необязательно)</div>
+            <p className="muted">Модель только для написания сцен вместо общей группы писателя. Например, специализированная литературная модель. Оставьте поле пустым для использования группы.</p>
             <div className="grid-3" style={{ alignItems: 'end' }}>
-              <Field label="Model">
+              <Field label="Модель">
                 <input
                   className="input mono"
                   value={b.models.writer?.model ?? ''}
-                  placeholder="Uses the writer’s tier"
+                  placeholder="Использовать группу писателя"
                   onChange={(e) => {
                     const { writer: prev, ...rest } = b.models;
                     setB({ ...b, models: e.target.value ? { ...rest, writer: { provider: 'openai-compatible', price_in: 0, price_out: 0, ...(prev ?? {}), model: e.target.value } } : rest });
                   }}
                 />
               </Field>
-              <Field label="Base URL">
+              <Field label="Адрес API">
                 <input className="input mono" disabled={!b.models.writer} value={b.models.writer?.base_url ?? ''} placeholder="http://localhost:8080/v1" onChange={(e) => b.models.writer && setB({ ...b, models: { ...b.models, writer: { ...b.models.writer, base_url: e.target.value || undefined } } })} />
               </Field>
-              <Field label="Key variable">
-                <input className="input mono" disabled={!b.models.writer} value={b.models.writer?.api_key_env ?? ''} placeholder="None for a local server" onChange={(e) => b.models.writer && setB({ ...b, models: { ...b.models, writer: { ...b.models.writer, api_key_env: e.target.value || undefined } } })} />
+              <Field label="Переменная ключа">
+                <input className="input mono" disabled={!b.models.writer} value={b.models.writer?.api_key_env ?? ''} placeholder="Не требуется для локального сервера" onChange={(e) => b.models.writer && setB({ ...b, models: { ...b.models, writer: { ...b.models.writer, api_key_env: e.target.value || undefined } } })} />
               </Field>
             </div>
           </>
@@ -376,16 +376,16 @@ function ModelSettings() {
       </div>
       <div className="card">
         <div className="card-head">
-          <h3>Cost</h3>
+          <h3>Расход</h3>
           <Badge kind="accent">{money(p!.costs.total_usd)} spent</Badge>
         </div>
         <table className="table" style={{ boxShadow: 'none' }}>
           <thead>
             <tr>
-              <th>Still to do</th>
-              <th>Model</th>
-              <th style={{ textAlign: 'right' }}>Calls</th>
-              <th style={{ textAlign: 'right' }}>Estimate</th>
+              <th>Осталось выполнить</th>
+              <th>Модель</th>
+              <th style={{ textAlign: 'right' }}>Вызовы</th>
+              <th style={{ textAlign: 'right' }}>Оценка</th>
             </tr>
           </thead>
           <tbody>
@@ -399,7 +399,7 @@ function ModelSettings() {
             ))}
             <tr style={{ cursor: 'default' }}>
               <td colSpan={3}>
-                <strong>Total to finish</strong>
+                <strong>Всего до завершения</strong>
               </td>
               <td className="num" style={{ textAlign: 'right' }}>
                 <strong>{money(p!.estimate.total_usd)}</strong>
@@ -430,7 +430,7 @@ function PromptSettings() {
   return (
     <div className="card stack">
       <div className="row">
-        <h3 className="grow">Agent prompts</h3>
+        <h3 className="grow">Промпты агентов</h3>
         <select className="select" style={{ width: 180 }} value={sel} onChange={(e) => setSel(e.target.value)}>
           {prompts.map((x) => (
             <option key={x.name} value={x.name}>
@@ -443,11 +443,11 @@ function PromptSettings() {
       <p className="muted">Plain Markdown. Edits are saved to prompts/{sel}.md in your book and used instead of the built-in prompt. The intent and its hard rules are always added on top.</p>
       <textarea className="textarea prompt-editor" value={text} onChange={(e) => setText(e.target.value)} />
       <div className="btn-row">
-        <Button variant="primary" icon={<Check />} onClick={() => save(() => put(`/prompts/${sel}`, { text }).then(load), 'Prompt saved')}>
+        <Button variant="primary" icon={<Check />} onClick={() => save(() => put(`/prompts/${sel}`, { text }).then(load), 'Промпт сохранён')}>
           Save prompt
         </Button>
         {cur?.overridden && (
-          <Button variant="ghost" icon={<RotateCcw />} onClick={() => save(() => put(`/prompts/${sel}`, { reset: true }).then(load), 'Reset to built-in')}>
+          <Button variant="ghost" icon={<RotateCcw />} onClick={() => save(() => put(`/prompts/${sel}`, { reset: true }).then(load), 'Восстановить встроенный')}>
             Reset to built-in
           </Button>
         )}
@@ -481,13 +481,13 @@ function Appearance() {
   }, [measure]);
   return (
     <div className="card stack lg">
-      <Field label="Theme">
+      <Field label="Тема">
         <Segmented
           value={theme}
           options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
+            { value: 'system', label: 'Системная' },
+            { value: 'light', label: 'Светлая' },
+            { value: 'dark', label: 'Тёмная' },
           ]}
           onChange={apply}
         />
@@ -495,7 +495,7 @@ function Appearance() {
       <Field label={`Prose size · ${size}px`}>
         <input type="range" min={16} max={23} value={size} onChange={(e) => setSize(Number(e.target.value))} />
       </Field>
-      <Field label={`Line length · ${measure} characters`} hint="50–75 characters reads best.">
+      <Field label={`Line length · ${measure} characters`} hint="Оптимально 50–75 символов.">
         <input type="range" min={50} max={80} value={measure} onChange={(e) => setMeasure(Number(e.target.value))} />
       </Field>
       <div className="prose-readonly" style={{ maxWidth: `${measure}ch` }}>
@@ -517,19 +517,19 @@ function LifeSettingsCard() {
   return (
     <div className="card stack">
       <div className="card-head">
-        <h3>Life story</h3>
+        <h3>История жизни</h3>
       </div>
       <div className="grid-2">
-        <Field label="Year of birth" hint="For ages on the timeline.">
+        <Field label="Год рождения" hint="Для расчёта возраста в хронологии.">
           <input className="input" value={l.born} placeholder="1948" onChange={(e) => setL({ ...l, born: e.target.value.trim() })} />
         </Field>
-        <Field label="Who it is for">
+        <Field label="Для кого книга">
           <select className="select" value={l.audience} onChange={(e) => setL({ ...l, audience: e.target.value as typeof l.audience })}>
-            <option value="family">Family and friends</option>
-            <option value="public">Publishing it</option>
+            <option value="family">Семья и друзья</option>
+            <option value="public">Для публикации</option>
           </select>
         </Field>
-        <Field label="Interview sessions">
+        <Field label="Сеансы интервью">
           <select className="select" value={l.session_minutes} onChange={(e) => setL({ ...l, session_minutes: Number(e.target.value) })}>
             {[15, 20, 30, 45, 60].map((m) => (
               <option key={m} value={m}>
@@ -538,10 +538,10 @@ function LifeSettingsCard() {
             ))}
           </select>
         </Field>
-        <Field label="Follow-up questions">
+        <Field label="Уточняющие вопросы">
           <select className="select" value={l.push} onChange={(e) => setL({ ...l, push: e.target.value as typeof l.push })}>
-            <option value="gentle">Gentle</option>
-            <option value="thorough">Thorough</option>
+            <option value="gentle">Мягкие</option>
+            <option value="thorough">Подробные</option>
           </select>
         </Field>
       </div>
