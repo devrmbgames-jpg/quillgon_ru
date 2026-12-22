@@ -20,20 +20,20 @@ export function ScriptExports() {
         return;
       }
       const { file } = await get<{ file: string }>('/export?format=' + format);
-      toast({ kind: 'success', message: 'Screenplay exported', detail: file,
-        action: window.quillgon.reveal ? { label: 'Show file', run: () => window.quillgon?.reveal?.(file) } : undefined });
+      toast({ kind: 'success', message: 'Сценарий экспортирован', detail: file,
+        action: window.quillgon.reveal ? { label: 'Показать файл', run: () => window.quillgon?.reveal?.(file) } : undefined });
     } finally {
       setSaving(false);
     }
   };
   return (
     <div className="film-exports">
-      <select className="select" aria-label="Export format" value={format} onChange={(e) => setFormat(e.target.value as Format)}>
+      <select className="select" aria-label="Формат экспорта" value={format} onChange={(e) => setFormat(e.target.value as Format)}>
         <option value="pdf">PDF</option>
         <option value="fdx">Final Draft (.fdx)</option>
         <option value="fountain">Fountain</option>
       </select>
-      <Button disabled={saving} icon={<Download />} onClick={() => save().catch(fail('Could not export script'))}>Export</Button>
+      <Button disabled={saving} icon={<Download />} onClick={() => save().catch(fail('Не удалось экспортировать сценарий'))}>Экспорт</Button>
     </div>
   );
 }
@@ -42,12 +42,12 @@ export function ScriptExports() {
 export function ScriptSheet({ lines, number, edit }: { lines: ScriptLine[]; number: number; edit?: (id: string) => void }) {
   return (
     <div className="film-sheet">
-      <article aria-label={'Script page ' + number} className="film-paper">
+      <article aria-label={'Страница сценария ' + number} className="film-paper">
         {number > 1 && <span className="film-pagenum">{number}.</span>}
         {lines.map(({ text, kind, scene, col, row }) => {
           const style = { left: (108 + 7.2 * col) / 612 * 100 + '%', top: (72 + 12 * row) / 792 * 100 + '%' };
           return edit && kind === 'heading'
-            ? <button key={row} style={style} className="film-line" title="Edit this scene" onClick={() => edit(scene)}>{text}</button>
+            ? <button key={row} style={style} className="film-line" title="Редактировать эту сцену" onClick={() => edit(scene)}>{text}</button>
             : <span key={row} style={style} className="film-line" data-kind={kind}>{text}</span>;
         })}
       </article>
@@ -73,7 +73,7 @@ export function FilmPages({ start }: { start: number }) {
     }, (e) => {
       if (active) {
         setError(true);
-        fail('Could not load pages')(e);
+        fail('Не удалось загрузить страницы')(e);
       }
     });
     return () => { active = false; };
@@ -93,23 +93,23 @@ export function FilmPages({ start }: { start: number }) {
     return () => window.removeEventListener('keydown', key);
   }, [number, count]);
   if (!film.pages) return (
-    <Empty icon={<FileText />} title="Your first page" actions={<Button variant="primary" onClick={() => go(p.scenes.length ? 'build' : 'dashboard')}>{p.scenes.length ? 'Open scene plan' : 'Open film desk'}</Button>}>
+    <Empty icon={<FileText />} title="Первая страница" actions={<Button variant="primary" onClick={() => go(p.scenes.length ? 'build' : 'dashboard')}>{p.scenes.length ? 'Open scene plan' : 'Open film desk'}</Button>}>
       Draft a scene or import a script. The pages here follow the same layout as your PDF.
     </Empty>
   );
-  if (error) return <Button onClick={() => setRetry((n) => n + 1)}>Reload script</Button>;
-  if (!layout || !count) return <Working fallback="Laying out your script…" />;
+  if (error) return <Button onClick={() => setRetry((n) => n + 1)}>Перезагрузить сценарий</Button>;
+  if (!layout || !count) return <Working fallback="Вёрстка сценария…" />;
   const lines = layout.pages[number - 1];
   const ids = [...new Set(lines.map((line) => line.scene))];
   return (
     <div className={cx('film-proof', wide && 'film-wide')}>
       <div className="film-toolbar">
         <div className="row">
-          <Button size="sm" iconOnly icon={<ChevronLeft />} tip="Previous page" disabled={number <= 1} onClick={() => turn(number - 1)} />
-          <select className="select" aria-label="Script page" value={number} onChange={(e) => turn(+e.target.value)}>
-            {layout.pages.map((_, i) => <option value={i + 1} key={i}>Page {i + 1} of {count}</option>)}
+          <Button size="sm" iconOnly icon={<ChevronLeft />} tip="Предыдущая страница" disabled={number <= 1} onClick={() => turn(number - 1)} />
+          <select className="select" aria-label="Страница сценария" value={number} onChange={(e) => turn(+e.target.value)}>
+            {layout.pages.map((_, i) => <option value={i + 1} key={i}>Страница {i + 1} of {count}</option>)}
           </select>
-          <Button size="sm" iconOnly icon={<ChevronRight />} tip="Next page" disabled={number === count} onClick={() => turn(number + 1)} />
+          <Button size="sm" iconOnly icon={<ChevronRight />} tip="Следующая страница" disabled={number === count} onClick={() => turn(number + 1)} />
           <Button size="sm" variant="ghost" iconOnly icon={wide ? <Minimize2 /> : <Maximize2 />} tip={wide ? 'Fit page' : 'Fit width'} onClick={() => setWide(!wide)} />
         </div>
         <ScriptExports />
@@ -119,7 +119,7 @@ export function FilmPages({ start }: { start: number }) {
       </div>
       <div className="film-toolbar film-foot">
         <span>{count} of {film.target} pages · {film.missing ? film.missing + ' scenes to write' : 'Title page excluded'}</span>
-        <div className="row">{ids.map((id) => <Button size="sm" key={id} onClick={() => go('scene', id)}>Edit scene {p.scenes.findIndex((s) => s.id === id) + 1}</Button>)}</div>
+        <div className="row">{ids.map((id) => <Button size="sm" key={id} onClick={() => go('scene', id)}>Редактировать сцену {p.scenes.findIndex((s) => s.id === id) + 1}</Button>)}</div>
       </div>
     </div>
   );

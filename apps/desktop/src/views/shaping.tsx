@@ -22,27 +22,27 @@ interface Proposal {
 }
 
 const SHAPES: { value: string; label: string; desc: string }[] = [
-  { value: 'chronological', label: 'Chronological', desc: 'In the order it was lived' },
-  { value: 'thematic', label: 'Thematic', desc: 'A chapter per subject: work, family, faith' },
-  { value: 'braided', label: 'Braided', desc: 'Then and now, alternating' },
-  { value: 'frame', label: 'Frame', desc: 'Open on a later moment, then go back' },
-  { value: 'vignettes', label: 'Vignettes', desc: 'Short pieces, ordered for effect' },
-  { value: 'one-season', label: 'One season', desc: 'One period or change; the rest as memory' },
+  { value: 'chronological', label: 'Хронологическая', desc: 'В порядке событий жизни' },
+  { value: 'thematic', label: 'Тематическая', desc: 'A chapter per subject: work, family, faith' },
+  { value: 'braided', label: 'Переплетённая', desc: 'Чередование прошлого и настоящего' },
+  { value: 'frame', label: 'Обрамление', desc: 'Начать с позднего события, затем вернуться назад' },
+  { value: 'vignettes', label: 'Зарисовки', desc: 'Короткие фрагменты, выстроенные ради эффекта' },
+  { value: 'one-season', label: 'Один период', desc: 'Один период или перемена; остальное — воспоминания' },
 ];
 
 const PENS = [
-  { value: 'interviewer', label: 'Interviewer', desc: 'You write every word. The ghostwriter asks, files and checks.' },
-  { value: 'co-writer', label: 'Co-writer', desc: 'You write, and hand it chapters to draft when you want.' },
-  { value: 'ghostwriter', label: 'Ghostwriter', desc: 'It drafts each chapter from your memories; you answer, react and approve.' },
+  { value: 'interviewer', label: 'Интервьюер', desc: 'Вы пишете сами. Помощник задаёт вопросы, сохраняет и проверяет.' },
+  { value: 'co-writer', label: 'Соавтор', desc: 'Вы пишете и поручаете помощнику черновики глав по желанию.' },
+  { value: 'ghostwriter', label: 'Литературный помощник', desc: 'Помощник пишет главы по воспоминаниям; вы отвечаете, комментируете и утверждаете.' },
 ] as const;
 
 const COLUMNS: { stage: Stage; label: string }[] = [
-  { stage: 'gathering', label: 'Gathering' },
-  { stage: 'ready', label: 'Ready' },
-  { stage: 'draft', label: 'Draft' },
-  { stage: 'notes', label: 'Your notes' },
-  { stage: 'revising', label: 'Revising' },
-  { stage: 'approved', label: 'Approved' },
+  { stage: 'gathering', label: 'Сбор материала' },
+  { stage: 'ready', label: 'Готово' },
+  { stage: 'draft', label: 'Черновик' },
+  { stage: 'notes', label: 'Ваши заметки' },
+  { stage: 'revising', label: 'Редактура' },
+  { stage: 'approved', label: 'Утверждено' },
 ];
 
 /** Shaping the book: what it is about, who holds the pen, the shape, and every chapter on its own cycle. */
@@ -52,7 +52,7 @@ export function Shaping() {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [about, setAbout] = useState(p?.intent.premise ?? '');
   const [localBusy, setBusy] = useState<string | null>(null);
-  const load = useCallback(() => get<{ chapters: ChapterRow[]; proposal: Proposal | null }>('/life/chapters').then((r) => (setRows(r.chapters), setProposal(r.proposal)), fail('Could not load the chapters')), [fail]);
+  const load = useCallback(() => get<{ chapters: ChapterRow[]; proposal: Proposal | null }>('/life/chapters').then((r) => (setRows(r.chapters), setProposal(r.proposal)), fail('Не удалось загрузить главы')), [fail]);
   // Proposing carries on if you leave; coming back shows it, and the proposal when it lands.
   const proposing = useResumable('/life/shape/propose', undefined, (j) => j.result && setProposal(j.result as Proposal));
   const busy = localBusy ?? (proposing ? 'propose' : null);
@@ -64,8 +64,8 @@ export function Shaping() {
   const stories = p.life.stories;
   const title = (id: string) => stories.find((s) => s.id === id)?.title ?? id;
   const unplaced = stories.filter((s) => s.status !== 'cut' && !rows?.some((c) => c.stories.includes(s.id)));
-  const saveLife = (patch: Partial<typeof life>) => put('/life/settings', { life: patch }).then(refresh, fail('Not saved'));
-  const run = async (key: string, fn: () => Promise<unknown>, problem = 'Could not update the chapter') => {
+  const saveLife = (patch: Partial<typeof life>) => put('/life/settings', { life: patch }).then(refresh, fail('Не сохранено'));
+  const run = async (key: string, fn: () => Обещание<unknown>, problem = 'Не удалось обновить главу') => {
     setBusy(key);
     try {
       await fn();
@@ -84,21 +84,21 @@ export function Shaping() {
       <div className="page-inner wide">
         <div className="page-head">
           <div>
-            <span className="eyebrow">FROM MEMORIES TO A BOOK</span>
-            <h1>Shaping the book</h1>
-            <p className="sub">Decide what the book is about and how it is told. Each chapter then moves through its own cycle: gathered, drafted, your notes, revised, signed off.</p>
+            <span className="eyebrow">ОТ ВОСПОМИНАНИЙ К КНИГЕ</span>
+            <h1>Структура книги</h1>
+            <p className="sub">Определите, о чём книга и как она рассказана. Каждая глава проходит сбор материала, написание, замечания, правку и утверждение.</p>
           </div>
         </div>
 
         <div className="shaping-grid">
           <div className="card stack">
             <div className="card-head">
-              <h3 className="grow">What it is really about</h3>
+              <h3 className="grow">О чём книга на самом деле</h3>
             </div>
-            <p className="muted small">Not what happened, but what you came to understand. It decides what goes in and what stays out.</p>
-            <textarea className="textarea" rows={3} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="How a girl from a two-up two-down learned she was allowed to want things." aria-label="What the book is about" />
+            <p className="muted small">Не просто что произошло, а что вы поняли. Это определяет, что войдёт в книгу.</p>
+            <textarea className="textarea" rows={3} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="Как девушка из скромного дома поняла, что имеет право мечтать." aria-label="О чём книга" />
             <div>
-              <Button size="sm" icon={<Check />} disabled={about === premise} onClick={() => put('/intent', { intent: { premise: about } }).then(() => (refresh(), toast({ kind: 'success', message: 'Saved' })), fail('Not saved'))}>
+              <Button size="sm" icon={<Check />} disabled={about === premise} onClick={() => put('/intent', { intent: { premise: about } }).then(() => (refresh(), toast({ kind: 'success', message: 'Сохранено' })), fail('Не сохранено'))}>
                 Save
               </Button>
             </div>
@@ -106,9 +106,9 @@ export function Shaping() {
           <div className="card stack">
             <div className="card-head">
               <PenLine size={16} />
-              <h3 className="grow">Who holds the pen?</h3>
+              <h3 className="grow">Кто пишет?</h3>
             </div>
-            <div className="pens" role="radiogroup" aria-label="Who holds the pen">
+            <div className="pens" role="radiogroup" aria-label="Кто пишет">
               {PENS.map((x) => (
                 <button key={x.value} type="button" role="radio" aria-checked={life.pen === x.value} className="kind" onClick={() => saveLife({ pen: x.value })}>
                   <span className="kind-name">{x.label}</span>
@@ -116,14 +116,14 @@ export function Shaping() {
                 </button>
               ))}
             </div>
-            <Field label="Follow-up questions">
-              <Segmented value={life.push} options={[{ value: 'gentle', label: 'Gentle' }, { value: 'thorough', label: 'Thorough' }]} onChange={(push) => saveLife({ push })} />
+            <Field label="Уточняющие вопросы">
+              <Segmented value={life.push} options={[{ value: 'gentle', label: 'Мягкие' }, { value: 'thorough', label: 'Подробные' }]} onChange={(push) => saveLife({ push })} />
             </Field>
           </div>
         </div>
 
-        <h3 className="section-title">The shape</h3>
-        <div className="shapes" role="radiogroup" aria-label="Shape">
+        <h3 className="section-title">Структура</h3>
+        <div className="shapes" role="radiogroup" aria-label="Структура">
           {SHAPES.map((x) => (
             <button key={x.value} type="button" role="radio" aria-checked={(life.shape ?? 'chronological') === x.value} className="kind" onClick={() => saveLife({ shape: x.value as typeof life.shape })}>
               <span className="kind-name">{x.label}</span>
@@ -132,20 +132,20 @@ export function Shaping() {
           ))}
         </div>
         <div className="row" style={{ marginTop: 12 }}>
-          <Button icon={<Sparkles />} disabled={!stories.length || !!busy} onClick={() => run('propose', () => job<Proposal>('/life/shape/propose', { shape: life.shape }, 'Proposing chapters').then(setProposal), 'Could not work out the chapters')}>
+          <Button icon={<Sparkles />} disabled={!stories.length || !!busy} onClick={() => run('propose', () => job<Proposal>('/life/shape/propose', { shape: life.shape }, 'Предложение глав').then(setProposal), 'Не удалось спланировать главы')}>
             {rows?.length ? 'Propose chapters again' : 'Propose chapters'}
           </Button>
-          {!stories.length && <span className="muted small">Chapters come from stories. Start with a session.</span>}
+          {!stories.length && <span className="muted small">Главы создаются из рассказов. Начните с интервью.</span>}
         </div>
-        {busy === 'propose' && <Working job={proposing} fallback="Reading your stories" />}
+        {busy === 'propose' && <Working job={proposing} fallback="Чтение ваших рассказов" />}
         {proposal && (
           <div className="card stack proposal" style={{ marginTop: 12 }}>
             <div className="card-head">
-              <h3 className="grow">Proposed: {SHAPES.find((s) => s.value === proposal.shape)?.label ?? proposal.shape}</h3>
-              <Button size="sm" variant="ghost" icon={<X />} onClick={() => post('/life/shape/discard').then(() => setProposal(null), fail('Could not discard the proposal'))}>
+              <h3 className="grow">Предложено: {SHAPES.find((s) => s.value === proposal.shape)?.label ?? proposal.shape}</h3>
+              <Button size="sm" variant="ghost" icon={<X />} onClick={() => post('/life/shape/discard').then(() => setProposal(null), fail('Не удалось отклонить предложение'))}>
                 Discard
               </Button>
-              <Button size="sm" variant="primary" icon={<Check />} onClick={() => run('accept', () => post('/life/shape/accept').then(refresh), 'Could not use these chapters')}>
+              <Button size="sm" variant="primary" icon={<Check />} onClick={() => run('accept', () => post('/life/shape/accept').then(refresh), 'Не удалось использовать эти главы')}>
                 Use these chapters
               </Button>
             </div>
@@ -155,7 +155,7 @@ export function Shaping() {
                 <li key={c.id}>
                   <strong>{c.title}</strong>
                   {c.summary && <span className="muted"> · {c.summary}</span>}
-                  <div className="faint small">{c.stories.map(title).join(' · ') || 'No stories yet'}</div>
+                  <div className="faint small">{c.stories.map(title).join(' · ') || 'Рассказов пока нет'}</div>
                 </li>
               ))}
             </ol>
@@ -174,13 +174,13 @@ export function Shaping() {
           {waitingOnYou > 0 && <Badge kind="warning">{plural(waitingOnYou, 'chapter')} waiting on you</Badge>}
         </div>
         {!rows ? (
-          <Working fallback="Loading chapters" />
+          <Working fallback="Загрузка глав" />
         ) : rows.length === 0 ? (
-          <p className="muted">No chapters yet. Propose some from your stories, or add them in the manuscript.</p>
+          <p className="muted">Глав пока нет. Предложите их на основе рассказов или добавьте в рукописи.</p>
         ) : (
-          <div className="track" role="table" aria-label="Chapters and their stages">
+          <div className="track" role="table" aria-label="Главы и этапы работы">
             <div className="trow head" role="row">
-              <div role="columnheader">Chapter</div>
+              <div role="columnheader">Глава</div>
               {COLUMNS.map((c) => (
                 <div key={c.stage} role="columnheader">
                   {c.label}
@@ -215,7 +215,7 @@ export function Shaping() {
 
         {unplaced.length > 0 && rows && rows.length > 0 && (
           <>
-            <h3 className="section-title">Stories not in a chapter</h3>
+            <h3 className="section-title">Рассказы вне глав</h3>
             <ul className="question-list">
               {unplaced.map((s) => (
                 <li key={s.id}>
@@ -223,8 +223,8 @@ export function Shaping() {
                     <div className="serif">{s.title}</div>
                     <div className="faint small">{[s.when, s.summary].filter(Boolean).join(' · ')}</div>
                   </div>
-                  <select className="select" aria-label={`Chapter for ${s.title}`} value="" onChange={(e) => post(`/life/stories/${s.id}/assign`, { chapter: e.target.value }).then(() => (load(), refresh()), fail('Could not move the story'))}>
-                    <option value="">Put in a chapter…</option>
+                  <select className="select" aria-label={`Chapter for ${s.title}`} value="" onChange={(e) => post(`/life/stories/${s.id}/assign`, { chapter: e.target.value }).then(() => (load(), refresh()), fail('Не удалось переместить рассказ'))}>
+                    <option value="">Поместить в главу…</option>
                     {rows.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.title || c.id}
@@ -241,13 +241,13 @@ export function Shaping() {
   );
 }
 
-function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row: ChapterRow; pen: string; busy: boolean; onRun: (fn: () => Promise<unknown>) => void; reload: () => void; go: (v: any, id?: string) => void; job: <T>(path: string, body?: unknown, label?: string) => Promise<T>; refresh: () => Promise<void> }) {
-  const draft = () => onRun(() => job(`/life/chapters/${row.id}/draft`, {}, 'Drafting the chapter').then(refresh));
+function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row: ChapterRow; pen: string; busy: boolean; onRun: (fn: () => Обещание<unknown>) => void; reload: () => void; go: (v: any, id?: string) => void; job: <T>(path: string, body?: unknown, label?: string) => Обещание<T>; refresh: () => Обещание<void> }) {
+  const draft = () => onRun(() => job(`/life/chapters/${row.id}/draft`, {}, 'Написание главы').then(refresh));
   const open = () => row.scenes[0] && go('scene', row.scenes[0]);
   const canDraft = pen !== 'interviewer' && row.stories.length > 0;
   // A draft started before you left still shows as working, and the row moves on when it is done.
   const drafting = useResumable(`/life/chapters/${row.id}/draft`, { id: row.id }, () => (refresh(), reload()));
-  if (busy || drafting) return <span className="tok gw">Working…</span>;
+  if (busy || drafting) return <span className="tok gw">Выполнение…</span>;
   switch (row.stage) {
     case 'gathering':
       return (
@@ -268,7 +268,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
     case 'ready':
       return (
         <span className="tok gw">
-          <b>Ready to draft</b>
+          <b>Готово к написанию</b>
           {canDraft ? (
             <button className="link small" onClick={draft}>
               <FilePenLine size={11} /> Draft it
@@ -283,7 +283,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
     case 'draft':
       return (
         <span className="tok gw">
-          <b>Drafting</b>
+          <b>Написание</b>
           <button className="link small" onClick={open}>
             Open
           </button>
@@ -292,7 +292,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
     case 'revising':
       return (
         <span className="tok you">
-          <b>Changes to review</b>
+          <b>Правки для проверки</b>
           <button className="link small" onClick={() => go('revision', row.id)}>
             Review
           </button>
@@ -301,7 +301,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
     case 'notes':
       return (
         <span className="tok you">
-          <b>{row.open_notes ? plural(row.open_notes, 'question') : 'Read it'}</b>
+          <b>{row.open_notes ? plural(row.open_notes, 'question') : 'Прочитать'}</b>
           <span className="tok-actions">
             <button className="link small" onClick={open}>
               Open draft
@@ -315,7 +315,7 @@ function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row
     case 'approved':
       return (
         <span className="tok ok">
-          <b>Signed off</b>
+          <b>Утверждено</b>
           <button className="link small" onClick={() => onRun(() => post(`/life/chapters/${row.id}/reopen`).then(refresh))}>
             <LockOpen size={11} /> Reopen
           </button>

@@ -6,10 +6,10 @@ import type { Notebook } from '../lib/types';
 import { Button, ListEditor } from '../components/ui';
 
 const SECTIONS: { key: keyof Notebook; title: string; hint: string; placeholder: string }[] = [
-  { key: 'voice', title: 'How you talk', hint: 'Learned from your sessions and your edits. Every draft follows it.', placeholder: 'Add how you talk' },
-  { key: 'off_limits', title: 'Off limits', hint: 'The ghostwriter never raises these, in questions or in the book.', placeholder: 'Add a topic' },
-  { key: 'promises', title: 'Promised to come back to', hint: 'Added to the plan for future sessions.', placeholder: 'Add a promise' },
-  { key: 'decisions', title: 'Settled', hint: 'Arguments you have had with the ghostwriter, and won. It will not reopen them.', placeholder: 'Add a decision' },
+  { key: 'voice', title: 'Как вы говорите', hint: 'Извлечено из интервью и правок. Учитывается в каждом черновике.', placeholder: 'Добавить речевую особенность' },
+  { key: 'off_limits', title: 'Запретные темы', hint: 'Помощник никогда не затрагивает эти темы в вопросах и книге.', placeholder: 'Добавить тему' },
+  { key: 'promises', title: 'Обещано вернуться к', hint: 'Добавлено в план будущих интервью.', placeholder: 'Добавить обещание' },
+  { key: 'decisions', title: 'Решено', hint: 'Решения, на которых вы настояли. Помощник не будет пересматривать их.', placeholder: 'Добавить решение' },
 ];
 
 /**
@@ -30,16 +30,16 @@ export function NotebookView() {
   const dirty = JSON.stringify(nb) !== JSON.stringify(saved);
   const save = () =>
     put('/notebook', { notebook: { ...nb, ...Object.fromEntries(SECTIONS.map((s) => [s.key, nb[s.key].map((x) => x.trim()).filter(Boolean)])) } }).then(
-      () => (refresh(), toast({ kind: 'success', message: 'Notebook saved' })),
-      fail('Not saved'),
+      () => (refresh(), toast({ kind: 'success', message: 'Заметки сохранены' })),
+      fail('Не сохранено'),
     );
   return (
     <div className="page">
       <div className="page-inner">
         <div className="page-head">
           <div>
-            <h1>Ghostwriter’s notebook</h1>
-            <p className="sub">What your ghostwriter has learned about you and your book. Nothing about you is kept out of sight: edit anything here and it follows what you write.</p>
+            <h1>Заметки литературного помощника</h1>
+            <p className="sub">Что помощник узнал о вас и книге. Ничего не скрыто: любые изменения здесь будут учтены в тексте.</p>
           </div>
           <div className="actions">
             <Button variant="primary" icon={<Check />} disabled={!dirty} onClick={save}>
@@ -56,8 +56,8 @@ export function NotebookView() {
             </div>
           ))}
           <div className="card stack">
-            <h3>To ask someone else</h3>
-            <p className="muted small">Questions only another person can answer. Their answers are kept as their version, never merged into yours.</p>
+            <h3>Спросить другого человека</h3>
+            <p className="muted small">Вопросы, на которые может ответить только другой человек. Его ответы хранятся отдельно от вашей версии.</p>
             {others.length ? (
               <ul className="question-list">
                 {others.map((q) => (
@@ -69,7 +69,7 @@ export function NotebookView() {
                 ))}
               </ul>
             ) : (
-              <p className="faint small">None yet.</p>
+              <p className="faint small">Пока ничего.</p>
             )}
           </div>
         </div>

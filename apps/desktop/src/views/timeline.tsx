@@ -41,8 +41,8 @@ export function TimelineView() {
     return { id: c.id, title: c.title, from: ys.length ? Math.min(...ys) : null, to: ys.length ? Math.max(...ys) : null };
   });
   const askAbout = (gap: string) => {
-    const questions = [...life.questions, { id: `q-years-${gap.replace(/\D+/g, '-')}`, text: `What was happening in your life between ${gap.replace(' to ', ' and ')}?`, why: 'Nothing is on the timeline for these years yet.', technique: 'Gap in the years', about: `period:${gap}`, ask: '', priority: 1, status: 'queued' as const, asked_in: null }];
-    put('/questions', { questions }).then(() => (refresh(), toast({ kind: 'success', message: 'Added to your next session' })), fail('Not saved'));
+    const questions = [...life.questions, { id: `q-years-${gap.replace(/\D+/g, '-')}`, text: `What was happening in your life between ${gap.replace(' to ', ' and ')}?`, why: 'На хронологии пока нет событий за эти годы.', technique: 'Пробел в хронологии', about: `period:${gap}`, ask: '', priority: 1, status: 'queued' as const, asked_in: null }];
+    put('/questions', { questions }).then(() => (refresh(), toast({ kind: 'success', message: 'Добавлено в следующее интервью' })), fail('Не сохранено'));
   };
   const event = selected ? p.timeline.events.find((e) => e.id === selected) : null;
 
@@ -51,9 +51,9 @@ export function TimelineView() {
       <div className="page-inner wide">
         <div className="page-head">
           <div>
-            <h1>Timeline</h1>
+            <h1>Хронология</h1>
             <p className="sub">
-              {born ? `${born} to today` : 'Add a year of birth in Settings → Book to see ages'} · {plural(items.length, 'event')} · {plural(p.characters.length - 1, 'person', 'people')}
+              {born ? `${born} to today` : 'Добавьте год рождения в настройках книги, чтобы видеть возраст'} · {plural(items.length, 'event')} · {plural(p.characters.length - 1, 'person', 'people')}
             </p>
           </div>
           <div className="actions">
@@ -64,7 +64,7 @@ export function TimelineView() {
         </div>
 
         <div className="card timeline-card">
-          <svg viewBox={`0 0 ${W} 230`} width="100%" role="img" aria-label="Life timeline">
+          <svg viewBox={`0 0 ${W} 230`} width="100%" role="img" aria-label="Хронология жизни">
             {gaps.map((g) => {
               const [a, b] = g.split(' to ').map(Number);
               return (
@@ -125,7 +125,7 @@ export function TimelineView() {
           <div className="gap-row">
             {gaps.map((g) => (
               <span key={g} className="row">
-                <Badge kind="warning">Gap</Badge>
+                <Badge kind="warning">Пробел</Badge>
                 <span className="muted small">{g}</span>
                 <Button size="sm" icon={<Mic />} onClick={() => askAbout(g)}>
                   Ask me about these years
@@ -150,7 +150,7 @@ export function TimelineView() {
                 </span>
               </button>
             ))}
-            {!items.length && <p className="muted">Nothing dated yet. Dates are filed from your sessions as you mention them, or add one here.</p>}
+            {!items.length && <p className="muted">Датированных событий пока нет. Даты сохраняются из интервью; можно добавить вручную.</p>}
           </div>
           {(event || adding) && <EventEditor key={event?.id ?? 'new'} event={event ?? null} onDone={() => (setAdding(false), setSelected(null), refresh())} />}
         </div>
@@ -167,47 +167,47 @@ function EventEditor({ event, onDone }: { event: Event | null; onDone: () => voi
     try {
       if (event) {
         const r = await put<{ affected: string[] }>(`/timeline/events/${event.id}`, { event: e });
-        toast({ kind: 'success', message: 'Saved', detail: r.affected.length ? `${plural(r.affected.length, 'scene')} told from this has a note to check the new date.` : undefined });
+        toast({ kind: 'success', message: 'Сохранено', detail: r.affected.length ? `${plural(r.affected.length, 'scene')} told from this has a note to check the new date.` : undefined });
       } else await post('/timeline/events', { event: e });
       onDone();
     } catch (err) {
-      fail('Not saved')(err);
+      fail('Не сохранено')(err);
     }
   };
   return (
     <div className="card stack">
       <div className="card-head">
         <h3 className="grow">{event ? 'Edit' : 'Add a date'}</h3>
-        {event && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} tip="Remove" onClick={() => del(`/timeline/events/${event.id}`).then(onDone, fail('Not removed'))} />}
+        {event && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} tip="Удалить" onClick={() => del(`/timeline/events/${event.id}`).then(onDone, fail('Не удалено'))} />}
       </div>
-      <Field label="What happened">
+      <Field label="Что произошло">
         <input className="input" value={e.description ?? ''} onChange={(x) => setE({ ...e, description: x.target.value })} />
       </Field>
       <div className="grid-2">
-        <Field label="When" hint="1962, 1962-07, or about 1960">
+        <Field label="Когда" hint="1962, 1962-07 или около 1960">
           <input className="input" value={e.when ?? ''} onChange={(x) => setE({ ...e, when: x.target.value })} />
         </Field>
-        <Field label="How sure of the date">
+        <Field label="Точность даты">
           <select className="select" value={e.precision ?? 'year'} onChange={(x) => setE({ ...e, precision: x.target.value as Event['precision'] })}>
-            <option value="day">The exact day</option>
-            <option value="month">The month</option>
-            <option value="year">The year</option>
-            <option value="decade">The decade</option>
-            <option value="about">Roughly</option>
+            <option value="day">Точный день</option>
+            <option value="month">Месяц</option>
+            <option value="year">Год</option>
+            <option value="decade">Десятилетие</option>
+            <option value="about">Приблизительно</option>
           </select>
         </Field>
-        <Field label="Where it comes from">
+        <Field label="Источник">
           <select className="select" value={e.source ?? 'memory'} onChange={(x) => setE({ ...e, source: x.target.value as Event['source'] })}>
-            <option value="memory">Memory</option>
-            <option value="letter">A letter</option>
-            <option value="photo">A photo</option>
-            <option value="record">A record or document</option>
-            <option value="someone-else">Someone else</option>
+            <option value="memory">Воспоминание</option>
+            <option value="letter">Письмо</option>
+            <option value="photo">Фотография</option>
+            <option value="record">Запись или документ</option>
+            <option value="someone-else">Другой человек</option>
           </select>
         </Field>
-        <Field label="Key moment">
+        <Field label="Ключевой момент">
           <select className="select" value={e.key ?? ''} onChange={(x) => setE({ ...e, key: (x.target.value || undefined) as Event['key'] })}>
-            <option value="">No</option>
+            <option value="">Нет</option>
             {Object.entries(KEY_LABEL).map(([k, v]) => (
               <option key={k} value={k}>
                 A {v}
@@ -217,7 +217,7 @@ function EventEditor({ event, onDone }: { event: Event | null; onDone: () => voi
         </Field>
       </div>
       {people.length > 0 && (
-        <Field label="Who was there">
+        <Field label="Кто присутствовал">
           <div className="row wrap">
             {people.map((c) => {
               const on = (e.people ?? []).includes(c.id);

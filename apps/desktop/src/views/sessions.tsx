@@ -27,24 +27,24 @@ export function Sessions({ id }: { id?: string }) {
       <div className="page-inner">
         <div className="page-head">
           <div>
-            <h1>Sessions</h1>
+            <h1>Сеансы</h1>
             <p className="sub">Your ghostwriter interviews you, a few questions at a time, and files what you say under the stories it belongs to. Talk or type; stop whenever you like.</p>
           </div>
         </div>
         <div className="sessions-grid">
           <div className="stack lg">
-            <StartCard onStarted={(s) => go('sessions', s.id)} start={(body) => job<Session>('/sessions/start', body, 'Planning the session')} />
+            <StartCard onStarted={(s) => go('sessions', s.id)} start={(body) => job<Session>('/sessions/start', body, 'Планирование интервью')} />
             <QuestionQueue questions={life.questions} />
           </div>
           <div className="stack">
-            <h3 className="section-title">Sessions so far</h3>
+            <h3 className="section-title">Прошедшие сеансы</h3>
             {life.sessions.length ? (
               <div className="list">
                 {life.sessions.map((s) => (
                   <button key={s.id} className="list-item" onClick={() => go('sessions', s.id)}>
                     <Clock size={15} className="faint" />
                     <span className="grow">
-                      <div className="primary-text serif">{s.title || 'Session'}</div>
+                      <div className="primary-text serif">{s.title || 'Сеанс'}</div>
                       <div className="secondary-text">{s.summary || `${s.turns} questions and answers`}</div>
                     </span>
                     <span className="end faint">{new Date(s.started).toLocaleDateString()}</span>
@@ -52,7 +52,7 @@ export function Sessions({ id }: { id?: string }) {
                 ))}
               </div>
             ) : (
-              <p className="muted">None yet. The first session starts with the shape of the life: its chapters, and who the book is for.</p>
+              <p className="muted">Сеансов пока нет. Первое интервью начинается со структуры жизни, её этапов и назначения книги.</p>
             )}
           </div>
         </div>
@@ -61,7 +61,7 @@ export function Sessions({ id }: { id?: string }) {
   );
 }
 
-function StartCard({ start, onStarted }: { start: (body: unknown) => Promise<Session>; onStarted: (s: Session) => void }) {
+function StartCard({ start, onStarted }: { start: (body: unknown) => Обещание<Session>; onStarted: (s: Session) => void }) {
   const { project: p } = useApp();
   const [minutes, setMinutes] = useState(p!.book.life.session_minutes);
   const [who, setWho] = useState<'narrator' | 'other'>('narrator');
@@ -75,11 +75,11 @@ function StartCard({ start, onStarted }: { start: (body: unknown) => Promise<Ses
     <div className="card stack">
       <div className="card-head">
         <Mic size={16} />
-        <h3 className="grow">Start a session</h3>
+        <h3 className="grow">Начать интервью</h3>
         <span className="faint">{p!.dictation.ready ? (p!.dictation.local ? 'Voice stays on this computer' : 'Voice turned into text by OpenAI') : 'Typing only: speaking to type is not set up'}</span>
       </div>
       <div className="grid-2">
-        <Field label="How long">
+        <Field label="Продолжительность">
           <select className="select" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
             {[15, 20, 30, 45, 60].map((m) => (
               <option key={m} value={m}>
@@ -88,13 +88,13 @@ function StartCard({ start, onStarted }: { start: (body: unknown) => Promise<Ses
             ))}
           </select>
         </Field>
-        <Field label="Who is answering?">
+        <Field label="Кто отвечает?">
           <Segmented value={who} options={[{ value: 'narrator', label: p!.book.life.subject === 'self' ? 'Me' : narrator }, { value: 'other', label: 'Someone else' }]} onChange={setWho} />
         </Field>
       </div>
       {who === 'other' && (
-        <Field label="Their name" hint="What they say is kept as their version of each story, never merged into the narrator's memory.">
-          <input className="input" value={speaker} onChange={(e) => setSpeaker(e.target.value)} placeholder="Peter" />
+        <Field label="Имя рассказчика" hint="Их слова сохраняются как отдельная версия истории и не объединяются с памятью рассказчика.">
+          <input className="input" value={speaker} onChange={(e) => setSpeaker(e.target.value)} placeholder="Пётр" />
         </Field>
       )}
       <div>
@@ -126,15 +126,15 @@ function QuestionQueue({ questions }: { questions: Question[] }) {
   const set = (id: string, patch: Partial<Question>) =>
     put('/questions', { questions: questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) })
       .then(refresh)
-      .catch(fail('Could not update the question'));
+      .catch(fail('Не удалось обновить вопрос'));
   return (
     <div className="card stack">
       <div className="card-head">
         <MessageCircleQuestion size={16} />
-        <h3 className="grow">What your ghostwriter wants to ask</h3>
+        <h3 className="grow">Что хочет спросить помощник</h3>
         <span className="faint">{plural(mine.length, 'question')}</span>
       </div>
-      {mine.length === 0 && <p className="muted">Nothing queued. Each session adds questions from the gaps it finds.</p>}
+      {mine.length === 0 && <p className="muted">Вопросов пока нет. Каждый сеанс добавляет вопросы по найденным пробелам.</p>}
       <ul className="question-list">
         {mine.slice(0, 8).map((q) => (
           <li key={q.id}>
@@ -142,14 +142,14 @@ function QuestionQueue({ questions }: { questions: Question[] }) {
               <div>{q.text}</div>
               {q.why && <div className="faint small">{q.why}</div>}
             </div>
-            <Button size="sm" variant="ghost" tip="Not now" iconOnly icon={<Clock />} onClick={() => set(q.id, { status: 'parked' })} />
-            <Button size="sm" variant="ghost" tip="Never ask this" iconOnly icon={<X />} onClick={() => set(q.id, { status: 'off-limits' })} />
+            <Button size="sm" variant="ghost" tip="Не сейчас" iconOnly icon={<Clock />} onClick={() => set(q.id, { status: 'parked' })} />
+            <Button size="sm" variant="ghost" tip="Никогда не спрашивать" iconOnly icon={<X />} onClick={() => set(q.id, { status: 'off-limits' })} />
           </li>
         ))}
       </ul>
       {others.length > 0 && (
         <>
-          <h4 className="eyebrow">To ask someone else</h4>
+          <h4 className="eyebrow">Спросить другого человека</h4>
           <ul className="question-list">
             {others.map((q) => (
               <li key={q.id}>
@@ -157,7 +157,7 @@ function QuestionQueue({ questions }: { questions: Question[] }) {
                 <div className="grow">
                   <strong>{name(q.ask)}:</strong> {q.text}
                 </div>
-                <Button size="sm" variant="ghost" tip="Done" iconOnly icon={<CheckCircle2 />} onClick={() => set(q.id, { status: 'answered' })} />
+                <Button size="sm" variant="ghost" tip="Готово" iconOnly icon={<CheckCircle2 />} onClick={() => set(q.id, { status: 'answered' })} />
               </li>
             ))}
           </ul>
@@ -198,7 +198,7 @@ function SessionView({ id }: { id: string }) {
   const ending = useResumable(`/sessions/${id}/end`, { id }, (j) => (j.result && setS(j.result as Session), refresh()));
   const pending = sentNow ?? (replying ? String(replying.about?.text || SIGNALS.find((x) => x.signal === replying.about?.signal)?.label || '…') : null);
 
-  const load = useCallback(() => get<Session>(`/sessions/${id}`).then(setS, fail('Could not load the session')), [id, fail]);
+  const load = useCallback(() => get<Session>(`/sessions/${id}`).then(setS, fail('Не удалось загрузить сеанс')), [id, fail]);
   useEffect(() => void load(), [load]);
   useEffect(() => void log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' }), [s?.turns.length, pending]);
 
@@ -229,7 +229,7 @@ function SessionView({ id }: { id: string }) {
     const h = heard.current;
     heard.current = NOTHING_HEARD;
     try {
-      setS(await job<Session>(`/sessions/${id}/answer`, { text: message, signal, raw: h.raw.join(' ') || null, audio: h.audio, seconds: h.seconds }, 'The ghostwriter'));
+      setS(await job<Session>(`/sessions/${id}/answer`, { text: message, signal, raw: h.raw.join(' ') || null, audio: h.audio, seconds: h.seconds }, 'Литературный помощник'));
     } catch {
       putText(message); // nothing said is lost to a failed call
       heard.current = h;
@@ -238,14 +238,14 @@ function SessionView({ id }: { id: string }) {
       inputRef.current?.focus();
     }
   };
-  const undo = (turn: number) => post<Session>(`/sessions/${id}/undo`, { turn }).then((x) => (setS(x), refresh()), fail('Could not undo'));
+  const undo = (turn: number) => post<Session>(`/sessions/${id}/undo`, { turn }).then((x) => (setS(x), refresh()), fail('Не удалось отменить'));
   const end = async () => {
     await dictation.stop();
-    setS(await job<Session>(`/sessions/${id}/end`, {}, 'Closing the session'));
+    setS(await job<Session>(`/sessions/${id}/end`, {}, 'Завершение сеанса'));
   };
 
   if (!p?.life) return null;
-  if (!s) return <div className="page"><div className="page-inner"><Working fallback="Opening the session" /></div></div>;
+  if (!s) return <div className="page"><div className="page-inner"><Working fallback="Открытие сеанса" /></div></div>;
   const lastAsk = [...s.turns].reverse().find((t) => t.role === 'ghostwriter');
   const story = lastAsk?.story ? p.life.stories.find((x) => x.id === lastAsk.story) ?? null : null;
   const lastFiled = [...s.turns.entries()].reverse().find(([, t]) => t.role === 'ghostwriter' && t.changes.length && !t.undone);
@@ -257,7 +257,7 @@ function SessionView({ id }: { id: string }) {
         <button className="link faint small" onClick={() => go('sessions')}>
           ← All sessions
         </button>
-        <h2 className="serif">{s.title || 'Session'}</h2>
+        <h2 className="serif">{s.title || 'Сеанс'}</h2>
         <div className="eyebrow">
           {ended ? `Ended ${new Date(s.ended!).toLocaleString()}` : `Today · about ${s.minutes} min`}
           {s.speaker ? ` · with ${s.speaker}` : ''}
@@ -296,9 +296,9 @@ function SessionView({ id }: { id: string }) {
             ) : (
               <div key={i} className={cx('author-turn', t.off_record && 'off')}>
                 {t.audio.map((a, k) => (
-                  <audio key={a} controls preload="none" src={audioUrl(s.id, a)} aria-label={t.audio.length > 1 ? `Your recording, part ${k + 1} of ${t.audio.length}` : 'Your recording'} />
+                  <audio key={a} controls preload="none" src={audioUrl(s.id, a)} aria-label={t.audio.length > 1 ? `Your recording, part ${k + 1} of ${t.audio.length}` : 'Ваша запись'} />
                 ))}
-                <div>{t.off_record ? <em className="faint">Off the record.</em> : t.text}</div>
+                <div>{t.off_record ? <em className="faint">Не для записи.</em> : t.text}</div>
                 {t.seconds > 0 && <div className="faint small">{Math.round(t.seconds)} s recorded</div>}
               </div>
             ),
@@ -310,7 +310,7 @@ function SessionView({ id }: { id: string }) {
                 <span className="gw-avatar" aria-hidden>
                   GW
                 </span>
-                <div className="typing" role="status" aria-label="Thinking">
+                <div className="typing" role="status" aria-label="Обдумывание">
                   <span />
                   <span />
                   <span />
@@ -326,8 +326,8 @@ function SessionView({ id }: { id: string }) {
               className="textarea"
               rows={3}
               value={text}
-              aria-label="Your answer"
-              placeholder="Talk (press the microphone) or type your answer…"
+              aria-label="Ваш ответ"
+              placeholder="Говорите (нажмите микрофон) или напишите ответ…"
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -337,7 +337,7 @@ function SessionView({ id }: { id: string }) {
               }}
             />
             <div className="row wrap">
-              <MicButton dictation={dictation} label="Talk" />
+              <MicButton dictation={dictation} label="Говорить" />
               <span className="grow" />
               {SIGNALS.map((x) => (
                 <Button key={x.signal} size="sm" variant="ghost" icon={x.icon} onClick={() => send(x.signal)} disabled={!!pending} tip={x.tip}>
@@ -365,11 +365,11 @@ function SessionView({ id }: { id: string }) {
       </section>
 
       <aside className="session-side">
-        {story ? <StoryLadder story={story} name={name} /> : <p className="muted small">When the conversation settles on a memory, it shows here, with how far it has been drawn out.</p>}
+        {story ? <StoryLadder story={story} name={name} /> : <p className="muted small">Когда разговор касается воспоминания, оно появляется здесь с указанием степени проработки.</p>}
         {lastFiled && (
           <div className="card stack filed">
             <div className="card-head">
-              <h3 className="grow">Filed from your last answer</h3>
+              <h3 className="grow">Сохранено из последнего ответа</h3>
             </div>
             <ul className="filed-list">
               {lastFiled[1].changes.map((c, k) => (
@@ -389,10 +389,10 @@ function SessionView({ id }: { id: string }) {
 }
 
 const SIGNALS = [
-  { signal: 'dont-remember', label: 'That’s all I remember', icon: <SkipForward />, tip: 'Move on from this story; nothing more is asked about it today' },
-  { signal: 'move-on', label: 'Move on', icon: <SkipForward />, tip: 'Next topic' },
-  { signal: 'off-record', label: 'Off the record', icon: <EyeOff />, tip: 'Say it, and nothing from it is filed or used' },
-  { signal: 'hard', label: 'This is hard', icon: <HeartHandshake />, tip: 'Marks the story sensitive; the ghostwriter stops asking about it' },
+  { signal: 'dont-remember', label: 'Это всё, что я помню', icon: <SkipForward />, tip: 'Перейти к другой истории, не задавая больше вопросов об этой сегодня' },
+  { signal: 'move-on', label: 'Продолжить', icon: <SkipForward />, tip: 'Следующая тема' },
+  { signal: 'off-record', label: 'Не для записи', icon: <EyeOff />, tip: 'Расскажите, и эти сведения не будут сохранены или использованы' },
+  { signal: 'hard', label: 'Об этом трудно говорить', icon: <HeartHandshake />, tip: 'Отмечает историю как конфиденциальную; помощник прекращает вопросы' },
 ] as const;
 
 /** How far a story has been drawn out: a gist is not a scene. */
@@ -412,11 +412,11 @@ export function StoryLadder({ story, name }: { story: Story; name: (id: string) 
           </li>
         ))}
       </ul>
-      {enough && <Badge kind="success">Enough for a scene</Badge>}
-      {story.sensitive && <Badge kind="warning">Sensitive: kept out of drafts until you say</Badge>}
+      {enough && <Badge kind="success">Достаточно для сцены</Badge>}
+      {story.sensitive && <Badge kind="warning">Конфиденциально: не попадёт в черновики без разрешения</Badge>}
       {story.quotes.length > 0 && (
         <div className="stack">
-          <div className="eyebrow">Kept word for word</div>
+          <div className="eyebrow">Сохранено дословно</div>
           {story.quotes.map((q, i) => (
             <blockquote key={i} className="verbatim">
               “{q.text}”{q.who && <span className="faint small"> · {name(q.who)}</span>}

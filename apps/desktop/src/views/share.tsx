@@ -16,7 +16,7 @@ interface Review {
   saved_note: string | null;
 }
 
-const STAGE: Record<string, string> = { gathering: 'Still gathering stories', ready: 'Ready to draft', draft: 'Being drafted', notes: 'Waiting on your notes', revising: 'Changes to review' };
+const STAGE: Record<string, string> = { gathering: 'Сбор рассказов', ready: 'Готово к написанию', draft: 'В процессе написания', notes: 'Ожидает ваших замечаний', revising: 'Правки для проверки' };
 const CONSENT: Record<string, string> = { 'not-asked': 'Not asked', asked: 'Asked', approved: 'Agreed', objected: 'Objected', 'not-needed': 'Not needed' };
 
 /**
@@ -28,23 +28,23 @@ export function ShareView() {
   const { project: p, go, refresh, fail, toast } = useApp();
   const [r, setR] = useState<Review | null>(null);
   const [note, setNote] = useState('');
-  const load = useCallback(() => get<Review>('/life/share').then((x) => (setR(x), setNote(x.saved_note?.trim() || x.authors_note)), fail('Could not run the check')), [fail]);
+  const load = useCallback(() => get<Review>('/life/share').then((x) => (setR(x), setNote(x.saved_note?.trim() || x.authors_note)), fail('Не удалось выполнить проверку')), [fail]);
   useEffect(() => void load(), [load, p?.scenes]);
   if (!p?.life) return null;
-  if (!r) return <div className="page"><div className="page-inner"><Working fallback="Checking the book" /></div></div>;
+  if (!r) return <div className="page"><div className="page-inner"><Working fallback="Проверка книги" /></div></div>;
   const flagged = r.people.filter((x) => x.flag);
   const issues = r.unsourced.length + r.gaps.length + r.open_notes.length + flagged.filter((x) => x.flag === 'high').length + r.sensitive.length + r.unapproved.length;
-  const setConsent = (id: string, consent: string) => put(`/characters/${id}`, { bio: { consent } }).then(() => (load(), refresh()), fail('Not saved'));
+  const setConsent = (id: string, consent: string) => put(`/characters/${id}`, { bio: { consent } }).then(() => (load(), refresh()), fail('Не сохранено'));
   return (
     <div className="page">
       <div className="page-inner">
         <div className="page-head">
           <div>
-            <h1>Before you share</h1>
-            <p className="sub">What to settle before anyone reads it. {p.book.life.audience === 'public' ? 'You are publishing this book, so the people in it matter most.' : 'Family books are often shared further than planned.'}</p>
+            <h1>Перед публикацией</h1>
+            <p className="sub">Что нужно решить, прежде чем кто-либо прочитает книгу. {p.book.life.audience === 'public' ? 'You are publishing this book, so the people in it matter most.' : 'Family books are often shared further than planned.'}</p>
           </div>
           <div className="actions">
-            <Button icon={<Download />} onClick={() => get('/export?format=md').then((x) => toast({ kind: 'success', message: 'Exported', detail: x.file }), fail('Could not export the book'))}>
+            <Button icon={<Download />} onClick={() => get('/export?format=md').then((x) => toast({ kind: 'success', message: 'Экспортировано', detail: x.file }), fail('Не удалось экспортировать книгу'))}>
               Export
             </Button>
           </div>
@@ -53,15 +53,15 @@ export function ShareView() {
           <div className="banner success">
             <CircleCheck />
             <div className="banner-body">
-              <span className="banner-title">Nothing left to settle</span>
-              <span>Every claim has a source, every person in the book has a decision, and every chapter is signed off.</span>
+              <span className="banner-title">Все вопросы решены</span>
+              <span>У каждого утверждения есть источник, по каждому человеку принято решение, все главы утверждены.</span>
             </div>
           </div>
         ) : (
           <p className="muted">{plural(issues, 'thing')} to look at.</p>
         )}
 
-        <Section icon={<FileQuestion />} title="Claims with no source" count={r.unsourced.length} empty="Every sentence comes from something you said.">
+        <Section icon={<FileQuestion />} title="Утверждения без источника" count={r.unsourced.length} empty="Каждое предложение основано на ваших словах.">
           {r.unsourced.map((u, i) => (
             <button key={i} className="list-item" onClick={() => go('scene', u.scene)}>
               <span className="grow">
@@ -74,7 +74,7 @@ export function ShareView() {
           ))}
         </Section>
 
-        <Section icon={<AlertTriangle />} title="Gaps and open questions" count={r.gaps.length + r.open_notes.length} empty="No gaps left and no notes waiting.">
+        <Section icon={<AlertTriangle />} title="Пробелы и открытые вопросы" count={r.gaps.length + r.open_notes.length} empty="Нет пробелов и ожидающих замечаний.">
           {r.gaps.map((g, i) => (
             <button key={`g${i}`} className="list-item" onClick={() => go('scene', g.scene)}>
               <span className="grow">
@@ -93,14 +93,14 @@ export function ShareView() {
           ))}
         </Section>
 
-        <Section icon={<Users />} title="The people in the book" count={flagged.filter((x) => x.flag === 'high').length} empty="Nobody else appears in the drafted chapters yet.">
+        <Section icon={<Users />} title="Люди в книге" count={flagged.filter((x) => x.flag === 'high').length} empty="Другие люди пока не появляются в написанных главах.">
           <table className="people-table">
             <thead>
               <tr>
-                <th>Person</th>
-                <th>Scenes</th>
-                <th>Named</th>
-                <th>Agreed?</th>
+                <th>Человек</th>
+                <th>Сцены</th>
+                <th>Имя указано</th>
+                <th>Согласие?</th>
                 <th />
               </tr>
             </thead>
@@ -129,21 +129,21 @@ export function ShareView() {
               ))}
             </tbody>
           </table>
-          <p className="faint small">Writing about living people can raise privacy and defamation questions, and the law differs between countries. This is information, not legal advice.</p>
+          <p className="faint small">Тексты о живых людях могут затрагивать частную жизнь и репутацию. Законы различаются по странам. Это информация, а не юридическая консультация.</p>
         </Section>
 
-        <Section icon={<ShieldAlert />} title="Sensitive stories in the text" count={r.sensitive.length} empty="No story marked sensitive is in a drafted chapter.">
+        <Section icon={<ShieldAlert />} title="Конфиденциальные рассказы в тексте" count={r.sensitive.length} empty="Ни один конфиденциальный рассказ не вошёл в черновики глав.">
           {r.sensitive.map((s) => (
             <button key={s.story} className="list-item" onClick={() => go('scene', s.scenes[0])}>
               <span className="grow">
                 <div className="primary-text">{s.title}</div>
-                <div className="secondary-text">In {plural(s.scenes.length, 'scene')}</div>
+                <div className="secondary-text">В {plural(s.scenes.length, 'scene')}</div>
               </span>
             </button>
           ))}
         </Section>
 
-        <Section icon={<BookOpenCheck />} title="Chapters not signed off" count={r.unapproved.length} empty="Every drafted chapter is signed off.">
+        <Section icon={<BookOpenCheck />} title="Неутверждённые главы" count={r.unapproved.length} empty="Все написанные главы утверждены.">
           {r.unapproved.map((c) => (
             <button key={c.id} className="list-item" onClick={() => go('build')}>
               <span className="grow">
@@ -154,12 +154,12 @@ export function ShareView() {
           ))}
         </Section>
 
-        <h3 className="section-title">A note from the author</h3>
+        <h3 className="section-title">Примечание автора</h3>
         <div className="card stack">
-          <p className="muted small">Written from the choices you made: changed names, reconstructed conversations, other people’s versions. It opens the exported book. Edit it freely.</p>
-          <textarea className="textarea serif" rows={5} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Author's note" />
+          <p className="muted small">Составлено на основе ваших решений: изменённые имена, восстановленные разговоры, версии других людей. Открывает экспортированную книгу. Можно свободно редактировать.</p>
+          <textarea className="textarea serif" rows={5} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Примечание автора" />
           <div className="btn-row">
-            <Button variant="primary" icon={<Check />} onClick={() => put('/life/authors-note', { text: note }).then(() => (load(), toast({ kind: 'success', message: 'Saved; it opens the exported book' })), fail('Not saved'))}>
+            <Button variant="primary" icon={<Check />} onClick={() => put('/life/authors-note', { text: note }).then(() => (load(), toast({ kind: 'success', message: 'Saved; it opens the exported book' })), fail('Не сохранено'))}>
               Save the note
             </Button>
             <Button variant="ghost" onClick={() => setNote(r.authors_note)}>
@@ -179,7 +179,7 @@ function Section({ icon, title, count, empty, children }: { icon: React.ReactNod
   return (
     <section className="share-section">
       <h3 className="section-title">
-        {icon} {title} {count > 0 ? <Badge kind="warning">{count}</Badge> : <Badge kind="success">Done</Badge>}
+        {icon} {title} {count > 0 ? <Badge kind="warning">{count}</Badge> : <Badge kind="success">Готово</Badge>}
       </h3>
       {count > 0 || title.startsWith('The people') ? <div className="list">{children}</div> : <p className="faint small">{empty}</p>}
     </section>
