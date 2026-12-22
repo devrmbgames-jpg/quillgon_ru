@@ -11,6 +11,7 @@ export const extractor = defineAgent({
       `# Извлечение фактов сцены ${i.card.id}`,
       json('Персонажи', i.characters),
       json('Канон', i.facts),
+      i.previous_draft_facts?.length ? json('Факты предыдущего черновика — подтвердить заново, если сохранились', i.previous_draft_facts) : '',
       json('Локации', i.locations),
       json('Состояния персонажей к началу сцены', i.states_before),
       json('Карточка сцены: основание для проверки расхождений', i.card),

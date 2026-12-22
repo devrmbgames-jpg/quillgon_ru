@@ -14,7 +14,7 @@ import type {
 } from '../agents/contracts.js';
 import { bookLanguage, Intent, SceneCard, type PipelineStage, type StateSnapshot } from '../schemas/index.js';
 import type { GraphStore } from '../store.js';
-import { paths, sceneOrder } from '../project.js';
+import { availableKnowledge, paths, sceneOrder } from '../project.js';
 import { canGenerate, cardHash, hasSceneText, sceneSync } from '../sync.js';
 import { writerContext } from '../context.js';
 import { usesCharacterProfiles } from '../author-context.js';
@@ -618,7 +618,7 @@ export class Pipeline {
         const d = card.deltas.find((x) => x.character === c);
         const learns = [...(d?.learns ?? []), ...(this.p.book.kind === 'novel' ? [] : card.reveals)];
         state[sid] = {
-          knows: uniq([...(prev?.knows ?? []), ...learns]).filter((f) => !(d?.forgets ?? []).includes(f)),
+          knows: availableKnowledge(this.p, uniq([...(prev?.knows ?? []), ...learns]), sid).filter((f) => !(d?.forgets ?? []).includes(f)),
           wants: d?.wants ?? prev?.wants ?? '',
           feels: prev?.feels ?? {},
           location: d?.location ?? card.location,

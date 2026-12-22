@@ -1,5 +1,5 @@
 import type { Project } from './project.js';
-import { sceneOrder } from './project.js';
+import { availableKnowledge, sceneOrder } from './project.js';
 import type { CharacterState } from './schemas/index.js';
 import type { GraphStore } from './store.js';
 
@@ -30,8 +30,14 @@ export function healKnowledge(p: Project, order = sceneOrder(p)): { states: Map<
     let prev: string[] = [];
     let state: CharacterState | null = null;
     for (const sid of order) {
-      const snap = (state ?? ch.state)[sid];
+      let snap = (state ?? ch.state)[sid];
       if (!snap) continue;
+      const available = availableKnowledge(p, snap.knows, sid);
+      if (available.length !== snap.knows.length) {
+        state ??= structuredClone(ch.state);
+        snap = state[sid] = { ...snap, knows: available };
+      }
+      prev = availableKnowledge(p, prev, sid);
       const forgets = new Set(p.scenes.get(sid)?.card.deltas.filter((d) => d.character === id).flatMap((d) => d.forgets) ?? []);
       const restored = prev.filter((f) => !snap.knows.includes(f) && !forgets.has(f));
       if (restored.length) {

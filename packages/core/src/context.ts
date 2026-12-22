@@ -1,6 +1,6 @@
 import type { Project } from './project.js';
 import { currentDiscovery, preparationFor } from './discovery.js';
-import { sceneOrder, stateBefore } from './project.js';
+import { activeFacts, sceneOrder, stateBefore } from './project.js';
 import type { ProjectIndex } from './index-db.js';
 import type { WriterInput } from './agents/contracts.js';
 import { obligationsForScene } from './obligations.js';
@@ -35,7 +35,7 @@ export function writerContext(p: Project, sceneId: string, index: ProjectIndex |
     .map((c) => ({ character: c, name: p.characters.get(c)!.bio.name, voice: p.characters.get(c)!.voice }));
   const threads = card.threads_touched.map((t) => p.threads.get(t)).filter((t) => !!t);
   const factIds = new Set([...card.reveals, ...card.mentions.map((m) => m.fact), ...states.flatMap((s) => s.snapshot?.knows ?? [])]);
-  const facts = p.factGlossary.facts.filter((f) => factIds.has(f.id));
+  const facts = activeFacts(p, sceneId, false).filter((f) => factIds.has(f.id));
   const similar = index
     ? index
         .similar(`${card.title}\n${card.purpose}\n${card.beats.join('\n')}`, { exclude: [sceneId, order[idx - 1] ?? ''], limit: 3 })

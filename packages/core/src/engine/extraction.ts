@@ -2,7 +2,7 @@ import type { AgentSuite, ExtractInput, ExtractOutput } from '../agents/contract
 import { relevantFacts } from '../scope.js';
 import { Id, type Contradiction, type Fact, type SceneCard, type StateSnapshot } from '../schemas/index.js';
 import type { GraphStore } from '../store.js';
-import { sceneOrder, stateBefore } from '../project.js';
+import { activeFacts, availableKnowledge, sceneOrder, stateBefore } from '../project.js';
 import { factsDiff } from '../impact.js';
 import { uniq } from '../util.js';
 import { obligationStatusAfter } from '../obligations.js';
@@ -22,7 +22,9 @@ export function extractInput(store: GraphStore, sceneId: string, prose?: string)
     facts: relevantFacts(p, {
       must: [...s.card.reveals, ...s.card.mentions.map((m) => m.fact), ...statesBefore.flatMap((b) => b.snapshot?.knows ?? [])],
       query: `${s.card.purpose} ${s.card.outcome} ${text.slice(0, 6000)}`,
+      beforeScene: sceneId,
     }),
+    previous_draft_facts: p.factGlossary.facts.filter(f => f.draft_source?.scene === sceneId).map(f => ({ id: f.id, statement: f.statement })),
     locations: p.locations.locations.map((l) => ({ id: l.id, name: l.name })),
     states_before: statesBefore,
     obligations: [...p.obligations.values()].filter(
@@ -33,7 +35,8 @@ export function extractInput(store: GraphStore, sceneId: string, prose?: string)
 
 /** Mechanical card-vs-extraction comparison, on top of whatever the extractor itself reported. */
 export function compareWithCard(card: SceneCard, out: ExtractOutput): Contradiction[] {
-  const found: Contradiction[] = [...out.contradictions];
+  const readerFacts = new Set(out.reader_reveals?.map(r => r.fact) ?? []);
+  const found: Contradiction[] = out.contradictions.filter(c => !(c.field === 'reveals' && [...readerFacts].some(id => c.card_says === `reveals ${id}`)));
   const add = (c: Contradiction) => {
     if (!found.some((f) => f.field === c.field && f.card_says === c.card_says)) found.push(c);
   };
@@ -45,7 +48,7 @@ export function compareWithCard(card: SceneCard, out: ExtractOutput): Contradict
     }
   }
   for (const f of card.reveals) {
-    const somewhere = out.facts.some((x) => x.object === f) || out.states.some((s) => s.learns.includes(f));
+    const somewhere = readerFacts.has(f) || out.facts.some((x) => x.object === f) || out.states.some((s) => s.learns.includes(f));
     if (!somewhere) add({ field: 'reveals', card_says: `reveals ${f}`, prose_says: 'not revealed in the prose' });
   }
   for (const o of card.sets_up)
@@ -113,15 +116,26 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
   // Knowledge references, however, must be valid IDs before they enter the graph.
   // Reuse an existing/new fact when the model returned its exact, unique statement.
   // Ambiguous or malformed references are diagnostics, not invented knowledge.
+  const definitions = activeFacts(store.project, sceneId, false);
+  const allDefinitions = new Map(store.project.factGlossary.facts.map(f => [f.id, f]));
+  const newFacts = [...new Map(raw.new_facts.map(f => [f.id, f])).values()].filter(f => {
+    const prior = allDefinitions.get(f.id);
+    // A re-reading may refresh its own draft facts but cannot overwrite another source.
+    if (!prior || prior.draft_source?.scene === sceneId) return true;
+    if (prior.statement !== f.statement || prior.draft_source) unassigned.add(`Факт «${f.id}» уже принадлежит другому источнику. Сохранено прежнее определение.`);
+    return false;
+  });
+  const known = new Set([...definitions, ...newFacts].map(f => f.id));
+  const usable = (id: string) => !allDefinitions.get(id)?.draft_source || known.has(id);
   const statements = new Map<string, Set<string>>();
-  for (const fact of [...store.project.factGlossary.facts, ...raw.new_facts]) {
+  for (const fact of [...definitions, ...newFacts]) {
     const key = fact.statement.trim();
     const ids = statements.get(key) ?? new Set<string>();
     ids.add(fact.id);
     statements.set(key, ids);
   }
   const knowledgeId = (value: string, character: string): string | null => {
-    if (Id.safeParse(value).success) return value;
+    if (Id.safeParse(value).success && usable(value)) return value;
     const matches = statements.get(value.trim());
     if (matches?.size === 1) {
       const id = [...matches][0];
@@ -132,6 +146,13 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
   };
   const output: ExtractOutput = {
     ...raw,
+    new_facts: newFacts,
+    reader_reveals: (raw.reader_reveals ?? []).filter(r => {
+      const quote = r.evidence.trim().replace(/\s+/g, ' ');
+      const valid = known.has(r.fact) && quote.length > 0 && input.prose.replace(/\s+/g, ' ').includes(quote);
+      if (!valid) unassigned.add(`Раскрытие «${r.fact}» не подтверждено цитатой из текущей прозы.`);
+      return valid;
+    }),
     facts: raw.facts.flatMap((f) => {
       if (f.predicate !== 'knows' && f.predicate !== 'mentions') return [f];
       if (!people.has(f.subject)) {
@@ -141,17 +162,24 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
       const object = knowledgeId(f.object, f.subject);
       return object === null ? [] : [{ ...f, object }];
     }),
-    states: raw.states.filter((state) => {
-      if (people.has(state.character)) return true;
-      unassigned.add(`Unknown character “${state.character}”. Check their state at the end of the scene.`);
-      return false;
+    states: raw.states.flatMap(state => {
+      if (!people.has(state.character)) {
+        unassigned.add(`Unknown character “${state.character}”. Check their state at the end of the scene.`);
+        return [];
+      }
+      const keep = (id: string) => {
+        if (usable(id)) return true;
+        unassigned.add(`Устаревший источник факта «${id}» у персонажа «${state.character}».`);
+        return false;
+      };
+      return [{ ...state, learns: state.learns.filter(keep), forgets: state.forgets.filter(keep) }];
     }),
   };
   // An outstanding question can be referenced without revealing its answer.
   // Some extractors also repeat the obligation ID as a fact that somebody
   // mentions. Ignore only that duplicate, never a real or newly coined fact.
   const referenced = new Set((output.obligations ?? []).filter((o) => o.action === 'referenced' && store.project.obligations.has(o.id)).map((o) => o.id));
-  const glossary = new Set([...store.project.factGlossary.facts, ...output.new_facts].map((f) => f.id));
+  const glossary = known;
   // The model can also use the ID of an on-page plot event as a fact.
   // Exclude only a duplicate by its own actor. A different speaker, a
   // different event, or a real fact of the same name still needs checking.
@@ -184,7 +212,7 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
     // In their first scene there is no earlier snapshot: what they knew before the story
     // began is what this scene's existing snapshot has beyond what the card teaches here.
     const current = store.project.characters.get(st.character)?.state[sceneId];
-    const prior = before ? [] : (current?.knows ?? []).filter((f) => !planned.includes(f));
+    const prior = before ? [] : availableKnowledge(store.project, current?.knows ?? [], sceneId, false).filter((f) => !planned.includes(f));
     // A fact first established in this very scene (new to the glossary) is something that
     // happens in front of the people present: one of them speaking about it is not a leak.
     const coined = new Set(output.new_facts.map((f) => f.id));
@@ -228,7 +256,7 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
   });
   const present = uniq([...s.card.characters, ...output.states.map((st) => st.character)]).filter((c) => store.project.characters.has(c));
   proposedCard.characters = present;
-  const revealed = uniq(output.states.flatMap((st) => st.learns)).filter((f) => !input.states_before.every((b) => b.snapshot?.knows.includes(f)));
+  const revealed = uniq([...(output.reader_reveals ?? []).map(r => r.fact), ...output.states.flatMap((st) => st.learns).filter((f) => !input.states_before.every((b) => b.snapshot?.knows.includes(f)))]);
   proposedCard.reveals = uniq([...s.card.reveals.filter((f) => revealed.includes(f) || facts.some((x) => x.object === f)), ...revealed.filter((f) => !s.card.reveals.includes(f) && card_isNew(store, sceneId, f))]);
 
   return { scene: sceneId, output, facts, diff, contradictions, proposedCard, states, origins,
@@ -250,7 +278,8 @@ function card_isNew(store: GraphStore, sceneId: string, fact: string): boolean {
  */
 export function applyExtraction(store: GraphStore, r: ExtractionResult, opts: { adoptCard?: boolean } = {}) {
   const p = store.project;
-  store.addFacts(r.output.new_facts);
+  if (p.book.kind === 'novel') store.replaceDraftFacts(r.scene, r.output.new_facts);
+  else store.addFacts(r.output.new_facts);
   for (const [ch, snap] of Object.entries(r.states)) {
     const entry = p.characters.get(ch);
     if (!entry) continue;
@@ -290,6 +319,7 @@ export function applyExtraction(store: GraphStore, r: ExtractionResult, opts: { 
   repairBook(store);
   store.markExtracted(r.scene, {
     facts: r.facts, events: r.output.timeline.map((e) => e.description),
+    ...(r.output.reader_reveals?.length ? { reader_reveals: r.output.reader_reveals } : {}),
     contradictions: opts.adoptCard ? [] : r.contradictions, obligations: r.output.obligations ?? [],
     ...(r.unattributed?.length && { unattributed: r.unattributed }),
   });

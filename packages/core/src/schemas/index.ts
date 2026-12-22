@@ -640,7 +640,9 @@ export type Fact = z.infer<typeof Fact>;
 export const Contradiction = z.object({ field: z.string(), card_says: z.string(), prose_says: z.string() });
 export type Contradiction = z.infer<typeof Contradiction>;
 
+export const ReaderReveal = z.object({ fact: Id, evidence: z.string().min(1) });
 export const SceneFacts = z.object({
+  reader_reveals: z.array(ReaderReveal).optional(),
   extracted_from: z.string().nullable().default(null),
   /** What the last extraction actually saw. Replaced on every re-extraction. */
   events: z.array(z.string()).optional(),
@@ -765,6 +767,8 @@ export type Locations = z.infer<typeof Locations>;
 export const FactDef = z.object({
   id: Id,
   statement: z.string(),
+  /** Facts extracted from a particular prose revision; unmarked definitions are author/plan canon. */
+  draft_source: z.object({ scene: Id, prose_hash: z.string(), retired: z.boolean().optional() }).optional(),
   /** Optional links for scene-scoped author canon, independent of character knowledge. */
   characters: z.array(Id).optional(),
   locations: z.array(Id).optional(),

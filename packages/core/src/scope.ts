@@ -1,7 +1,7 @@
 import type { ReaderLogEntry } from './agents/contracts.js';
 import { cosine, LocalEmbedder } from './embed.js';
 import type { Project } from './project.js';
-import { sceneOrder } from './project.js';
+import { activeFacts, sceneOrder } from './project.js';
 
 /**
  * Context budgets. Prompts must grow with the scene, not with the book: at novel length
@@ -39,8 +39,8 @@ const vec = (text: string) => {
  * glossary ranked by similarity to `query`, up to `limit`. Small glossaries go whole.
  * `prefer` facts (e.g. ones no scene has revealed yet) get a ranking boost.
  */
-export function relevantFacts(p: Project, opts: { must?: Iterable<string>; query: string; limit?: number; prefer?: Set<string> }) {
-  const all = p.factGlossary.facts;
+export function relevantFacts(p: Project, opts: { must?: Iterable<string>; query: string; limit?: number; prefer?: Set<string>; beforeScene?: string }) {
+  const all = activeFacts(p, opts.beforeScene, false);
   const limit = opts.limit ?? BUDGET.facts;
   if (all.length <= limit) return all;
   const must = new Set(opts.must ?? []);
@@ -62,7 +62,7 @@ export function relevantFacts(p: Project, opts: { must?: Iterable<string>; query
 /** Facts no scene reveals yet: the planner most needs these to place reveals. */
 export function unrevealedFacts(p: Project): Set<string> {
   const revealed = new Set([...p.scenes.values()].flatMap((s) => s.card.reveals));
-  return new Set(p.factGlossary.facts.map((f) => f.id).filter((id) => !revealed.has(id)));
+  return new Set(activeFacts(p).map((f) => f.id).filter((id) => !revealed.has(id)));
 }
 
 /** Cut text to about n characters at a paragraph (or word) boundary. */

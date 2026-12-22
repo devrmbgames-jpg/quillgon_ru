@@ -71,7 +71,7 @@ export function draftProblems(p: Project, sceneId: string, before: Set<string>, 
   // Only what the prose can fix. Times and places come from the cards, and the timeline file's
   // order is bookkeeping: rewriting a scene for those changes words and fixes nothing.
   const fresh = issues.filter((i) => i.scene === sceneId && PROSE_FIXABLE.has(i.kind) && !before.has(issueKey(i)));
-  const departures = ex.output.contradictions.filter((c) => !c.field.startsWith('deltas'));
+  const departures = ex.output.contradictions.filter((c) => !c.field.startsWith('deltas') && !(p.book.kind === 'novel' && c.field.startsWith('reveals')));
   return uniq([...fresh.map((i) => fixInstruction(p, i)), ...departures.map(contradictionInstruction)]);
 }
 

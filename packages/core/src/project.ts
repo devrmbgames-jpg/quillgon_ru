@@ -29,6 +29,7 @@ import {
 import { fromYaml, parseFrontmatter, toYaml, withFrontmatter, wordCount } from './util.js';
 import { parseBannedPatterns, type BannedPattern } from './style.js';
 import { preserveBookPunctuation } from './schemas/index.js';
+import { proseHash } from './sync.js';
 
 export interface ProseFile {
   meta: ProseMeta;
@@ -538,13 +539,37 @@ export function scenePlaces(p: Project): Map<string, ScenePlace> {
  * What a character knows / wants / feels at the end of a scene.
  * Snapshots are per scene; the answer is the latest snapshot at or before that scene.
  */
+/** The current canon plus facts still supported by their source draft. With a
+ * scene supplied, derived facts are available only in reading order. Retired
+ * entries remain on disk for history and to identify stale references safely.
+ */
+export function activeFacts(p: Project, sceneId?: string, includeCurrent = true) {
+  const order = sceneOrder(p);
+  const cutoff = sceneId === undefined ? order.length : order.indexOf(sceneId) + (includeCurrent ? 1 : 0);
+  const allowed = new Set(order.slice(0, Math.max(0, cutoff)));
+  return p.factGlossary.facts.filter(f => {
+    const source = f.draft_source;
+    if (!source) return true;
+    const prose = p.scenes.get(source.scene)?.prose;
+    return !source.retired && allowed.has(source.scene) && !!prose?.body.trim()
+      && proseHash(prose.body) === source.prose_hash;
+  });
+}
+
+/** Preserve untracked legacy IDs; exclude known draft IDs whose source is no longer valid. */
+export function availableKnowledge(p: Project, ids: string[], sceneId?: string, includeCurrent = true): string[] {
+  const active = new Set(activeFacts(p, sceneId, includeCurrent).map(f => f.id));
+  const derived = new Set(p.factGlossary.facts.filter(f => f.draft_source).map(f => f.id));
+  return ids.filter(id => !derived.has(id) || active.has(id));
+}
+
 export function stateAt(p: Project, characterId: string, sceneId: string, order = sceneOrder(p)) {
   const ch = p.characters.get(characterId);
   if (!ch) return null;
   const idx = order.indexOf(sceneId);
   for (let i = idx; i >= 0; i--) {
     const snap = ch.state[order[i]];
-    if (snap) return { scene: order[i], snapshot: snap };
+    if (snap) return { scene: order[i], snapshot: { ...snap, knows: availableKnowledge(p, snap.knows, order[i]) } };
   }
   return null;
 }

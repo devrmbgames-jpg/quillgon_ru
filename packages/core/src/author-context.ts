@@ -1,5 +1,5 @@
 import type { Project } from './project.js';
-import { stateBefore } from './project.js';
+import { activeFacts, stateBefore } from './project.js';
 import type { CharacterBio, SceneCard } from './schemas/index.js';
 import { relevantFacts } from './scope.js';
 
@@ -51,7 +51,7 @@ export function authorSceneContext(p: Project, card: SceneCard, opts: { voices?:
   const known = new Set(knowledge.flatMap((entry) => entry.knows));
   const reveals = new Set(card.reveals);
   const mentioned = new Set(card.mentions.map((m) => m.fact));
-  const facts = opts.facts === false ? [] : p.factGlossary.facts.filter((f) => {
+  const facts = opts.facts === false ? [] : activeFacts(p, card.id, false).filter((f) => {
     if (opts.omitReveals && reveals.has(f.id)) return false;
     if (f.private_until_revealed) return reveals.has(f.id) || known.has(f.id);
     return reveals.has(f.id) || known.has(f.id) || mentioned.has(f.id) ||

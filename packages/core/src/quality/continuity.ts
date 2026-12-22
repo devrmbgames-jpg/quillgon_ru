@@ -59,7 +59,9 @@ export function mechanicalContinuity(p: Project): ContinuityIssue[] {
 
     // A character references a fact not in their knows[] at that scene.
     const mentions = [...card.mentions];
-    for (const f of p.scenes.get(sid)!.facts?.facts ?? [])
+    const entry = p.scenes.get(sid)!;
+    const readBack = entry.prose && entry.facts?.extracted_from === proseHash(entry.prose.body) ? entry.facts.facts : [];
+    for (const f of readBack)
       if (f.predicate === 'mentions' && !mentions.some((m) => m.character === f.subject && m.fact === f.object)) mentions.push({ character: f.subject, fact: f.object });
     for (const m of mentions) {
       const at = stateAt(p, m.character, sid, order);

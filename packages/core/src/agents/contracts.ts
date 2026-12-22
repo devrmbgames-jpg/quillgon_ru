@@ -21,6 +21,7 @@ import {
   Obligation,
   PlotPoint,
   SceneCard,
+  ReaderReveal,
   StateSnapshot,
   Thread,
 } from '../schemas/index.js';
@@ -328,6 +329,7 @@ export type LineEditOutput = z.infer<typeof LineEditOutput>;
 // ------------------------------------------------------------------ extractor
 
 export const ExtractInput = z.object({
+  previous_draft_facts: z.array(z.object({ id: Id, statement: z.string() })).optional(),
   card: SceneCard,
   prose: z.string(),
   characters: z.array(z.object({ id: Id, name: z.string(), aliases: z.array(z.string()) })),
@@ -339,6 +341,7 @@ export const ExtractInput = z.object({
 export type ExtractInput = z.infer<typeof ExtractInput>;
 
 export const ExtractOutput = z.object({
+  reader_reveals: z.array(ReaderReveal).optional(),
   facts: z.array(Fact),
   states: z.array(
     z.object({

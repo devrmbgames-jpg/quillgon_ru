@@ -582,6 +582,7 @@ export function reviseCardInput(p: Project, sceneId: string, change: string, rea
     facts: relevantFacts(p, {
       must: [...card.reveals, ...card.mentions.map((m) => m.fact), ...statesBefore.flatMap((s) => s.knows)],
       query: `${change} ${reasons.join(' ')} ${card.purpose} ${card.outcome}`,
+      beforeScene: sceneId,
     }),
     characters: [...p.characters.values()].map((c) => ({ id: c.id, name: c.bio.name })),
     states_before: statesBefore,

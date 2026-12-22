@@ -305,6 +305,33 @@ export class GraphStore {
     if (added) this.saveFactGlossary(g);
   }
 
+  /** Replace the facts produced by this revision, without altering author/plan facts.
+   * Keep withdrawn IDs as retired records so older snapshots cannot resurrect them.
+   */
+  replaceDraftFacts(scene: string, facts: { id: string; statement: string }[]) {
+    const prose = this.scene(scene).prose;
+    if (!prose) throw new Error(`scene "${scene}" has no prose`);
+    const hash = proseHash(prose.body);
+    const glossary = structuredClone(this.project.factGlossary);
+    const incoming = new Map(facts.map(f => [f.id, f]));
+    for (const f of glossary.facts) {
+      if (f.draft_source?.scene !== scene) continue;
+      const next = incoming.get(f.id);
+      if (next) {
+        f.statement = next.statement;
+        f.draft_source = { scene, prose_hash: hash };
+        incoming.delete(f.id);
+      } else {
+        f.draft_source = { ...f.draft_source, retired: true };
+      }
+    }
+    const existing = new Set(glossary.facts.map(f => f.id));
+    for (const f of incoming.values()) {
+      if (!existing.has(f.id)) glossary.facts.push({ ...f, draft_source: { scene, prose_hash: hash } });
+    }
+    if (JSON.stringify(glossary) !== JSON.stringify(this.project.factGlossary)) this.saveFactGlossary(glossary);
+  }
+
   saveLocations(value: unknown) {
     const l = parseOrThrow(Locations, value, paths.locations);
     this.write(paths.locations, toYaml(l));
