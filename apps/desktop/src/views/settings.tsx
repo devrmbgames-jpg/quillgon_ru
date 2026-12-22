@@ -62,7 +62,7 @@ export function SettingsView({ tab }: { tab?: string }) {
 
 function useSaver() {
   const { toast, refresh, markSaved } = useApp();
-  return async (fn: () => Обещание<unknown>, msg = 'Сохранено') => {
+  return async (fn: () => Promise<unknown>, msg = 'Сохранено') => {
     try {
       await fn();
       markSaved();
@@ -98,6 +98,7 @@ function BookSettings() {
               <option value="third-limited">Третье лицо, ограниченная перспектива</option>
               <option value="third-omniscient">Третье лицо, всеведущий рассказчик</option>
               <option value="multiple">Несколько точек зрения</option>
+              <option value="custom">Авторская перспектива</option>
             </select>
           </Field>
           <Field label="Время повествования">

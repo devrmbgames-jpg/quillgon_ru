@@ -43,6 +43,6 @@ export function createSuite(store: GraphStore, opts: CreateOptions = {}): AgentS
   const adapter = new ModelAdapter(backends, () => store.book, (u) => {
     store.appendReport('costs.jsonl', JSON.stringify(u));
     opts.onUsage?.(u);
-  });
+  }, { projectDir: store.dir });
   return new ModelSuite(adapter, { projectDir: store.dir, book: () => store.book, intent: () => store.project.intent });
 }

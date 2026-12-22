@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { cueName, FilmCoverage, filmOutlineContract, filmReadContract, filmEvidenceContract, filmEvidenceScript, FilmRehearsal, challengeContract, storyLimits, sequenceContract, developmentContract, isLifeBook, SCRIPT_ROWS, DEFAULT_AGENT_EFFORT, DEFAULT_AGENT_TIERS, type AgentName, type AgentSuite, type Book, type Intent, type StructureKind } from '@quillgon/core';
+import { preserveBookPunctuation, cueName, FilmCoverage, filmOutlineContract, filmReadContract, filmEvidenceContract, filmEvidenceScript, FilmRehearsal, challengeContract, storyLimits, sequenceContract, developmentContract, isLifeBook, SCRIPT_ROWS, DEFAULT_AGENT_EFFORT, DEFAULT_AGENT_TIERS, type AgentName, type AgentSuite, type Book, type Intent, type StructureKind } from '@quillgon/core';
 import type { ZodType } from 'zod';
 import type { ModelAdapter } from './adapter/structured.js';
 import { undashAll } from './adapter/dashes.js';
@@ -356,7 +356,8 @@ export class ModelSuite implements AgentSuite {
       const reason = text.slice(conflict.index + conflict[0].length).trim().slice(0, 1500);
       throw new Error(`Review the plan for ${i.card.title || i.card.id} before continuing. ${reason}`);
     }
-    const out = undashAll(A.parseWriterText(text));
+    const parsed = A.parseWriterText(text);
+    const out = preserveBookPunctuation(this.ctx.book()) ? parsed : undashAll(parsed);
     if (!out.prose) throw new Error('writer.write: the model returned no prose');
     opts.onText?.(out.prose);
     return out;

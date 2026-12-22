@@ -224,13 +224,32 @@ export const TurningLink = z.object({
 });
 export type TurningLink = z.infer<typeof TurningLink>;
 
+export const BookLanguage = z.enum(['en', 'ru-RU']);
+export type BookLanguage = z.infer<typeof BookLanguage>;
+export const NarrationSettings = z.object({
+  narrator_profile: z.literal('narrator.md').optional(),
+  profile: z.string().max(8000).optional(),
+  distance: z.enum(['close', 'medium', 'distant', 'custom']).optional(),
+  allow_pov_switch: z.enum(['scene', 'chapter', 'within-scene', 'custom']).optional(),
+});
+export const OrthographySettings = z.object({
+  dialogue_format: z.enum(['dash', 'quotes']).optional(),
+  yo_policy: z.enum(['always', 'where-needed', 'optional']).optional(),
+  quotation_marks: z.literal('guillemets').optional(),
+  nested_quotes: z.literal('double-low-high').optional(),
+  preserve_author_punctuation: z.boolean().optional(),
+});
+
 export const Book = z.object({
   title: z.string().min(1),
+  language: BookLanguage.optional(),
+  narration: NarrationSettings.optional(),
+  orthography: OrthographySettings.optional(),
   kind: BookKind.default('novel'),
   screenplay: ScreenplaySettings.optional(),
   genre: z.string().default(''),
   target_words: z.number().int().positive().default(12000),
-  pov_mode: z.enum(['first', 'third-limited', 'third-omniscient', 'multiple']).default('third-limited'),
+  pov_mode: z.enum(['first', 'third-limited', 'third-omniscient', 'multiple', 'custom']).default('third-limited'),
   tense: z.enum(['past', 'present']).default('past'),
   stage: PipelineStage.default('idea'),
   models: z
@@ -301,6 +320,16 @@ export const Book = z.object({
   life: LifeSettings.default(DEFAULT_LIFE),
 });
 export type Book = z.infer<typeof Book>;
+
+/** Existing books without a language keep English unless the title contains Cyrillic. */
+export function bookLanguage(book: { title?: string; language?: BookLanguage }): BookLanguage {
+  return book.language ?? (/[\u0400-\u04ff]/u.test(book.title ?? '') ? 'ru-RU' : 'en');
+}
+
+/** Russian literary dialogue must never be destructively normalised into English punctuation. */
+export function preserveBookPunctuation(book: { title?: string; language?: BookLanguage; orthography?: Book['orthography'] }): boolean {
+  return bookLanguage(book) === 'ru-RU' || book.orthography?.preserve_author_punctuation === true;
+}
 
 // Persist the extractor route in book.yaml. Changing the global agent defaults would
 // silently move extraction in existing books and in custom provider configurations.

@@ -1,10 +1,11 @@
 import { z, type ZodType } from 'zod';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { modelForTier, type Book, type ModelConfig, type ModelTier } from '@quillgon/core';
+import { modelForTier, preserveBookPunctuation, type Book, type ModelConfig, type ModelTier } from '@quillgon/core';
 import type { Backend, Message, RawRequest, RawResponse, UsageRecord } from './types.js';
 import { BackendError, OutputLimitError, RefusalError, SchemaFailure } from './types.js';
 import { stripInventedNulls } from './schema.js';
 import { undashAll } from './dashes.js';
+import { bookSystem } from './language.js';
 
 type Effort = NonNullable<ModelConfig['effort']>;
 type Timing = Pick<UsageRecord, 'ms' | 'effort' | 'lowered_from'>;
@@ -115,6 +116,7 @@ function retryAfterMs(e: unknown): number | undefined {
 }
 
 export interface AdapterOptions {
+  projectDir?: string;
   /** Extra attempts after a transient failure (the provider SDKs already retry twice). */
   networkRetries?: number;
   /** First backoff delay; doubles each time, with jitter, capped at a minute. */
@@ -166,6 +168,7 @@ export class ModelAdapter {
     }
   }
 
+  private readonly projectDir?: string;
   private retries: number;
   private backoff: number;
   private sleep: (ms: number) => Promise<void>;
@@ -176,6 +179,7 @@ export class ModelAdapter {
     private onUsage: (u: UsageRecord) => void = () => undefined,
     opts: AdapterOptions = {},
   ) {
+    this.projectDir = opts.projectDir;
     this.retries = opts.networkRetries ?? 2;
     this.backoff = opts.backoffMs ?? 2000;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
@@ -221,7 +225,7 @@ export class ModelAdapter {
       this.log({ agent: opts.agent, tier: opts.tier, scene: opts.scene }, config, res?.model ?? config.model, res?.inputTokens ?? 0, res?.outputTokens ?? 0, 1, !error, res?.cacheWriteTokens ?? 0, res?.cacheReadTokens ?? 0, error, { ms: Date.now() - started, ...(config.effort ? { effort: config.effort } : {}) });
     try {
       // A retry after a dropped stream starts the text again, so the listener is told to start over.
-      const res = await this.call(backend, { config, system: opts.system, messages: opts.messages, schemaName: opts.agent, maxTokens: opts.maxTokens ?? 32000, onText: opts.onText }, opts.onRestart);
+      const res = await this.call(backend, { config, system: bookSystem(opts.system, this.book(), this.projectDir), messages: opts.messages, schemaName: opts.agent, maxTokens: opts.maxTokens ?? 32000, onText: opts.onText }, opts.onRestart);
       if (!res.text.trim()) throw new BackendError(`${opts.agent}: the model returned no text`, false);
       log(res);
       return res.text;
@@ -238,7 +242,7 @@ export class ModelAdapter {
     const backend = this.backends[config.provider];
     if (!backend) throw new Error(`no backend for provider "${config.provider}"`);
     const jsonSchema = z.toJSONSchema(opts.schema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
-    const system = `${opts.system}\n\n## Output\nRespond with a single JSON object and nothing else. It must validate against this JSON Schema:\n\n${JSON.stringify(jsonSchema)}`;
+    const system = `${bookSystem(opts.system, this.book(), this.projectDir)}\n\n## Output\nRespond with a single JSON object and nothing else. It must validate against this JSON Schema:\n\n${JSON.stringify(jsonSchema)}`;
     const messages = [...opts.messages];
     let lastError = '';
     let lastText = '';
@@ -287,7 +291,7 @@ export class ModelAdapter {
         const r = opts.schema.safeParse(parsed);
         if (r.success) {
           this.log(opts, config, model, inTok, outTok, attempt, true, cacheW, cacheR, undefined, timing());
-          return opts.preservePunctuation ? r.data : undashAll(r.data);
+          return opts.preservePunctuation || preserveBookPunctuation(this.book()) ? r.data : undashAll(r.data);
         }
         lastError = formatZodError(r.error);
         messages.push(
