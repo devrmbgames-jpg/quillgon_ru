@@ -354,6 +354,7 @@ export class Ideation {
     });
     for (const c of b.cast) {
       const prev = p.characters.get(c.id);
+      if (p.book.kind === 'novel' && p.book.writing.use_character_profiles && prev) continue;
       this.store.saveCharacter({ bio: { ...(prev?.bio ?? {}), id: c.id, name: c.name, role: c.role, want: c.want, need: c.need, wound: c.wound, lie: c.lie, arc: c.arc, goals: prev?.bio.goals ?? [c.want].filter(Boolean) } });
     }
     const done = this.save({ ...b, done: true });

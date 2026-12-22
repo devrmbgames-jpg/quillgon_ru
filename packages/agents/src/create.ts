@@ -44,5 +44,5 @@ export function createSuite(store: GraphStore, opts: CreateOptions = {}): AgentS
     store.appendReport('costs.jsonl', JSON.stringify(u));
     opts.onUsage?.(u);
   }, { projectDir: store.dir });
-  return new ModelSuite(adapter, { projectDir: store.dir, book: () => store.book, intent: () => store.project.intent });
+  return new ModelSuite(adapter, { projectDir: store.dir, book: () => store.book, intent: () => store.project.intent, project: () => store.project });
 }

@@ -64,3 +64,5 @@ export * from './engine/editor.js';
 export * from './orthography.js';
 
 export * from './narrator.js';
+
+export * from './author-context.js';

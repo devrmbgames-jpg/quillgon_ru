@@ -71,6 +71,8 @@ export function WritingSettings() {
       <div className="card stack">
         <h3>Память и темп</h3>
         <p className="muted">Изменения вступят в силу при следующем написании. Существующий текст не изменится.</p>
+        <label className="row"><input type="checkbox" checked={!!writing.use_character_profiles} onChange={(e) => patch({ use_character_profiles: e.target.checked })} /> Использовать утверждённые карточки персонажей и связанный канон</label>
+        <p className="muted">Планировщик учитывает существующие биографии и не заменяет их при выборе структуры. Писатель получает профили участников текущей сцены, а не всего состава.</p>
         <label className="row"><input type="checkbox" checked={!!writing.remember_prose} onChange={(e) => patch({ remember_prose: e.target.checked })} /> Напоминать писателю о предыдущих событиях</label>
         <label className="row"><input type="checkbox" checked={!!writing.variable_lengths} onChange={(e) => patch({ variable_lengths: e.target.checked })} /> Выделять больше места поворотным моментам и раскрытиям</label>
         {writing.variable_lengths && p.scenes.length > 0 && (

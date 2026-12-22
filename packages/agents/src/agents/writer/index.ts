@@ -23,7 +23,7 @@ export const writer = {
   task: 'write',
   input: WriterInput,
   maxTokens: 32000,
-  render: (i: z.infer<typeof WriterInput>) => {
+  render: (i: z.infer<typeof WriterInput>, authorContext = '') => {
     const c = i.card;
     const name = (id: string) => i.states.find((s) => s.character === id)?.name ?? i.voices.find((v) => v.character === id)?.name ?? id;
     const fact = (id: string) => i.facts.find((f) => f.id === id)?.statement ?? id;
@@ -60,18 +60,19 @@ export const writer = {
     );
     // What drifts from scene to scene when nobody holds it still: who people are, and numbers.
     if (i.perspective) parts.push(`## Private to the viewpoint character\n${i.perspective}\nLet this shape perception. Use only what fits. Never list or explain these notes.`);
-    if (i.people.length)
+    if (authorContext) parts.push(authorContext);
+    if (!authorContext && i.people.length)
       parts.push(
         `## The people in it\n${i.people
           .map((x) => `- ${x.name}${x.pronoun ? ` (${x.pronoun})` : ''}${x.role ? `: ${x.role.replace(/\.$/, '')}.` : '.'}${x.talks && !closely ? ` How they talk: ${x.talks}` : ''}`)
           .join('\n')}`,
       );
-    if (i.fixed.length) parts.push(`## Figures and dates already fixed\nNone of these needs to come up. If one does, it is exactly this.\n${i.fixed.map((f) => `- ${f}`).join('\n')}`);
+    if (!authorContext && i.fixed.length) parts.push(`## Figures and dates already fixed\nNone of these needs to come up. If one does, it is exactly this.\n${i.fixed.map((f) => `- ${f}`).join('\n')}`);
     if (i.openings.length) parts.push(`## How the last scenes opened\nOpen this one in another way: a different kind of first sentence, a different thing noticed.\n${i.openings.map((o) => `- ${o}`).join('\n')}`);
     if (closely) {
       parts.push(['## The plan for this scene (follow it, in order)', ...c.beats.map((b, n) => `${n + 1}. ${b}`), ...(c.unsaid ? ['', `Underneath, never said aloud: ${c.unsaid}`] : [])].join('\n'));
       const voiced = i.voices.filter((v) => v.voice.sample_lines.length);
-      if (voiced.length) parts.push(`## How they talk\n${voiced.map((v) => `- ${v.name}: ${v.voice.sample_lines.slice(0, 2).map((l) => `“${l}”`).join(' ')}`).join('\n')}`);
+      if (!authorContext && voiced.length) parts.push(`## How they talk\n${voiced.map((v) => `- ${v.name}: ${v.voice.sample_lines.slice(0, 2).map((l) => `“${l}”`).join(' ')}`).join('\n')}`);
     }
     if (i.completed?.length) parts.push([
       '## Already happened on the page',

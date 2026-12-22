@@ -285,6 +285,8 @@ export const Book = z.object({
       plan_use: z.enum(['freely', 'closely']).default('freely'),
       /** Opt-in. Opening an old project must not change its generation settings. */
       remember_prose: z.boolean().optional(),
+      /** Use authored cast profiles and scoped canon; do not overwrite existing profiles during planning. */
+      use_character_profiles: z.boolean().optional(),
       variable_lengths: z.boolean().optional(),
       scene_weights: z.record(Id, z.number().min(0.1).max(4)).optional(),
       use_portraits: z.boolean().optional(),
@@ -759,7 +761,15 @@ export type Locations = z.infer<typeof Locations>;
 
 // ---------------------------------------------------------------- facts glossary (optional)
 
-export const FactDef = z.object({ id: Id, statement: z.string() });
+export const FactDef = z.object({
+  id: Id,
+  statement: z.string(),
+  /** Optional links for scene-scoped author canon, independent of character knowledge. */
+  characters: z.array(Id).optional(),
+  locations: z.array(Id).optional(),
+  /** Planning may see this; prose receives it only at a planned reveal or with prior knowledge. */
+  private_until_revealed: z.boolean().optional(),
+});
 export type FactDef = z.infer<typeof FactDef>;
 export const FactGlossary = z.object({ facts: z.array(FactDef).default([]) });
 export type FactGlossary = z.infer<typeof FactGlossary>;

@@ -17,6 +17,7 @@ import type { GraphStore } from '../store.js';
 import { paths, sceneOrder } from '../project.js';
 import { canGenerate, cardHash, sceneSync } from '../sync.js';
 import { writerContext } from '../context.js';
+import { usesCharacterProfiles } from '../author-context.js';
 import { fitSceneCounts, relevantFacts, unrevealedFacts, wordsPerScene } from '../scope.js';
 import { fromYaml, mapLimit, MODEL_CONCURRENCY, slugify, uniq } from '../util.js';
 import { runStylePasses, type Progress, type StylePassReport } from './style-passes.js';
@@ -211,7 +212,10 @@ export class Pipeline {
       avoid: previous.map((a) => `${a.label}: ${a.rationale}`),
     });
     // Planners like to split a book into many small scenes; the budget is enforced here, in code.
-    const fitted = out.alternatives.map((a) => fitAlternative(a, this.p.book.target_words));
+    const existing = usesCharacterProfiles(this.p) ? [...this.p.characters.values()].map(({ bio, voice }) => ({ bio, voice })) : [];
+    const fitted = out.alternatives.map((a) => fitAlternative(existing.length
+      ? { ...a, characters: uniqBy([...existing, ...a.characters], (c) => c.bio.id) }
+      : a, this.p.book.target_words));
     const merged: StructureOutput = { alternatives: [...previous, ...fitted], needs_decision: out.needs_decision };
     this.proposals.set('structures', merged);
     this.proposals.delete('structure-critiques');
@@ -221,14 +225,21 @@ export class Pipeline {
 
   async pickStructure(index: number): Promise<StructureAlternative> {
     const alts = this.proposals.get<StructureOutput>('structures');
-    const alt = alts?.alternatives[index];
-    if (!alt) throw new Error(`no structure alternative #${index}`);
+    const proposed = alts?.alternatives[index];
+    if (!proposed) throw new Error(`no structure alternative #${index}`);
+    const preserve = usesCharacterProfiles(this.p);
+    // The author may have edited a profile after the alternatives were proposed.
+    const alt = preserve ? { ...proposed, characters: uniqBy([
+      ...[...this.p.characters.values()].map(({ bio, voice }) => ({ bio, voice })),
+      ...proposed.characters,
+    ], (c) => c.bio.id) } : proposed;
     // Voice sheets are written now, for this cast only, not for all three alternatives up front.
     const silent = (v: { speech_patterns: string[]; sample_lines: string[] }) => !v.speech_patterns.length && !v.sample_lines.length;
-    const need = alt.characters.filter((c) => silent(c.voice) && silent(this.p.characters.get(c.bio.id)?.voice ?? c.voice));
+    const need = alt.characters.filter((c) => !(preserve && this.p.characters.has(c.bio.id)) && silent(c.voice) && silent(this.p.characters.get(c.bio.id)?.voice ?? c.voice));
     const voices = need.length ? (await this.agents.castVoices({ intent: this.p.intent, characters: need.map((c) => c.bio) })).voices : [];
     for (const c of alt.characters) {
       const prev = this.p.characters.get(c.bio.id);
+      if (preserve && prev) continue;
       const voice = voices.find((v) => v.character === c.bio.id)?.voice ?? (silent(c.voice) && prev ? prev.voice : c.voice);
       this.store.saveCharacter({ bio: c.bio, voice, state: prev?.state ?? {} });
     }
