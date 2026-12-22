@@ -34,6 +34,7 @@ export const writer = {
     if (i.artistic_voice) parts.push(`## Художественное направление\n${i.artistic_voice}`);
     if (i.style_samples) parts.push(`# Авторские образцы голоса\n\n${i.style_samples}`);
     parts.push(`# ${i.book.title}\n\nПерспектива: ${i.book.pov_mode}; время: ${i.book.tense}.`);
+    if (i.chapter_context) parts.push(`## Художественная задача главы «${i.chapter_context.title}»\nСцена ${i.chapter_context.scene_number} из ${i.chapter_context.scene_count}. ${i.chapter_context.summary}\nРеализуй ту часть задачи, которая относится к этой сцене. Авторская композиция и художественный эффект сохраняются при любом режиме работы с планом; конкретные действия и шутки в свободном режиме выбирай самостоятельно.${i.chapter_context.opening ? ' Вступление ведёт рассказчик; образец opening задаёт его инициативу, движение взгляда и ритм.' : ''}`);
     if (i.story_so_far) parts.push(`## Предшествующие события\n${i.story_so_far}`);
     if (i.recent_cards.length) parts.push(`## Недавние сцены\n${i.recent_cards.map((r) => `- ${r.title || r.id}: ${r.outcome}`).join('\n')}`);
     if (i.previous_tail) parts.push(`## Конец предыдущей сцены\n${i.previous_tail}`);
@@ -69,6 +70,7 @@ export const writer = {
       );
     if (!authorContext && i.fixed.length) parts.push(`## Установленные числа и даты\nИспользуй при необходимости, сохраняя точность.\n${i.fixed.map((f) => `- ${f}`).join('\n')}`);
     if (i.openings.length) parts.push(`## Начала недавних сцен\nВыбери начало, подходящее этой сцене; разнообразие полезно, если оно служит повествованию.\n${i.openings.map((o) => `- ${o}`).join('\n')}`);
+    if (!closely && c.beats.length) parts.push(['## Предложенный ход сцены', 'Используй как ориентир для авторской задачи и причинности. Свободно выбирай конкретные действия и комические ситуации, если они убедительнее; сохрани необходимые события, раскрытия и результат.', ...c.beats.map((b) => '- ' + b)].join('\n'));
     if (closely) {
       parts.push(['## План сцены в заданном порядке', ...c.beats.map((b, n) => `${n + 1}. ${b}`), ...(c.unsaid ? ['', `Подтекст: ${c.unsaid}`] : [])].join('\n'));
       const voiced = i.voices.filter((v) => v.voice.sample_lines.length);

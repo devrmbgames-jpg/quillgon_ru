@@ -551,6 +551,7 @@ export const SceneCard = z.object({
   location: Id,
   time: z.string().default(''),
   purpose: z.string().default(''),
+  narrative_mode: z.enum(['opening', 'comedy', 'satire', 'adventure', 'epic', 'mystery', 'quiet']).optional(),
   beats: z.array(z.string()).default([]),
   characters: z.array(Id).default([]),
   threads_touched: z.array(Id).default([]),

@@ -572,6 +572,16 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
             Один естественный вариант и один с другим подходом к тем же событиям.
           </Empty>
         )}
+        {state?.cards[sel ?? '']?.review && (
+          <div className="card">
+            <h3>Замечания к первоначальному плану</h3>
+            {state.cards[sel ?? ''].review!.replanned && <p className="muted">Планировщик получил замечания и предложил новую редакцию. Проверьте варианты перед выбором.</p>}
+            {state.cards[sel ?? ''].review!.error && <p className="muted">{state.cards[sel ?? ''].review!.error}</p>}
+            {state.cards[sel ?? ''].review!.findings.map((f, index) => <p key={index}><strong>{f.where}</strong> — {f.evidence} {f.suggestion}</p>)}
+            {!state.cards[sel ?? ''].review!.findings.length && !state.cards[sel ?? ''].review!.error && <p className="muted">Конкретных замечаний нет.</p>}
+          </div>
+        )}
+        {alts && <Button variant="ghost" onClick={propose} disabled={working || picking}>Предложить новые варианты</Button>}
         {alts && (
           <div className="alts">
             {alts.map((a, i) => (

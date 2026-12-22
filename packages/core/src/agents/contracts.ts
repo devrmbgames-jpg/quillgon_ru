@@ -141,6 +141,7 @@ export type CardDraft = z.infer<typeof CardDraft>;
 export const BEATS = { max: 6, words: 180 };
 
 export const CardsOutput = z.object({
+  review: z.object({ findings: z.array(z.object({ where: z.string(), evidence: z.string(), suggestion: z.string().default(''), severity: z.enum(['low', 'medium', 'high']) })), replanned: z.boolean(), error: z.string().optional() }).optional(),
   alternatives: z
     .array(
       z.object({
@@ -182,6 +183,7 @@ export type CastVoicesOutput = z.infer<typeof CastVoicesOutput>;
 // ------------------------------------------------------------------ writer
 
 export const WriterInput = z.object({
+  chapter_context: z.object({ title: z.string(), summary: z.string(), scene_number: z.number(), scene_count: z.number(), opening: z.boolean() }).optional(),
   preparation: z.array(z.string()).optional(),
   artistic_voice: z.string().optional(),
   intent: Intent,

@@ -386,6 +386,36 @@ export class Pipeline {
       const second = await this.agents.cards({ ...input, revise: revisionNotes(first) });
       if (problems(second).length < first.length) out = second;
     }
+    // One content-based review, not a mechanical literary quota. The author still chooses.
+    if (this.p.book.kind === 'novel' && usesCharacterProfiles(this.p)) {
+      const initial = out;
+      try {
+        const ids = new Set(initial.alternatives.flatMap(a => a.cards.flatMap(c => [c.pov, ...c.characters])));
+        const cast = [...this.p.characters.values()].filter(c => ids.has(c.id));
+        const review = await this.agents.critique({
+          intent: input.intent, level: 'cards',
+          plan: ['Проверь два варианта относительно авторской задачи главы. Укажи вариант и id сцены в where. Нужны только конкретные проблемы масштаба, мотивации, развязки и голоса рассказчика.',
+            input.chapter.summary, ...cast.map(c => c.bio.name + ': ' + c.bio.role + '\n' + c.bio.background),
+            JSON.stringify(initial.alternatives)].join('\n\n'),
+          characters: cast.map(c => ({ id: c.id, name: c.bio.name, want: c.bio.want, need: c.bio.need, arc: c.bio.arc })),
+        });
+        const findings = review.findings.map(f => ({ where: f.where, evidence: f.evidence, suggestion: f.suggestion ?? '', severity: f.severity }));
+        const serious = findings.filter(f => f.severity !== 'low');
+        let replanned = false;
+        let error: string | undefined;
+        if (serious.length) {
+          try {
+            const revised = await this.agents.cards({ ...input, revise: serious.map(f => f.where + ': ' + f.evidence + ' ' + f.suggestion) });
+            if (revised.alternatives.length === initial.alternatives.length) { out = revised; replanned = true; }
+            else error = 'Повторный план вернул другое число вариантов; сохранены исходные варианты.';
+          } catch (e) { error = String(e); }
+        }
+        out = { ...out, review: { findings, replanned, ...(error ? { error } : {}) } };
+        this.store.writeReport(`cards-review-${chapterId}.json`, JSON.stringify({ initial, review: out.review, alternatives: out.alternatives }, null, 2));
+      } catch (e) {
+        out = { ...initial, review: { findings: [], replanned: false, error: String(e) } };
+      }
+    }
     this.proposals.set(`cards-${chapterId}`, out);
     this.recordDecisions(`cards ${chapterId}`, out.needs_decision);
     return out;
@@ -427,7 +457,8 @@ export class Pipeline {
     this.store.saveStructure(st);
     this.resolveThreadEnds(chapterId, ids);
     for (const o of resolveObligationScenes(this.p)) this.store.saveObligation(o);
-    this.planStates(ids);
+    const order = sceneOrder(this.p);
+    this.planStates(order.slice(Math.max(0, order.indexOf(ids[0]))).filter(id => !hasSceneText(this.store.scene(id))));
     this.proposals.delete(`cards-${chapterId}`);
     if (this.chapters().every((c) => c.scenes.length > 0)) this.advance('prose');
     await this.store.commit(`Scene cards for ${chapterId}: ${alt.label}`);
@@ -585,7 +616,7 @@ export class Pipeline {
         let prev: StateSnapshot | null = null;
         for (let i = idx - 1; i >= 0; i--) if (state[order[i]]) (prev = state[order[i]]), (i = -1);
         const d = card.deltas.find((x) => x.character === c);
-        const learns = [...(d?.learns ?? []), ...card.reveals];
+        const learns = [...(d?.learns ?? []), ...(this.p.book.kind === 'novel' ? [] : card.reveals)];
         state[sid] = {
           knows: uniq([...(prev?.knows ?? []), ...learns]).filter((f) => !(d?.forgets ?? []).includes(f)),
           wants: d?.wants ?? prev?.wants ?? '',
@@ -638,7 +669,7 @@ export class Pipeline {
         {
           task: `Варианты одной сцены «${title}» по общей карточке. Какой лучше выполняет авторскую задачу?`,
           criteria: ['Выполняет заданный результат и режим работы с планом', 'Соответствует авторскому голосу', 'Убедительная причинность, ясная география, точность и выразительность по задаче сцены', 'Естественный индивидуальный диалог', 'Литературный эффект и уместный темп'],
-          reference: editingReference(this.p, 3000),
+          reference: editingReference(this.p, 3000, sceneId),
         },
         drafts.map((d) => d.prose),
       );
@@ -648,6 +679,9 @@ export class Pipeline {
       if (best !== 0) opts.onText?.(out.prose);
     }
     const draft = out.prose.trim();
+    const traceName = `draft-${sceneId}-${randomUUID()}.json`;
+    const trace = { scene: sceneId, created: new Date().toISOString(), context: context(0), draft, polished: null as string | null, final: null as string | null };
+    this.store.writeReport(traceName, JSON.stringify(trace, null, 2));
     this.store.saveProse(sceneId, draft, 'generated', { status: 'draft' });
     // A stop requested while writing can now finish at the saved draft, before
     // starting another paid extraction or editing request.
@@ -657,11 +691,11 @@ export class Pipeline {
       if (opts.commit !== false) await this.store.commit(`Save draft of ${sceneId} before stopping`);
       throw error;
     }
-    const [styled, extraction] = await Promise.all([
-      opts.style !== false ? runStylePasses(this.store, this.agents, sceneId, draft, progress) : null,
-      // The line edit may not change events or facts, so what the draft establishes is what the scene establishes.
-      runExtraction(this.store, this.agents, sceneId, draft),
-    ]);
+    const styled = opts.style !== false ? await runStylePasses(this.store, this.agents, sceneId, draft, progress) : null;
+    trace.polished = styled?.prose ?? draft;
+    this.store.writeReport(traceName, JSON.stringify(trace, null, 2));
+    // Extract the actual selected wording so reader evidence matches the stored prose.
+    const extraction = await runExtraction(this.store, this.agents, sceneId, trace.polished);
     // The author may have started editing the draft while it was polished: their text wins.
     const superseded = (this.store.scene(sceneId).prose?.body ?? '') !== draft;
     let finalExtraction = extraction;
@@ -675,6 +709,8 @@ export class Pipeline {
       fixed = opts.fix === false ? [] : draftProblems(this.p, sceneId, openBefore, mechanicalContinuity(this.p), extraction);
       if (fixed.length) finalExtraction = await fixScene(this.store, this.agents, sceneId, fixed, progress);
     }
+    trace.final = this.store.scene(sceneId).prose?.body ?? null;
+    this.store.writeReport(traceName, JSON.stringify(trace, null, 2));
     if (opts.commit !== false) await this.store.commit(`Write ${sceneId} "${scene.card.title}"`);
     return { scene: sceneId, words: this.store.scene(sceneId).prose!.meta.word_count, style: superseded ? null : (styled?.report ?? null), extraction: finalExtraction, needs_decision: out.needs_decision, fixed, drafts: n, superseded };
   }

@@ -162,6 +162,34 @@ export function pickSamples(raw: string, query: string, rotate: number, maxChars
   return clip(picked.sort((a, b) => a.i - b.i).map((s) => s.text).join('\n\n'), maxChars);
 }
 
+/** Tagged author samples are complete literary references, not events to reproduce.
+ * Choose by narrative function first, then relevance; keep legacy untagged files compatible.
+ */
+export function pickLiterarySamples(raw: string, query: string, rotate: number, mode?: string, maxChars = BUDGET.styleSamples): string {
+  const sections = raw.trim().split(/\n(?=#{1,3} )/).flatMap((text, index) => {
+    const tag = text.match(/<!--\s*quillgon-sample:\s*([\w\s-]+?)\s*-->/);
+    return tag ? [{ text: text.replace(tag[0], '').trim(), tags: tag[1].trim().split(/\s+/), index }] : [];
+  });
+  if (!sections.length) return pickSamples(raw, query, rotate, maxChars);
+  const matching = mode ? sections.filter((s) => s.tags.includes(mode)) : [];
+  const q = embedder.embedOne(query);
+  const pool = (matching.length ? matching : sections).map(s => ({ ...s, score: cosine(q, vec(s.text)) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+  // Opening references must survive intact when they fit the writer's normal budget.
+  const limit = mode === 'opening' ? Math.max(maxChars, BUDGET.styleSamples) : maxChars;
+  const chosen = pool[mode === 'opening' ? 0 : ((rotate % pool.length) + pool.length) % pool.length];
+  return clip(chosen.text, limit);
+}
+
+export function sceneLiterarySamples(p: Project, sceneId: string, raw: string, rotate = 0, maxChars = BUDGET.styleSamples): string {
+  const chapters = p.structure.acts.flatMap(a => a.chapters);
+  const chapter = chapters.find(c => c.scenes.includes(sceneId));
+  const card = p.scenes.get(sceneId)?.card;
+  const opening = chapters[0]?.scenes[0] === sceneId;
+  return pickLiterarySamples(raw, [chapter?.summary, card?.title, card?.purpose, ...(card?.beats ?? [])].filter(Boolean).join('\n'),
+    rotate, opening ? 'opening' : card?.narrative_mode, maxChars);
+}
+
 /**
  * How many scenes a book of this length should have. A scene is a unit of change, and one that
  * changes something real needs room: under ~1,200 words a scene is a beat, and a book of beats

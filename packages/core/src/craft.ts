@@ -1,6 +1,6 @@
 import type { Project, SceneEntry } from './project.js';
 import { sceneOrder } from './project.js';
-import { clip, wordsPerScene } from './scope.js';
+import { clip, sceneLiterarySamples, wordsPerScene } from './scope.js';
 import { proseHash } from './sync.js';
 import { hashValue } from './util.js';
 import type { CompositionInput } from './agents/editor.js';
@@ -124,7 +124,9 @@ export function voiceDirection(p: Project): string {
   return [v.direction, w.voice_avoid && `Avoid this habit: ${w.voice_avoid}`, chosen ? clip(v.sample, 1050) : v.sample].filter(Boolean).join('\n\n');
 }
 
-export function editingReference(p: Project, limit: number): string {
+export function editingReference(p: Project, limit: number, sceneId?: string): string {
+  const samples = authorSamples(p.style.samples);
+  if (sceneId && samples.includes('quillgon-sample:')) return sceneLiterarySamples(p, sceneId, samples, 0, limit);
   // The generated example is a prompt for the first draft. It must never
   // become the benchmark that decides whether those pages survive an edit.
   const direction = p.book.writing.use_voice && p.book.writing.voice_direction ? voiceDirection(p) : '';

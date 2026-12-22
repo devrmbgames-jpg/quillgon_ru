@@ -6,7 +6,7 @@ import type { WriterInput } from './agents/contracts.js';
 import { obligationsForScene } from './obligations.js';
 import { currentComposition, pastOutcome, pointOfView, proseMemory, sceneBudgets, voiceDirection } from './craft.js';
 import { authorSamples, styleRules } from './style-sheet.js';
-import { pickSamples, storySoFar, tail, wordsPerScene } from './scope.js';
+import { sceneLiterarySamples, storySoFar, tail, wordsPerScene } from './scope.js';
 
 /**
  * Writer context per scene. Deliberately scoped: full-manuscript context makes the
@@ -47,8 +47,13 @@ export function writerContext(p: Project, sceneId: string, index: ProjectIndex |
   const note = currentComposition(p)?.notes.find((n) => n.scene === sceneId);
   const preparation = preparationFor(p, sceneId);
   const artistic = currentDiscovery(p);
-  const query = `${card.title}\n${card.purpose}\n${card.beats.join('\n')}`;
+  const chapters = p.structure.acts.flatMap(a => a.chapters);
+  const chapter = chapters.find(c => c.scenes.includes(sceneId));
   return {
+    ...(p.book.kind === 'novel' && chapter ? { chapter_context: {
+      title: chapter.title, summary: chapter.summary, scene_number: chapter.scenes.indexOf(sceneId) + 1,
+      scene_count: chapter.scenes.length, opening: chapters[0]?.scenes[0] === sceneId,
+    } } : {}),
     ...(preparation.length && { preparation }),
     ...(artistic && { artistic_voice: artistic.voice }),
     intent: p.intent,
@@ -61,7 +66,7 @@ export function writerContext(p: Project, sceneId: string, index: ProjectIndex |
     voices,
     threads,
     facts,
-    style_samples: pickSamples(authorSamples(p.style.samples), query, idx + (opts.variant ?? 0) * 2),
+    style_samples: sceneLiterarySamples(p, sceneId, authorSamples(p.style.samples), opts.variant ?? 0),
     similar_scenes: similar,
     target_words: sceneBudgets(p).get(sceneId) ?? wordsPerScene(p),
     completed: proseMemory(p, sceneId),

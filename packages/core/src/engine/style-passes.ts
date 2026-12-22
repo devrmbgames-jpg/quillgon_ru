@@ -124,7 +124,7 @@ export async function runStylePasses(
           ...habits.map((h) => ({ rule: `habit:${h.key}`, text: '', message: h.message })),
         ],
         style_rules: styleRules(p),
-        style_samples: editingReference(p, 4000),
+        style_samples: editingReference(p, 4000, sceneId),
         voices: lines.length ? voices : [],
         lines,
       });
@@ -145,7 +145,7 @@ export async function runStylePasses(
       } else if (after.enforced <= before.enforced) {
         progress('judge', 'Judging the edit against the original, both ways');
         const verdict = await judgeBothWays(agents, {
-          task: russian ? 'Какая версия лучше соответствует авторскому голосу, русскому литературному языку и заданным правилам, не меняя события и смысл?' : 'Two versions of the same scene. Which would a good editor keep: the one that is plainer, more exact and closer to the reference voice, without changing what happens?',
+          task: russian ? 'Какая версия лучше выполняет художественную задачу сцены, сохраняет инициативу рассказчика, русский литературный язык, юмор и образность, не меняя события и смысл?' : 'Two versions of the same scene. Which would a good editor keep: the one that is plainer, more exact and closer to the reference voice, without changing what happens?',
           criteria: [
             'Сохранены события и факты',
             'Соответствие авторскому голосу',
@@ -155,7 +155,7 @@ export async function runStylePasses(
           ],
           a: text,
           b: candidate.text,
-          reference: editingReference(p, 3000),
+          reference: editingReference(p, 3000, sceneId),
         });
         kept = verdict.winner === 'b';
         why = kept ? 'judge preferred the edit both ways' : verdict.winner === 'tie' ? 'judge split: kept the original' : 'judge preferred the original';
