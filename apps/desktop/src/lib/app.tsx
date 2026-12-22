@@ -39,13 +39,13 @@ interface AppState {
   openDir: string | null;
   route: Route;
   go: (r: Route | View, id?: string) => void;
-  refresh: () => Обещание<void>;
+  refresh: () => Promise<void>;
   toast: (t: Omit<Toast, 'id'>) => void;
   toasts: Toast[];
   dismiss: (id: number) => void;
   jobs: Job[];
   /** Run a background job with status-bar progress and error toasts. */
-  job: <T = any>(path: string, body?: unknown, label?: string) => Обещание<T>;
+  job: <T = any>(path: string, body?: unknown, label?: string) => Promise<T>;
   /** Jobs that failed and have not been retried or dismissed, newest last. */
   failures: Failure[];
   noteFailure: (f: Omit<Failure, 'at'>) => void;

@@ -43,7 +43,7 @@ import { PredictabilityCheck } from './critique';
 import { OBLIGATION_KIND } from './ledger';
 import { CardDiff, ProseDiff, ProseSideBySide } from '../components/diff';
 
-type ProseReview = { title: string; before: string; after: string; summary?: string; apply: (text: string) => Обещание<void> };
+type ProseReview = { title: string; before: string; after: string; summary?: string; apply: (text: string) => Promise<void> };
 
 export function SceneEditor({ id }: { id: string }) {
   const { project: p, go, toast, refresh, markSaved, markSaveFailed, fail, focus, setFocus, jobs } = useApp();
@@ -269,7 +269,7 @@ export function SceneEditor({ id }: { id: string }) {
   const set = <K extends keyof SceneCard>(k: K, v: SceneCard[K]) => setCard({ ...card, [k]: v });
   const proseLocked = card.lock === 'prose' || card.lock === 'both';
 
-  const withBusy = async (label: string, fn: () => Обещание<void>) => {
+  const withBusy = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     try {
       await fn();

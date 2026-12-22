@@ -26,8 +26,8 @@ type Request =
   | { kind: 'prompt'; opts: PromptOptions; resolve: (value: string | null) => void };
 
 interface Dialogs {
-  confirm: (opts: ConfirmOptions) => Обещание<boolean>;
-  prompt: (opts: PromptOptions) => Обещание<string | null>;
+  confirm: (opts: ConfirmOptions) => Promise<boolean>;
+  prompt: (opts: PromptOptions) => Promise<string | null>;
 }
 
 const Ctx = createContext<Dialogs | null>(null);

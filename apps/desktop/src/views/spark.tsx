@@ -97,7 +97,7 @@ export function IdeaStep({ job }: { job: any }) {
     if (seed !== board.seed || genre !== board.genre) setBoard(await post<IdeaBoard>('/idea/start', { seed, genre }));
   };
 
-  const act = async (what: string, fn: () => Обещание<IdeaBoard>) => {
+  const act = async (what: string, fn: () => Promise<IdeaBoard>) => {
     setBusy(what);
     try {
       setBoard(await fn());
@@ -383,7 +383,7 @@ const STARTERS = [
   { label: 'Помоги найти финал', text: 'Помоги найти финал.', needsSeed: true },
 ];
 
-function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { board: IdeaBoard; onBoard: (b: IdeaBoard) => void; beforeSend: () => Обещание<void>; focus: string | null; setFocus: (f: string | null) => void; inputRef: RefObject<HTMLTextAreaElement | null> }) {
+function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { board: IdeaBoard; onBoard: (b: IdeaBoard) => void; beforeSend: () => Promise<void>; focus: string | null; setFocus: (f: string | null) => void; inputRef: RefObject<HTMLTextAreaElement | null> }) {
   const { job: run } = useApp();
   const [text, setText] = useState('');
   const textRef = useRef(text);

@@ -65,7 +65,7 @@ export function RippleReview() {
   const item = items.find((i) => i.scene === sel) ?? null;
 
   const act = useCallback(
-    async (label: string, fn: () => Обещание<RippleData | void>) => {
+    async (label: string, fn: () => Promise<RippleData | void>) => {
       setBusy(label);
       try {
         const d = await fn();

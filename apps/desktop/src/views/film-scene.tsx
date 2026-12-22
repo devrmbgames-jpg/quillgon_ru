@@ -73,7 +73,7 @@ export function FilmScene({ id }: { id: string }) {
   if (loadError) return <div className="stack"><p>{loadError}</p><Button onClick={() => go('build')}>Вернуться к плану сцен</Button></div>;
   if (!detail || !card) return <Working fallback="Загрузка сцены…" />;
   const update = (fields: Partial<SceneCard>) => setCard({ ...card, ...fields });
-  const doWork = async (work: () => Обещание<void>) => {
+  const doWork = async (work: () => Promise<void>) => {
     setBusy(true);
     try {
       if (!(await prose.flush())) return;

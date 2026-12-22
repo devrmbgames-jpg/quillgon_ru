@@ -61,7 +61,7 @@ export function Sessions({ id }: { id?: string }) {
   );
 }
 
-function StartCard({ start, onStarted }: { start: (body: unknown) => Обещание<Session>; onStarted: (s: Session) => void }) {
+function StartCard({ start, onStarted }: { start: (body: unknown) => Promise<Session>; onStarted: (s: Session) => void }) {
   const { project: p } = useApp();
   const [minutes, setMinutes] = useState(p!.book.life.session_minutes);
   const [who, setWho] = useState<'narrator' | 'other'>('narrator');

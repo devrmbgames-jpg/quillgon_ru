@@ -65,7 +65,7 @@ export function Shaping() {
   const title = (id: string) => stories.find((s) => s.id === id)?.title ?? id;
   const unplaced = stories.filter((s) => s.status !== 'cut' && !rows?.some((c) => c.stories.includes(s.id)));
   const saveLife = (patch: Partial<typeof life>) => put('/life/settings', { life: patch }).then(refresh, fail('Не сохранено'));
-  const run = async (key: string, fn: () => Обещание<unknown>, problem = 'Не удалось обновить главу') => {
+  const run = async (key: string, fn: () => Promise<unknown>, problem = 'Не удалось обновить главу') => {
     setBusy(key);
     try {
       await fn();
@@ -241,7 +241,7 @@ export function Shaping() {
   );
 }
 
-function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row: ChapterRow; pen: string; busy: boolean; onRun: (fn: () => Обещание<unknown>) => void; reload: () => void; go: (v: any, id?: string) => void; job: <T>(path: string, body?: unknown, label?: string) => Обещание<T>; refresh: () => Обещание<void> }) {
+function ChapterToken({ row, pen, busy, onRun, reload, go, job, refresh }: { row: ChapterRow; pen: string; busy: boolean; onRun: (fn: () => Promise<unknown>) => void; reload: () => void; go: (v: any, id?: string) => void; job: <T>(path: string, body?: unknown, label?: string) => Promise<T>; refresh: () => Promise<void> }) {
   const draft = () => onRun(() => job(`/life/chapters/${row.id}/draft`, {}, 'Написание главы').then(refresh));
   const open = () => row.scenes[0] && go('scene', row.scenes[0]);
   const canDraft = pen !== 'interviewer' && row.stories.length > 0;
