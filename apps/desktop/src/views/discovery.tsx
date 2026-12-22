@@ -64,20 +64,20 @@ export function DiscoveryPanel({ step, canSuggest = true }: { step: DiscoverySte
       </div>
       <p className="muted">{trials
         ? 'Try pivotal scenes before committing to a plot. Choose what the planner takes from them. The trial pages stay out of your manuscript.'
-        : 'Find an earlier moment that could make a later decision feel earned. The later writer can check the actual earlier pages.'}</p>
+        : 'Найдите раннее событие, которое обоснует последующее решение героя. Писатель сможет обратиться к исходным страницам.'}</p>
       {toggle && <>
         {saved && !proposal && <div className="editor-strength stack">
           {'vision' in saved ? <><p>{saved.vision}</p><p>{saved.shape}</p><p>{saved.voice}</p></>
             : saved.links.map((l) => <div key={l.earlier + '/' + l.later}><strong>{name(l.earlier)} → {name(l.later)}</strong><p>{l.prepare}</p><p>{l.choice}</p></div>)}
-          {!active && <p className="muted">These notes no longer match the book. They will stay out of the next request.</p>}
-          <div><Button disabled={working} onClick={() => act('off')}>Remove from future work</Button></div>
+          {!active && <p className="muted">Заметки больше не соответствуют книге и не будут переданы при следующем запросе.</p>}
+          <div><Button disabled={working} onClick={() => act('off')}>Исключить из дальнейшей работы</Button></div>
         </div>}
         {proposal === null && canSuggest && <>
-          <Field label={trials ? 'What would you like to explore?' : 'Which choice concerns you?'} hint="Optional">
+          <Field label={trials ? 'What would you like to explore?' : 'Which choice concerns you?'} hint="Необязательно">
             <textarea className="textarea" value={focus} rows={2} maxLength={2000} onChange={(e) => setFocus(e.target.value)} disabled={working} />
           </Field>
           <div className="row wrap">
-            <Field label="Spending limit (USD)"><input type="number" className="input num" min={.01} max={100} step={.01}
+            <Field label="Лимит расходов (USD)"><input type="number" className="input num" min={.01} max={100} step={.01}
               value={budget} onChange={(e) => setBudget(e.target.value)} style={{ width: 125 }} disabled={working} /></Field>
             <span className="muted grow">{project.mode === 'offline' ? 'Practice mode uses example text.' :
               trials ? 'Two requests to your editor using the premise, cast and settled events.' : 'One request to your editor using the outline and planned facts.'}</span>
@@ -94,9 +94,9 @@ export function DiscoveryPanel({ step, canSuggest = true }: { step: DiscoverySte
           {proposal.reading.evidence.map((item, i) => <div className="editor-strength" key={i}>
             <p className="serif">“{item.quote}”</p><p>{item.discovery}</p>
           </div>)}
-          <p className="muted">What to leave out · {proposal.reading.let_go}</p>
+          <p className="muted">Что исключить · {proposal.reading.let_go}</p>
           {(['vision', 'shape', 'voice'] as const).map((key, i) => <Field key={key}
-            label={['What the reader should experience', 'How this could change the plot', 'What the scene writer hears'][i]}>
+            label={['Что должен испытать читатель', 'Как это может изменить сюжет', 'Что получит писатель сцены'][i]}>
             <textarea className="textarea" value={proposal.reading.direction[key]} maxLength={[800, 1600, 600][i]} rows={i === 1 ? 6 : 3}
               onChange={(e) => setProposal({ ...proposal, reading: { ...proposal.reading, direction: { ...proposal.reading.direction, [key]: e.target.value } } })} />
           </Field>)}
@@ -107,25 +107,25 @@ export function DiscoveryPanel({ step, canSuggest = true }: { step: DiscoverySte
             const update = (link?: TurningLink) => setProposal({ ...proposal, reading: { ...proposal.reading,
               links: proposal.reading.links.flatMap((old, n) => n !== i ? [old] : link ? [link] : []) } });
             return <div className="stack editor-proposal" key={l.earlier + '/' + l.later}>
-              <div className="row wrap"><strong className="grow">{name(l.earlier)} → {name(l.later)}</strong><Button variant="ghost" onClick={() => update()}>Omit link</Button></div>
-              <Field label="Earlier scene" hint="Check for spoilers. This is the only part sent to the earlier writer.">
+              <div className="row wrap"><strong className="grow">{name(l.earlier)} → {name(l.later)}</strong><Button variant="ghost" onClick={() => update()}>Исключить связь</Button></div>
+              <Field label="Ранняя сцена" hint="Проверьте отсутствие спойлеров. Только эта часть будет передана писателю ранней сцены.">
                 <textarea className="textarea" value={l.prepare} maxLength={500} rows={3} onChange={(e) => update({ ...l, prepare: e.target.value })} />
               </Field>
-              <Field label="Later choice"><textarea className="textarea" value={l.choice} maxLength={600} rows={3} onChange={(e) => update({ ...l, choice: e.target.value })} /></Field>
-              <Field label="Find earlier passages using these words" hint="One word or phrase per line, up to six">
+              <Field label="Последующее решение"><textarea className="textarea" value={l.choice} maxLength={600} rows={3} onChange={(e) => update({ ...l, choice: e.target.value })} /></Field>
+              <Field label="Найти ранние фрагменты по этим словам" hint="До шести слов или фраз, по одному на строку">
                 <textarea className="textarea" rows={Math.max(2, l.trace.length)} value={l.trace.join('\n')} disabled={working}
                   onChange={(e) => update({ ...l, trace: e.target.value.split('\n') })} />
               </Field>
             </div>;
           })}
-          {!proposal.reading.links.length && <p className="muted">No links to apply. The manuscript is unchanged.</p>}
+          {!proposal.reading.links.length && <p className="muted">Связей для применения нет. Рукопись не изменена.</p>}
         </>}
         {proposal && <div className="btn-row">
           <Button variant="primary" disabled={working || !canSuggest || (proposal.step === 'preparation' && !proposal.reading.links.length)}
             onClick={() => act('apply', proposal.step === 'discovery' ? proposal.reading.direction : proposal.reading.links)}>
             {trials ? 'Use this direction' : 'Use these links'}
           </Button>
-          <Button variant="ghost" disabled={working} onClick={() => act('discard')}>Discard suggestion</Button>
+          <Button variant="ghost" disabled={working} onClick={() => act('discard')}>Отклонить предложение</Button>
         </div>}
         {working && <Working job={running} fallback={title} />}
         <StepError path={url + '/suggest'} hidden={working || !!proposal} />

@@ -12,19 +12,19 @@ import { fieldTarget, MicButton, useDictation } from '../components/dictate';
 const KIND: Record<IdeaItem['kind'], string> = {
   'what-if': 'What if',
   logline: 'One-line summary',
-  character: 'Character',
-  setting: 'Setting',
-  twist: 'Twist',
-  theme: 'Theme',
-  image: 'Image',
-  note: 'Note',
+  character: 'Персонаж',
+  setting: 'Место действия',
+  twist: 'Сюжетный поворот',
+  theme: 'Тема',
+  image: 'Образ',
+  note: 'Заметка',
 };
 
 type Step = 'logline' | 'paragraph' | 'synopsis';
 const LADDER: { step: Step; title: string; hint: string }[] = [
-  { step: 'logline', title: 'One sentence', hint: 'Who wants what, and what stands in the way.' },
-  { step: 'paragraph', title: 'One paragraph', hint: 'Setup, three disasters, ending.' },
-  { step: 'synopsis', title: 'One page', hint: 'The whole story, beginning to end.' },
+  { step: 'logline', title: 'Одно предложение', hint: 'Кто чего хочет и что этому мешает.' },
+  { step: 'paragraph', title: 'Один абзац', hint: 'Завязка, три кризиса, финал.' },
+  { step: 'synopsis', title: 'Одна страница', hint: 'Вся история от начала до конца.' },
 ];
 
 const FOCUS: Record<string, string> = {
@@ -52,7 +52,7 @@ function focusLabel(focus: string, board: IdeaBoard): string {
 
 /** A small button that points the thinking partner at one part of the board. */
 function TalkAbout({ onTalk }: { onTalk: () => void }) {
-  return <Button size="sm" variant="ghost" iconOnly icon={<MessageCircle />} tip="Talk about this" onClick={onTalk} />;
+  return <Button size="sm" variant="ghost" iconOnly icon={<MessageCircle />} tip="Обсудить" onClick={onTalk} />;
 }
 
 /**
@@ -108,7 +108,7 @@ export function IdeaStep({ job }: { job: any }) {
   const diverge = () =>
     act('diverge', async () => {
       if (seed !== board.seed || genre !== board.genre) await post('/idea/start', { seed, genre });
-      const b = await run<IdeaBoard>('/idea/diverge', {}, 'Ideas');
+      const b = await run<IdeaBoard>('/idea/diverge', {}, 'Идеи');
       setFilter('new');
       return b;
     });
@@ -122,7 +122,7 @@ export function IdeaStep({ job }: { job: any }) {
   const choose = (step: Step, text: string) => post<IdeaBoard>('/idea/choose', { step, text }).then(setBoard);
   const finish = async () => {
     await post('/idea/finish');
-    toast({ kind: 'success', message: 'Premise ready', detail: 'Your premise, kept ideas and cast are in the book brief. Next, Quillgon only asks about what is missing.' });
+    toast({ kind: 'success', message: 'Замысел готов', detail: 'Замысел, сохранённые идеи и персонажи перенесены в описание книги. Далее Quillgon уточнит недостающие детали.' });
     await refresh();
     go('build', 'intent');
   };
@@ -143,18 +143,18 @@ export function IdeaStep({ job }: { job: any }) {
       <div className="stack lg">
         <div className="card">
           <div className="card-head">
-            <h3>Find an idea</h3>
+            <h3>Найти идею</h3>
             <span className="grow" />
             <Button variant="ghost" size="sm" onClick={skip}>
               I already have a premise
             </Button>
           </div>
           <div className={cx('grid-2', lit('seed', 'genre'))} style={{ gridTemplateColumns: '1fr 220px' }}>
-            <Field label="Starting point" hint="A line, an image, a what-if, a person. Unfinished is good. Or just start talking.">
-              <textarea className="textarea prose" rows={3} value={seed} onChange={(e) => setSeed(e.target.value)} placeholder="A harbourmaster drowns on a flat-calm night, and his tide ledger records a storm." />
+            <Field label="Отправная точка" hint="Фраза, образ, предположение, человек. Идея может быть незавершённой. Или просто начните разговор.">
+              <textarea className="textarea prose" rows={3} value={seed} onChange={(e) => setSeed(e.target.value)} placeholder="Смотритель гавани тонет в безветренную ночь, а в его журнале приливов записан шторм." />
             </Field>
-            <Field label="Genre" hint="Optional. Tells Quillgon which clichés to steer away from.">
-              <input className="input" value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="Literary mystery" />
+            <Field label="Жанр" hint="Необязательно. Помогает Quillgon избегать жанровых клише.">
+              <input className="input" value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="Литературный детектив" />
             </Field>
           </div>
           <div className="btn-row" style={{ marginTop: 14 }}>
@@ -167,7 +167,7 @@ export function IdeaStep({ job }: { job: any }) {
           </div>
         </div>
 
-        {busy === 'diverge' && <Working job={job} fallback="Coming up with ideas" />}
+        {busy === 'diverge' && <Working job={job} fallback="Поиск идей" />}
         <StepError path="/idea/diverge" hidden={busy === 'diverge'} retry={diverge} />
         <StepError path="/idea/expand" hidden={!!busy} />
 
@@ -175,7 +175,7 @@ export function IdeaStep({ job }: { job: any }) {
           <div className="banner cliche-banner">
             <TriangleAlert size={16} />
             <div>
-              <strong>Steering away from</strong>
+              <strong>Чего избегаем</strong>
               <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
                 {board.cliches.slice(0, 10).map((c) => (
                   <span key={c} className="cliche">
@@ -190,7 +190,7 @@ export function IdeaStep({ job }: { job: any }) {
         {started && (
           <div className="card">
             <div className="card-head">
-              <h3>Ideas</h3>
+              <h3>Идеи</h3>
               <Segmented
                 value={filter}
                 onChange={setFilter}
@@ -211,7 +211,7 @@ export function IdeaStep({ job }: { job: any }) {
               <p className="muted">{!board.pile.length ? 'No ideas yet. Ask for some above, add your own, or talk it through.' : filter === 'new' ? 'All sorted. Ask for more, or grow the idea below.' : 'Nothing here yet.'}</p>
             )}
             <div className="row" style={{ marginTop: 16 }}>
-              <input className="input grow" value={own} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} placeholder="Add an idea of your own. Yours always count as kept." />
+              <input className="input grow" value={own} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addOwn()} placeholder="Добавьте собственную идею. Ваши идеи автоматически сохраняются." />
               <Button icon={<Plus />} onClick={addOwn} disabled={!own.trim()}>
                 Add
               </Button>
@@ -222,37 +222,37 @@ export function IdeaStep({ job }: { job: any }) {
         {started && (
           <div className="card">
             <div className="card-head">
-              <h3>What you’ve settled</h3>
-              <span className="muted">Goes into the book brief with your premise. Edit anything.</span>
+              <h3>Что уже определено</h3>
+              <span className="muted">Будет перенесено в описание книги вместе с замыслом. Можно изменить любой пункт.</span>
             </div>
             <div className="stack lg">
               <div className="grid-2">
                 <div className={lit('tone')}>
-                  <Field label={<FieldHead label="Tone" onTalk={() => talkAbout('tone')} />}>
-                    <SettledText value={board.tone} placeholder="How it should feel to read" onSave={(tone) => update({ tone })} />
+                  <Field label={<FieldHead label="Тон" onTalk={() => talkAbout('tone')} />}>
+                    <SettledText value={board.tone} placeholder="Какое ощущение должен вызывать текст" onSave={(tone) => update({ tone })} />
                   </Field>
                 </div>
                 <div className={lit('ending')}>
-                  <Field label={<FieldHead label="Ending" onTalk={() => talkAbout('ending')} />}>
-                    <SettledText value={board.ending} placeholder="How it ends, and what that costs" onSave={(ending) => update({ ending })} />
+                  <Field label={<FieldHead label="Финал" onTalk={() => talkAbout('ending')} />}>
+                    <SettledText value={board.ending} placeholder="Чем всё заканчивается и какой ценой" onSave={(ending) => update({ ending })} />
                   </Field>
                 </div>
               </div>
               <div className="grid-2">
                 <div className={lit('themes')}>
-                  <Field label={<FieldHead label="Themes" onTalk={() => talkAbout('themes')} />}>
-                    <SettledList items={board.themes} placeholder="Add theme" onSave={(themes) => update({ themes })} />
+                  <Field label={<FieldHead label="Темы" onTalk={() => talkAbout('themes')} />}>
+                    <SettledList items={board.themes} placeholder="Добавить тему" onSave={(themes) => update({ themes })} />
                   </Field>
                 </div>
                 <div className={lit('never')}>
-                  <Field label={<FieldHead label="Never do" onTalk={() => talkAbout('never')} />} hint="Quillgon keeps to each of these in everything it plans and writes.">
-                    <SettledList items={board.never} placeholder="Add something it must never do" onSave={(never) => update({ never })} />
+                  <Field label={<FieldHead label="Запреты" onTalk={() => talkAbout('never')} />} hint="Quillgon учитывает эти правила при планировании и написании.">
+                    <SettledList items={board.never} placeholder="Добавить запрет" onSave={(never) => update({ never })} />
                   </Field>
                 </div>
               </div>
               <div className={lit('open')}>
-                <Field label={<FieldHead label="Still open" onTalk={() => talkAbout('open')} />} hint="Questions raised and not yet answered. Remove one once it is settled.">
-                  <SettledList items={board.open} placeholder="Add a question" onSave={(open) => update({ open })} />
+                <Field label={<FieldHead label="Открытые вопросы" onTalk={() => talkAbout('open')} />} hint="Вопросы, на которые пока нет ответа. Удалите вопрос после принятия решения.">
+                  <SettledList items={board.open} placeholder="Добавить вопрос" onSave={(open) => update({ open })} />
                 </Field>
               </div>
             </div>
@@ -262,8 +262,8 @@ export function IdeaStep({ job }: { job: any }) {
         {started && (
           <div className="card">
             <div className="card-head">
-              <h3>Grow this idea</h3>
-              <span className="muted">One step at a time, from what you kept. Pick one option or rewrite it.</span>
+              <h3>Развить идею</h3>
+              <span className="muted">Развивайте сохранённые идеи поэтапно. Выберите вариант или перепишите его.</span>
             </div>
             <ol className="ladder">
               {LADDER.map(({ step, title, hint }, n) => {
@@ -301,15 +301,15 @@ export function IdeaStep({ job }: { job: any }) {
                 <div className="rung-head">
                   <span className="rung-dot">{board.cast.length ? <Check size={13} /> : 4}</span>
                   <div className="grow">
-                    <div className="rung-title">The people</div>
-                    <div className="faint" style={{ fontSize: 'var(--fs-label)' }}>What each wants, what they need, the wound and the lie they believe.</div>
+                    <div className="rung-title">Персонажи</div>
+                    <div className="faint" style={{ fontSize: 'var(--fs-label)' }}>Желания, потребности, душевные раны и ложные убеждения каждого.</div>
                   </div>
                   <TalkAbout onTalk={() => talkAbout('cast')} />
                   <Button size="sm" variant={board.cast.length ? 'ghost' : 'default'} icon={<Users />} onClick={() => expand('cast')} disabled={!board.synopsis || !!busy}>
                     {board.cast.length ? 'Choose a new cast' : 'Choose the cast'}
                   </Button>
                 </div>
-                {busy === 'cast' && <Working job={job} fallback="Choosing the cast" />}
+                {busy === 'cast' && <Working job={job} fallback="Выбор персонажей" />}
                 {board.cast.length > 0 && (
                   <div className="cast-grid">
                     {board.cast.map((c) => (
@@ -325,25 +325,25 @@ export function IdeaStep({ job }: { job: any }) {
                         <dl className="arc">
                           {c.want && (
                             <>
-                              <dt>Wants</dt>
+                              <dt>Желания</dt>
                               <dd>{c.want}</dd>
                             </>
                           )}
                           {c.need && (
                             <>
-                              <dt>Needs</dt>
+                              <dt>Потребности</dt>
                               <dd>{c.need}</dd>
                             </>
                           )}
                           {c.wound && (
                             <>
-                              <dt>Wound</dt>
+                              <dt>Душевная рана</dt>
                               <dd>{c.wound}</dd>
                             </>
                           )}
                           {c.lie && (
                             <>
-                              <dt>Believes</dt>
+                              <dt>Убеждения</dt>
                               <dd>{c.lie}</dd>
                             </>
                           )}
@@ -358,13 +358,13 @@ export function IdeaStep({ job }: { job: any }) {
               <Button variant="primary" icon={<ArrowRight />} onClick={finish} disabled={!ready}>
                 Use this premise
               </Button>
-              {!ready && <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>Choose at least a one-sentence version first.</span>}
+              {!ready && <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>Сначала выберите хотя бы вариант из одного предложения.</span>}
             </div>
           </div>
         )}
 
         {!started && busy !== 'diverge' && (
-          <Empty icon={<Lightbulb />} title="Ideas first, decisions later">
+          <Empty icon={<Lightbulb />} title="Сначала идеи, затем решения">
             You sort; the machine only suggests. Ask for ideas, or talk it through with the thinking partner: what you settle is written here as you go. Nothing becomes part of the book until you grow it into a premise.
           </Empty>
         )}
@@ -377,10 +377,10 @@ export function IdeaStep({ job }: { job: any }) {
 // ------------------------------------------------------------------ thinking partner
 
 const STARTERS = [
-  { label: 'I have a half-formed idea…', text: 'I have a half-formed idea: ', needsSeed: false },
-  { label: 'Poke holes in it', text: 'Poke holes in what is on the board so far. Where is it weakest?', needsSeed: true },
-  { label: 'Who should this happen to?', text: 'Who should this happen to, and why them?', needsSeed: true },
-  { label: 'Help me find the ending', text: 'Help me find the ending.', needsSeed: true },
+  { label: 'У меня есть незавершённая идея…', text: 'I have a half-formed idea: ', needsSeed: false },
+  { label: 'Найти слабые места', text: 'Найди слабые места текущих идей. Что хуже всего проработано?', needsSeed: true },
+  { label: 'С кем это должно произойти?', text: 'С кем это должно произойти и почему именно с ним?', needsSeed: true },
+  { label: 'Помоги найти финал', text: 'Помоги найти финал.', needsSeed: true },
 ];
 
 function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { board: IdeaBoard; onBoard: (b: IdeaBoard) => void; beforeSend: () => Promise<void>; focus: string | null; setFocus: (f: string | null) => void; inputRef: RefObject<HTMLTextAreaElement | null> }) {
@@ -422,7 +422,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
     putText('');
     try {
       await beforeSend();
-      onBoard(await run<IdeaBoard>('/idea/talk', { message, focus }, 'Thinking partner'));
+      onBoard(await run<IdeaBoard>('/idea/talk', { message, focus }, 'Творческий помощник'));
       setFocus(null);
     } catch {
       putText(message); // Nothing typed is lost to a failed call.
@@ -439,17 +439,17 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
   };
 
   return (
-    <aside className="card talk" aria-label="Thinking partner">
+    <aside className="card talk" aria-label="Творческий помощник">
       <div className="talk-head">
         <MessagesSquare size={16} />
-        <h3 className="grow">Thinking partner</h3>
-        {board.talk.length > 0 && <Button size="sm" variant="ghost" iconOnly icon={<Eraser />} tip="Clear the conversation (the board stays)" onClick={clear} />}
+        <h3 className="grow">Творческий помощник</h3>
+        {board.talk.length > 0 && <Button size="sm" variant="ghost" iconOnly icon={<Eraser />} tip="Очистить разговор (идеи сохранятся)" onClick={clear} />}
       </div>
       <div className="talk-log" ref={log} aria-live="polite">
         {!board.talk.length && !pending && (
           <div className="talk-intro">
-            <p>Tell me the idea the way you would tell a friend. I’ll ask questions, push back on the weak spots, and offer a few directions of my own.</p>
-            <p>Whatever you say or settle is written on the board as we go. My suggestions land in your pile to keep or bin.</p>
+            <p>Расскажите идею, как другу. Я задам вопросы, укажу на слабые места и предложу направления развития.</p>
+            <p>Ваши идеи и решения сохраняются по ходу разговора. Мои предложения можно принять или отклонить.</p>
             <div className="starters">
               {STARTERS.filter((x) => !x.needsSeed || board.seed).map((x) => (
                 <button key={x.label} className="starter" onClick={() => start(x.text)}>
@@ -463,7 +463,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
           t.role === 'author' ? (
             <div key={i} className="msg mine">
               <div className="bubble">
-                {t.focus && <span className="msg-focus">About {focusLabel(t.focus, board)}</span>}
+                {t.focus && <span className="msg-focus">О чём {focusLabel(t.focus, board)}</span>}
                 {t.text}
               </div>
             </div>
@@ -497,7 +497,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
               <div className="bubble">{pending}</div>
             </div>
             <div className="msg partner">
-              <div className="typing" role="status" aria-label="Thinking">
+              <div className="typing" role="status" aria-label="Обдумывание">
                 <span />
                 <span />
                 <span />
@@ -510,7 +510,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
         {focus && (
           <div className="focus-chip">
             About {focusLabel(focus, board)}
-            <button aria-label="Stop talking about this" onClick={() => setFocus(null)}>
+            <button aria-label="Завершить обсуждение" onClick={() => setFocus(null)}>
               <X size={12} />
             </button>
           </div>
@@ -520,7 +520,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
           className="textarea"
           rows={3}
           value={text}
-          aria-label="Message the thinking partner"
+          aria-label="Написать творческому помощнику"
           placeholder={board.talk.length ? 'Reply, push back, or ask for a draft…' : 'Tell me the idea the way you’d tell a friend.'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -534,7 +534,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
           <span className="faint grow" style={{ fontSize: 'var(--fs-caption)' }}>
             Enter to send · Shift+Enter for a new line
           </span>
-          <MicButton dictation={dictation} label="Talk" compact />
+          <MicButton dictation={dictation} label="Говорить" compact />
           <Button variant="primary" size="sm" icon={<SendHorizontal />} onClick={send} disabled={!text.trim() || !!pending}>
             Send
           </Button>
@@ -546,7 +546,7 @@ function TalkPanel({ board, onBoard, beforeSend, focus, setFocus, inputRef }: { 
 
 /** What a change wrote, for the chip's tooltip. */
 function preview(v: unknown): string {
-  if (v === null || v === undefined) return 'Removed';
+  if (v === null || v === undefined) return 'Удалено';
   if (typeof v === 'string') return v;
   if (Array.isArray(v)) return v.join('\n');
   const o = v as Record<string, unknown>;
@@ -639,7 +639,7 @@ function IdeaCard({ idea, onMark, onTalk, className }: { idea: IdeaItem; onMark:
         <TalkAbout onTalk={onTalk} />
         {idea.status === 'new' ? (
           <>
-            <Button size="sm" variant="ghost" iconOnly icon={<ThumbsDown />} tip="Bin it" onClick={() => onMark('discarded')} />
+            <Button size="sm" variant="ghost" iconOnly icon={<ThumbsDown />} tip="Отклонить" onClick={() => onMark('discarded')} />
             <Button size="sm" variant="success" icon={<ThumbsUp />} onClick={() => onMark('kept')}>
               Keep
             </Button>

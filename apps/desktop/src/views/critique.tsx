@@ -15,10 +15,10 @@ export const FINDING: Record<ShapeFinding['kind'], string> = {
   'tidy-resolution': 'Everything resolves at once',
   'no-moral-ambiguity': 'No one is in the wrong for a good reason',
   archetype: 'A stock character',
-  rushed: 'Rushed',
+  rushed: 'Слишком поспешно',
   'sagging-middle': 'Sagging middle',
   'passive-protagonist': 'Things just happen to the main character',
-  coincidence: 'Solved by coincidence',
+  coincidence: 'Разрешено случайностью',
   'unpaid-setup': 'Setup never paid off',
   'acceptance-ending': 'Ends on a quiet realisation',
   'protagonist-solves-all': 'The main character resolves everything',
@@ -27,15 +27,15 @@ export const FINDING: Record<ShapeFinding['kind'], string> = {
   'same-shape-scenes': 'Scenes all built the same way',
   'no-subtext': 'Nothing left unsaid',
   'generic-beat': 'Could be any book',
-  overplanned: 'Planned in too much detail',
-  other: 'Note',
+  overplanned: 'Излишне подробный план',
+  other: 'Заметка',
 };
 
 export function FindingList({ findings, empty }: { findings: ShapeFinding[]; empty?: string }) {
   if (!findings.length)
     return (
       <div className="row muted" style={{ padding: '6px 2px' }}>
-        <ShieldCheck size={15} style={{ color: 'var(--success)' }} /> {empty ?? 'No weak spots found.'}
+        <ShieldCheck size={15} style={{ color: 'var(--success)' }} /> {empty ?? 'Слабых мест не найдено.'}
       </div>
     );
   const order = { high: 0, medium: 1, low: 2 };
@@ -73,7 +73,7 @@ export function PlanCritique() {
   const go = async () => {
     setBusy(true);
     try {
-      setC(await run<Critique>('/critique', {}, 'Plan check'));
+      setC(await run<Critique>('/critique', {}, 'Проверка плана'));
     } finally {
       setBusy(false);
     }
@@ -85,9 +85,9 @@ export function PlanCritique() {
   const revise = async () => {
     setBusy(true);
     try {
-      const r = await run<{ critique: Critique; changed: string[] }>('/critique/revise', {}, 'Revising the plan');
+      const r = await run<{ critique: Critique; changed: string[] }>('/critique/revise', {}, 'Переработка плана');
       setC(r.critique);
-      toast({ kind: 'success', message: r.changed.length ? `Revised ${plural(r.changed.length, 'scene plan')}` : 'No scene plan needed changing', detail: r.changed.length ? 'The plan has been checked again.' : undefined });
+      toast({ kind: 'success', message: r.changed.length ? `Revised ${plural(r.changed.length, 'scene plan')}` : 'Планы сцен не требуют изменений', detail: r.changed.length ? 'The plan has been checked again.' : undefined });
     } finally {
       setBusy(false);
     }
@@ -95,13 +95,13 @@ export function PlanCritique() {
   return (
     <div className="card">
       <div className="card-head">
-        <h3>Plan check</h3>
-        <span className="muted grow">Finds the weak spots in your plan before a word is written.</span>
+        <h3>Проверка плана</h3>
+        <span className="muted grow">Выявляет слабые места плана до написания текста.</span>
         <Button size="sm" icon={<ScanSearch />} onClick={go} disabled={working || !p?.scenes.length}>
           {c ? 'Check again' : 'Check the plan'}
         </Button>
       </div>
-      {working && <Working job={running ?? revising} fallback="Reading the plan" />}
+      {working && <Working job={running ?? revising} fallback="Чтение плана" />}
       <StepError path="/critique" hidden={working} retry={go} />
       <StepError path="/critique/revise" hidden={working} retry={revise} />
       {c && !working && (
@@ -126,10 +126,10 @@ export function PlanCritique() {
               ))}
             </div>
           )}
-          <p className="faint" style={{ fontSize: 'var(--fs-label)', marginTop: 8 }}>Checked {ago(c.ran_at)}</p>
+          <p className="faint" style={{ fontSize: 'var(--fs-label)', marginTop: 8 }}>Проверено {ago(c.ran_at)}</p>
         </>
       )}
-      {!c && !working && <p className="muted">Looks for a story with only one storyline, a sagging middle, an ending that is too tidy, themes stated outright, rushed relationships, setups that are never paid off, and scenes that all end on a quiet realisation.</p>}
+      {!c && !working && <p className="muted">Ищет однообразный сюжет, провисания середины, чрезмерно аккуратный финал, прямолинейное изложение тем, поспешное развитие отношений, забытые завязки и повторяющиеся завершения сцен.</p>}
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function PredictabilityCheck({ scene }: { scene: string }) {
   const go = async () => {
     setBusy(true);
     try {
-      setR(await run<Predictability>(`/scenes/${scene}/predictability`, {}, 'How easy is this to guess?'));
+      setR(await run<Predictability>(`/scenes/${scene}/predictability`, {}, 'Насколько это предсказуемо?'));
     } finally {
       setBusy(false);
     }
@@ -178,7 +178,7 @@ export function PredictabilityCheck({ scene }: { scene: string }) {
           </ul>
         </div>
       )}
-      {!r && <p className="faint" style={{ fontSize: 'var(--fs-label)', margin: '4px 0 0' }}>Asks the AI what it would have made happen here. If it guesses what you planned, readers will too.</p>}
+      {!r && <p className="faint" style={{ fontSize: 'var(--fs-label)', margin: '4px 0 0' }}>ИИ предлагает своё развитие событий. Если он угадает ваш план, читатели тоже могут его предугадать.</p>}
     </div>
   );
 }

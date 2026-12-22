@@ -45,9 +45,9 @@ export function RevisionReview({ chapter }: { chapter: string }) {
   const { project: p, go, job, refresh, fail } = useApp();
   const [r, setR] = useState<Revision | null | undefined>(undefined);
   const [at, setAt] = useState(0);
-  const load = useCallback(() => get<Revision | null>(`/life/chapters/${chapter}/revision`).then(setR, fail('Could not load the revision')), [chapter, fail]);
+  const load = useCallback(() => get<Revision | null>(`/life/chapters/${chapter}/revision`).then(setR, fail('Не удалось загрузить правки')), [chapter, fail]);
   useEffect(() => void load(), [load]);
-  const decide = useCallback((item: string, decision: Item['status']) => post<Revision>(`/life/chapters/${chapter}/revision/decide`, { item, decision }).then(setR, fail('Not saved')), [chapter, fail]);
+  const decide = useCallback((item: string, decision: Item['status']) => post<Revision>(`/life/chapters/${chapter}/revision/decide`, { item, decision }).then(setR, fail('Не сохранено')), [chapter, fail]);
   const opened = useCallback(() => {
     const ch = p?.structure.acts.flatMap((a) => a.chapters).find((c) => c.id === chapter);
     if (ch?.scenes[0]) go('scene', ch.scenes[0]);
@@ -56,7 +56,7 @@ export function RevisionReview({ chapter }: { chapter: string }) {
   // Applying carries on if you leave; coming back shows it, and opens the chapter when it is done.
   const applying = useResumable(`/life/chapters/${chapter}/revision/apply`, { id: chapter }, (j) => (j.state === 'done' ? void refresh().then(opened) : void load()));
   const apply = useCallback(async () => {
-    const out = await job<{ applied: number; rules: number; questions: number }>(`/life/chapters/${chapter}/revision/apply`, {}, 'Applying the revision');
+    const out = await job<{ applied: number; rules: number; questions: number }>(`/life/chapters/${chapter}/revision/apply`, {}, 'Применение правок');
     await refresh();
     opened();
     return out;
@@ -79,12 +79,12 @@ export function RevisionReview({ chapter }: { chapter: string }) {
 
   if (!p) return null;
   const ch = p.structure.acts.flatMap((a) => a.chapters).find((c) => c.id === chapter);
-  if (r === undefined) return <div className="page"><div className="page-inner"><Working fallback="Loading the revision" /></div></div>;
+  if (r === undefined) return <div className="page"><div className="page-inner"><Working fallback="Загрузка правок" /></div></div>;
   if (!r)
     return (
       <div className="page">
         <div className="page-inner">
-          <Empty icon={<Check />} title="No revision waiting" actions={<Button onClick={() => go('build')}>Back to the chapters</Button>}>
+          <Empty icon={<Check />} title="Нет ожидающих правок" actions={<Button onClick={() => go('build')}>Вернуться к главам</Button>}>
             Ask for one from the notes beside a draft.
           </Empty>
         </div>
@@ -97,9 +97,9 @@ export function RevisionReview({ chapter }: { chapter: string }) {
       <div className="page-inner wide">
         <div className="page-head">
           <div>
-            <span className="eyebrow">ROUND {r.round}</span>
+            <span className="eyebrow">РАУНД {r.round}</span>
             <h1>{ch?.title || chapter}: what I’ll change</h1>
-            <p className="sub">Each change is a passage to accept or reject. Nothing is written until you apply the round, and the whole round can be undone from History.</p>
+            <p className="sub">Каждую правку можно принять или отклонить. Текст не изменится до применения раунда, который можно отменить в истории.</p>
           </div>
           <div className="actions">
             <Button variant="ghost" icon={<X />} onClick={() => post(`/life/chapters/${chapter}/revision/discard`).then(() => (refresh(), go('build')))}>
@@ -113,10 +113,10 @@ export function RevisionReview({ chapter }: { chapter: string }) {
         <div className="revision-grid">
           <aside className="stack">
             <div className="card stack">
-              <div className="eyebrow">What you said</div>
-              <p className="feedback">{r.feedback ? `“${r.feedback}”` : 'Your answers to the notes.'}</p>
+              <div className="eyebrow">Ваши слова</div>
+              <p className="feedback">{r.feedback ? `“${r.feedback}”` : 'Ваши ответы на замечания.'}</p>
               <hr />
-              <div className="eyebrow">What I’ll do</div>
+              <div className="eyebrow">Что я изменю</div>
               <ol className="plan">
                 {r.plan.map((s, n) => (
                   <li key={n} className={cx(r.overruled.includes(n) && 'overruled')}>
@@ -134,7 +134,7 @@ export function RevisionReview({ chapter }: { chapter: string }) {
             </div>
             {r.refused.length > 0 && (
               <div className="card stack">
-                <div className="eyebrow">Not changed</div>
+                <div className="eyebrow">Без изменений</div>
                 {r.refused.map((x, i) => (
                   <p key={i} className="faint small">
                     “{x.find.slice(0, 60)}”: {x.why}.
@@ -149,10 +149,10 @@ export function RevisionReview({ chapter }: { chapter: string }) {
                 {plural(r.items.length, 'change')} · {counts.accepted} accepted · {counts.rejected} rejected · the rest go in when you apply
               </span>
               <span className="faint small">
-                <Kbd>j</Kbd>/<Kbd>k</Kbd> move · <Kbd>a</Kbd>/<Kbd>r</Kbd> decide
+                <Kbd>j</Kbd>/<Kbd>k</Kbd> перемещение · <Kbd>a</Kbd>/<Kbd>r</Kbd> decide
               </span>
             </div>
-            {!r.items.length && <p className="muted">No changes to the text this round{r.plan.some((s) => s.kind === 'rule' || s.kind === 'question') ? ': only rules and questions' : ''}.</p>}
+            {!r.items.length && <p className="muted">В этом раунде текст не изменён{r.plan.some((s) => s.kind === 'rule' || s.kind === 'question') ? ': only rules and questions' : ''}.</p>}
             {r.items.map((it, i) => (
               <div key={it.id} className={cx('change-block', i === at && 'current', it.status)} onClick={() => setAt(i)}>
                 <div className="row">

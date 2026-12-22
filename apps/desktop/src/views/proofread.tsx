@@ -31,10 +31,10 @@ export function Proofread() {
   const start = async () => {
     setBusy(true);
     try {
-      const r = await run<ProofReport>('/quality/proof', {}, 'The proofread');
+      const r = await run<ProofReport>('/quality/proof', {}, 'Вычитка');
       toast({
         kind: 'success',
-        message: r.slips.length ? `The proofread fixed ${plural(r.fixed.length, 'scene')}` : 'The proofread found nothing to fix',
+        message: r.slips.length ? `The proofread fixed ${plural(r.fixed.length, 'scene')}` : 'Вычитка не выявила проблем',
         detail: r.slips.length ? `${plural(r.slips.length, 'slip')} found` : undefined,
       });
       await load();
@@ -44,13 +44,13 @@ export function Proofread() {
     }
   };
   const groups: { label: string; kind: ProofReport['slips'][number]['kind'] }[] = [
-    { label: 'One scene against another', kind: 'inconsistency' },
-    { label: 'Done too often', kind: 'repeat' },
+    { label: 'Противоречия между сценами', kind: 'inconsistency' },
+    { label: 'Слишком частые повторы', kind: 'repeat' },
   ];
   return (
     <div className="card">
       <div className="card-head">
-        <h3>Proofread the whole book</h3>
+        <h3>Вычитать всю книгу</h3>
         {report && <Badge kind={report.slips.length ? 'accent' : 'success'}>{report.slips.length ? `${plural(report.slips.length, 'slip')} fixed in ${plural(report.fixed.length, 'scene')}` : 'Nothing found'}</Badge>}
         {report && (
           <span className="faint" style={{ fontSize: 'var(--fs-label)' }}>
@@ -67,7 +67,7 @@ export function Proofread() {
           Reads every scene in one go for what slips between them: a date or a number that changes, someone who is “he” in one scene and “she” in another, the same opening used again and again. Each scene it names is then corrected, changing only those words.
           Scenes you have locked are left alone. Every change is in the book’s history and can be undone.
         </p>
-        {working && <Working job={running} fallback="Proofreading" />}
+        {working && <Working job={running} fallback="Вычитка" />}
         <StepError path="/quality/proof" hidden={working} retry={start} />
         {report &&
           !working &&
@@ -81,7 +81,7 @@ export function Proofread() {
                   {slips.map((s, i) => (
                     <li key={i}>
                       <strong>{title(s.scene)}:</strong> {s.problem}
-                      {report.failed.some((f) => f.scene === s.scene) && <span className="faint"> (could not be fixed)</span>}
+                      {report.failed.some((f) => f.scene === s.scene) && <span className="faint"> (не удалось исправить)</span>}
                     </li>
                   ))}
                 </ul>

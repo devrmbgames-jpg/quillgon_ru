@@ -34,23 +34,23 @@ export function HistoryView({ id }: { id?: string }) {
     get<Commit[]>('/history?limit=200').then((l) => {
       setLog(l);
       if (!compareBranch) setSel(id && l.some((c) => c.hash === id) ? id : (l[0]?.hash ?? null));
-    }, fail('Could not load the history'));
+    }, fail('Не удалось загрузить историю'));
   }, [p?.totals.words, p?.ripple?.round, id, reverted]);
   useEffect(() => {
-    if (sel) get(`/history/${sel}`).then(setPatch, fail('Could not load that change'));
+    if (sel) get(`/history/${sel}`).then(setPatch, fail('Не удалось загрузить изменение'));
   }, [sel]);
   useEffect(() => {
-    if (compareBranch) get<Compare>(`/branches/compare?a=main&b=${encodeURIComponent(compareBranch)}`).then(setCmp, fail('Could not compare the what-if'));
+    if (compareBranch) get<Compare>(`/branches/compare?a=main&b=${encodeURIComponent(compareBranch)}`).then(setCmp, fail('Не удалось сравнить альтернативный вариант'));
     else setCmp(null);
   }, [compareBranch]);
 
   if (!p) return null;
   const revert = async (hash: string) => {
-    const ok = await confirm({ title: 'Undo this change?', message: 'The undo is saved as a new change, so nothing is lost and you can undo it again.', confirmLabel: 'Undo this change', danger: true });
+    const ok = await confirm({ title: 'Отменить это изменение?', message: 'Отмена сохраняется как новое изменение, поэтому ничего не теряется и её можно отменить.', confirmLabel: 'Отменить изменение', danger: true });
     if (!ok) return;
     try {
-      await job('/history/revert', { hash }, 'Undoing the change');
-      toast({ kind: 'success', message: 'Change undone' });
+      await job('/history/revert', { hash }, 'Отмена изменения');
+      toast({ kind: 'success', message: 'Изменение отменено' });
     } catch {
       // job() has already reported it
     }
@@ -61,7 +61,7 @@ export function HistoryView({ id }: { id?: string }) {
       <div className="page-inner wide">
         <div className="page-head">
           <div>
-            <h1>{compareBranch ? `What-if: ${compareBranch}` : 'History'}</h1>
+            <h1>{compareBranch ? `What-if: ${compareBranch}` : 'История'}</h1>
             <p className="sub">{compareBranch ? 'Scene by scene, how this what-if differs from the main version.' : 'Every change you accept is saved here. Undo any of them; nothing is ever lost.'}</p>
           </div>
           <div className="actions">
@@ -85,24 +85,24 @@ export function HistoryView({ id }: { id?: string }) {
               {cmp.scenes.map((s) => (
                 <div className="card" key={s.id}>
                   <div className="card-head">
-                    {p.scenes.some((x) => x.id === s.id) ? <span className="faint">Scene {p.scenes.findIndex((x) => x.id === s.id) + 1}</span> : <span className="faint">New scene</span>}
+                    {p.scenes.some((x) => x.id === s.id) ? <span className="faint">Сцена {p.scenes.findIndex((x) => x.id === s.id) + 1}</span> : <span className="faint">Новая сцена</span>}
                     <h3>{p.scenes.find((x) => x.id === s.id)?.card.title}</h3>
-                    <span className="faint">Main version → {cmp.b}</span>
+                    <span className="faint">Основная версия → {cmp.b}</span>
                   </div>
                   {s.prose.a !== s.prose.b ? <ProseDiff before={body(s.prose.a)} after={body(s.prose.b)} /> : <pre className="patch">{s.card.b}</pre>}
                 </div>
               ))}
             </div>
           ) : (
-            <Empty icon={<GitBranch />} title="No scene is different yet">
-              {cmp.files.length ? `So far this what-if has changed ${plural(cmp.files.length, 'other part')} of the book, but no scenes.` : 'This what-if has not changed anything yet.'}
+            <Empty icon={<GitBranch />} title="Отличий между сценами пока нет">
+              {cmp.files.length ? `So far this what-if has changed ${plural(cmp.files.length, 'other part')} of the book, but no scenes.` : 'В альтернативном варианте ещё нет изменений.'}
             </Empty>
           )
         ) : (
           <div className="history-split">
             <div className="card tight" style={{ maxHeight: 'calc(100vh - 220px)', overflowY: 'auto' }}>
               {log.map((c) => (
-                <div key={c.hash} className={cx('timeline-commit', c.message.startsWith('Ripple') && 'ripple')} style={sel === c.hash ? { background: 'var(--accent-subtle)' } : undefined} onClick={() => setSel(c.hash)} role="button" tabIndex={0}>
+                <div key={c.hash} className={cx('timeline-commit', c.message.startsWith('Связанные изменения') && 'ripple')} style={sel === c.hash ? { background: 'var(--accent-subtle)' } : undefined} onClick={() => setSel(c.hash)} role="button" tabIndex={0}>
                   <span className="node" />
                   <span>
                     <div className="msg">{c.message}</div>
@@ -122,7 +122,7 @@ export function HistoryView({ id }: { id?: string }) {
                     </Button>
                   </div>
                   {log.find((c) => c.hash === sel)?.body && <pre className="patch" style={{ marginBottom: 12 }}>{log.find((c) => c.hash === sel)?.body}</pre>}
-                  <div className="faint" style={{ marginBottom: 8 }} title={patch.files.join('\n')}>What changed · {plural(patch.files.length, 'file')}</div>
+                  <div className="faint" style={{ marginBottom: 8 }} title={patch.files.join('\n')}>Что изменилось · {plural(patch.files.length, 'file')}</div>
                   <pre className="patch">
                     {patch.patch.split('\n').slice(0, 800).map((l, i) => (
                       <div key={i} className={l.startsWith('+') && !l.startsWith('+++') ? 'a' : l.startsWith('-') && !l.startsWith('---') ? 'd' : l.startsWith('@@') ? 'h' : ''}>
@@ -132,7 +132,7 @@ export function HistoryView({ id }: { id?: string }) {
                   </pre>
                 </>
               ) : (
-                <p className="muted">Choose a saved change to see it.</p>
+                <p className="muted">Выберите сохранённое изменение для просмотра.</p>
               )}
             </div>
           </div>
