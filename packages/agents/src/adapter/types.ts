@@ -5,6 +5,31 @@ export interface Message {
   content: string;
 }
 
+/** Public provider events only. Never request or expose raw/private reasoning. */
+export interface BackendActivity {
+  type: 'status' | 'summary' | 'text' | 'goal' | 'usage' | 'heartbeat';
+  message?: string;
+  text?: string;
+  itemId?: string;
+  append?: boolean;
+  status?: string;
+  tokensUsed?: number;
+  tokenBudget?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedInputTokens?: number;
+}
+
+export interface ModelActivity extends BackendActivity {
+  requestId: string;
+  at: number;
+  agent: string;
+  scene?: string;
+  provider: string;
+  model: string;
+  format: 'text' | 'json';
+}
+
 export interface RawRequest {
   config: ModelConfig;
   system: string;
@@ -20,6 +45,12 @@ export interface RawRequest {
   maxTokens: number;
   /** Plain-text calls only: called with each piece of text as it arrives, when the backend streams. */
   onText?: (delta: string) => void;
+  /** A native Goal may produce a replacement candidate in a later turn. */
+  onTextReset?: () => void;
+  /** The author's cancellation; no fixed wall-clock limit for Codex. */
+  signal?: AbortSignal;
+  onActivity?: (event: BackendActivity) => void;
+  goal?: { objective: string; tokenBudget: number };
 }
 
 export interface RawResponse {

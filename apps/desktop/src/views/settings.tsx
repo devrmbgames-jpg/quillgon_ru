@@ -240,7 +240,11 @@ function ModelSettings() {
   const { project: p } = useApp();
   const save = useSaver();
   const [b, setB] = useState<Book>(p!.book);
-  useEffect(() => setB(p!.book), [p!.book]);
+  const [goalBudget, setGoalBudget] = useState(String(p!.book.writing?.goal_token_budget ?? 64000));
+  useEffect(() => {
+    setB(p!.book);
+    setGoalBudget(String(p!.book.writing?.goal_token_budget ?? 64000));
+  }, [p!.book]);
   const defaults = b.kind === 'novel' ? HYBRID_E.models : BASE_MODELS;
   const tier = (t: (typeof TIERS)[number]) => modelForTier(b.models, t);
   const setTier = (t: (typeof TIERS)[number], patch: object) => setB({ ...b, models: { ...b.models, [t]: { ...tier(t), ...patch } } });
@@ -251,6 +255,13 @@ function ModelSettings() {
     && !Object.keys(b.efforts).length
     && TIERS.every((t) => tier(t).model === defaults[t].model && tier(t).effort === defaults[t].effort);
   const usesAnthropic = TIERS.some((t) => tier(t).provider === 'anthropic');
+  const goalAgents = (['writer', 'reviser'] as const).filter((agent) => {
+    const config = agent === 'writer' && b.models.writer ? b.models.writer : tier(b.agents[agent] ?? DEFAULT_AGENT_TIERS[agent]);
+    return config.provider === 'codex';
+  });
+  const goalMode = b.writing?.goal_mode ?? 'normal';
+  const goalBudgetNumber = Number(goalBudget);
+  const goalBudgetValid = Number.isInteger(goalBudgetNumber) && goalBudgetNumber >= 8000 && goalBudgetNumber <= 1000000;
   // One dial for thinking time; "custom" when the models have been set one by one.
   const base = (t: (typeof TIERS)[number]) => (tier(t).provider === 'codex' ? CODEX_MODELS : defaults)[t].effort ?? 'medium';
   const thinking = TIERS.every((t) => (tier(t).effort ?? 'medium') === base(t)) ? 'standard' : TIERS.every((t) => tier(t).effort === 'low') ? 'low' : TIERS.every((t) => tier(t).effort === 'high') ? 'high' : 'custom';
@@ -327,6 +338,36 @@ function ModelSettings() {
             onChange={(v) => setB({ ...b, writing: { ...b.writing, plan_use: v as 'freely' | 'closely' } })}
           />
         </Field>
+        {!offline && <div className="goal-settings stack">
+          <Field label="Режим работы автора и редактора" hint="Goal задаёт цель для написания и переработки (Writer и Reviser). Codex может продолжать работу в пределах заданного бюджета токенов.">
+            <div className="segmented">
+              <button type="button" aria-pressed={goalMode === 'normal'} onClick={() => setB({ ...b, writing: { ...b.writing, goal_mode: 'normal' } })}>Обычный</button>
+              <button
+                type="button" aria-pressed={goalMode === 'persistent'} disabled={goalAgents.length === 0}
+                title={goalAgents.length === 0 ? 'Выберите Codex для писателя или редактора в настройках моделей' : undefined}
+                onClick={() => setB({ ...b, writing: { ...b.writing, goal_mode: 'persistent', goal_token_budget: goalBudgetValid ? goalBudgetNumber : 64000 } })}
+              >Goal / Persistent</button>
+            </div>
+          </Field>
+          <p className="hint">
+            {goalAgents.length > 0
+              ? `Применяется к агентам на Codex: ${goalAgents.join(', ')}. Если выбранная модель поддерживает глубину persistent, она включится автоматически; иначе Goal использует текущую глубину рассуждений.`
+              : 'Доступно для моделей Codex. Выберите «Подписка ChatGPT (Codex)» или назначьте Codex писателю и редактору в расширенных настройках.'}
+          </p>
+          {goalMode === 'persistent' && <Field label="Бюджет токенов на цель" hint="От 8 000 до 1 000 000 токенов на один запуск. Больше бюджет — дольше возможная работа и выше расход лимитов подписки. Остановить запрос можно в панели «Ход работы ИИ».">
+            <input
+              className="input goal-budget" type="number" min={8000} max={1000000} step={1000}
+              value={goalBudget} aria-invalid={!goalBudgetValid}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setGoalBudget(raw);
+                const value = Number(raw);
+                if (Number.isInteger(value) && value >= 8000 && value <= 1000000) setB({ ...b, writing: { ...b.writing, goal_token_budget: value } });
+              }}
+            />
+          </Field>}
+          {goalMode === 'persistent' && !goalBudgetValid && <p className="hint" role="alert">Введите целое число от 8 000 до 1 000 000.</p>}
+        </div>}
         {offline && <div className="banner warning" style={{ marginBottom: 0 }}><Cpu /><div className="banner-body"><span className="banner-title">Офлайн-модели</span><span>Демонстрационный текст. Без API-запросов и расходов.</span></div></div>}
         {!offline && (
         <details className="advanced">
@@ -438,7 +479,7 @@ function ModelSettings() {
         </details>
         )}
         <div>
-          <Button variant="primary" icon={<Check />} onClick={() => save(() => put('/book', { book: b }))}>
+          <Button variant="primary" icon={<Check />} disabled={!offline && goalMode === 'persistent' && !goalBudgetValid} onClick={() => save(() => put('/book', { book: b }))}>
             Сохранить
           </Button>
         </div>

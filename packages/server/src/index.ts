@@ -57,7 +57,8 @@ import {
   type ReaderReport,
   type StructureAlternative,
 } from '@quillgon/core';
-import { builtinPrompt, createSuite, FILM_AGENTS, loadPrompt, suiteMode } from '@quillgon/agents';
+import { builtinPrompt, createSuite, FILM_AGENTS, loadPrompt, suiteMode, withModelExecution, ModelCancelledError } from '@quillgon/agents';
+import { JobActivityTracker, type Job } from './job-activity.js';
 import { projectSnapshot, sceneDetail } from './snapshot.js';
 import { exportManuscript } from './export.js';
 import { exportScreenplay, isFilmFormat, screenplayFile } from './screenplay-export.js';
@@ -85,31 +86,6 @@ function aboutRequest(body: Record<string, unknown>, params: Record<string, stri
     else if (typeof v === 'string' && v.length <= 4000) out[k] = v;
   }
   return out;
-}
-
-interface Job {
-  id: string;
-  name: string;
-  /** The API path that started it ("/pipeline/propose-cards") and its request's short fields. */
-  path?: string;
-  about?: Record<string, string | number | boolean>;
-  /** A page has received its result. Until then a page that comes back can still collect it. */
-  seen?: boolean;
-  /** `stopped`: the author asked it to stop, and it did at the next safe point. */
-  state: 'running' | 'done' | 'error' | 'stopped';
-  stage: string;
-  detail: string;
-  /** The scene being worked on right now, and how far through a run of items the job is. */
-  scene?: string;
-  done?: number;
-  total?: number;
-  /** This kind of job has points where it can stop and lose nothing. */
-  stoppable?: boolean;
-  /** Asked to stop; it will at the next safe point. */
-  stopping?: boolean;
-  result?: unknown;
-  error?: string;
-  started: number;
 }
 
 /** Thrown inside a job at a safe point after the author asked it to stop. */
@@ -166,6 +142,9 @@ export class NovelServer {
   private routes: { method: string; pattern: RegExp; keys: string[]; handler: Handler; open: boolean }[] = [];
   private clients = new Set<http.ServerResponse>();
   private jobs = new Map<string, Job>();
+  private jobControllers = new Map<string, AbortController>();
+  private runningJobs = new Set<Promise<unknown>>();
+  private closing = false;
   /** Each running job's request (path and body), to attach a repeat request to it. */
   private jobKeys = new Map<string, string>();
   private watcher: fs.FSWatcher | null = null;
@@ -195,15 +174,23 @@ export class NovelServer {
   }
 
   close() {
+    this.closing = true;
+    for (const controller of this.jobControllers.values()) controller.abort(new ModelCancelledError());
     this.watcher?.close();
+    if (this.reloadTimer) clearTimeout(this.reloadTimer);
     for (const c of this.clients) c.end();
-    this.engine?.store.close();
+    this.clients.clear();
+    const store = this.engine?.store;
+    // Let cancellation finish preserving completed stages before closing its database.
+    if (this.runningJobs.size) void Promise.allSettled([...this.runningJobs]).finally(() => store?.close());
+    else store?.close();
     this.http.close();
   }
 
   // ------------------------------------------------------------------ project lifecycle
 
   open(dir: string) {
+    this.assertIdle('open another book');
     if (typeof dir !== 'string' || !dir.trim()) throw new HttpError(400, 'dir is required');
     const abs = path.resolve(expandHome(dir));
     if (!fs.existsSync(path.join(abs, paths.book))) throw new HttpError(404, `no book.yaml in ${abs}`);
@@ -215,6 +202,8 @@ export class NovelServer {
     this.watcher = null;
     this.engine?.store.close();
     this.engine = engine;
+    this.jobs.clear();
+    this.restoreJobActivity(abs);
     store.on((e) => {
       this.quietUntil = Date.now() + 800;
       this.broadcast('store', e);
@@ -242,6 +231,7 @@ export class NovelServer {
 
   /** Never swap the project out from under a running job: wait for the queue to drain. */
   private externalReload(file: string) {
+    if (this.closing) return;
     if (this.active) {
       this.pendingReload = file;
       return;
@@ -252,7 +242,8 @@ export class NovelServer {
 
   /** Refuse operations that replace the whole project (branch switch, revert) while a job runs. */
   assertIdle(what: string) {
-    if (this.active) throw new HttpError(409, `wait for the running job to finish before you ${what}`);
+    if (this.closing) throw new HttpError(503, 'Quillgon is shutting down');
+    if (this.active || this.runningJobs.size) throw new HttpError(409, `wait for the running job to finish before you ${what}`);
   }
 
   // ------------------------------------------------------------------ events and jobs
@@ -264,6 +255,7 @@ export class NovelServer {
 
   /** Run a long operation in the background; progress and completion go out over SSE. */
   job(name: string, fn: (progress: JobProgress) => Promise<unknown>, opts: { queue?: boolean } = {}): { job: string } {
+    if (this.closing) throw new HttpError(503, 'Quillgon is shutting down');
     const origin = jobOrigin.getStore();
     const key = origin ? `${origin.path}|${JSON.stringify(origin.body)}` : null;
     // The same request again while it is still running (a page that came back, a second
@@ -282,12 +274,41 @@ export class NovelServer {
       stage: queued ? 'queued' : 'starting',
       detail: queued ? `Waiting for “${this.runningLabel()}” to finish` : '',
       started: Date.now(),
+      ...(queued ? { cancellable: true } : {}),
       ...(STOPPABLE.has(name) ? { stoppable: true } : {}),
     };
+    const controller = new AbortController();
+    this.jobControllers.set(id, controller);
+    const bookDir = this.engine?.store.dir;
+    let updateTimer: NodeJS.Timeout | undefined;
+    let lastSaved = 0;
+    const persist = () => {
+      if (!bookDir) return;
+      try {
+        const dir = path.join(bookDir, '.engine', 'jobs');
+        fs.mkdirSync(dir, { recursive: true });
+        const file = path.join(dir, `${id}.json`);
+        // The console survives a restart. Results are owned by their original UI flow.
+        fs.writeFileSync(file + '.tmp', JSON.stringify({ ...job, result: undefined, seen: true }));
+        fs.renameSync(file + '.tmp', file);
+        lastSaved = Date.now();
+      } catch (error) {
+        console.warn('[Quillgon] Could not preserve job activity:', (error as Error).message);
+      }
+    };
+    const activity = new JobActivityTracker(job, () => {
+      if (updateTimer) return;
+      updateTimer = setTimeout(() => {
+        updateTimer = undefined;
+        this.broadcast('job', job);
+        if (Date.now() - lastSaved >= 2000) persist();
+      }, 250);
+    });
     this.jobs.set(id, job);
     if (inQueue) this.active++;
     this.broadcast('job', job);
     const progress: JobProgress = (stage, detail = '', at) => {
+      if (controller.signal.aborted) throw new ModelCancelledError();
       // Asked to stop: do it here if nothing is half-done, otherwise carry on to the next safe point.
       // A report with no position (a step inside one item) keeps the position already known.
       if (at) {
@@ -298,28 +319,36 @@ export class NovelServer {
       if (job.stopping && (at?.safe || stage === 'starting')) throw new JobStopped();
       job.stage = stage;
       if (!job.stopping) job.detail = detail;
+      activity.stage(detail || stage);
       this.broadcast('job', job);
     };
+    const execute = () => withModelExecution({ signal: controller.signal, onActivity: event => activity.accept(event) }, async () => {
+      if (controller.signal.aborted || this.closing) throw new ModelCancelledError();
+      if (queued) progress('starting');
+      return fn(progress);
+    });
     const run = inQueue
-      ? this.queue.then(() => {
-          if (queued) progress('starting');
-          return fn(progress);
-        })
-      : Promise.resolve().then(() => fn(progress));
+      ? this.queue.then(execute)
+      : Promise.resolve().then(execute);
     if (inQueue) this.queue = run.catch(() => undefined);
-    run
+    const settled = run
       .then((result) => {
         job.state = 'done';
         job.result = result;
       })
       .catch((e: Error) => {
-        job.state = e instanceof JobStopped ? 'stopped' : 'error';
+        job.state = e instanceof JobStopped || controller.signal.aborted || e instanceof ModelCancelledError ? 'stopped' : 'error';
         job.error = e.message;
       })
       .finally(() => {
+        if (updateTimer) clearTimeout(updateTimer);
+        job.finished = Date.now();
+        job.cancellable = false;
+        this.jobControllers.delete(id);
+        persist();
         if (inQueue) this.active--;
         this.broadcast('job', job);
-        if (!this.active && this.pendingReload) {
+        if (!this.closing && !this.active && this.pendingReload) {
           const file = this.pendingReload;
           this.pendingReload = null;
           this.externalReload(file);
@@ -327,9 +356,16 @@ export class NovelServer {
         this.jobKeys.delete(id);
         // Keep finished jobs a while for late pollers, and a result no page has collected
         // yet for longer: someone who left mid-job may come back hours later.
-        setTimeout(() => job.seen && this.jobs.delete(id), 10 * 60_000).unref();
-        setTimeout(() => this.jobs.delete(id), 6 * 3_600_000).unref();
+        const expire = () => {
+          // Keep the latest console snapshots even after their result has been collected.
+          const recent = [...this.jobs.values()].sort((a, b) => b.started - a.started).slice(0, 20);
+          if (!recent.some(item => item.id === id)) this.jobs.delete(id);
+        };
+        setTimeout(() => { if (job.seen) expire(); }, 10 * 60_000).unref();
+        setTimeout(expire, 6 * 3_600_000).unref();
       });
+    this.runningJobs.add(settled);
+    void settled.finally(() => this.runningJobs.delete(settled));
     return { job: id };
   }
 
@@ -347,6 +383,46 @@ export class NovelServer {
     j.detail = j.stage === 'queued' ? 'Stopping' : 'Finishing this step, then stopping';
     this.broadcast('job', j);
     return true;
+  }
+
+  /** Immediate cancellation of an in-flight model request (or a queued job). */
+  cancelJob(id: string): boolean {
+    const job = this.jobs.get(id);
+    const controller = this.jobControllers.get(id);
+    if (!job || job.state !== 'running' || !job.cancellable || !controller) return false;
+    job.stopping = true;
+    job.cancellable = false;
+    job.detail = 'Отмена запроса…';
+    controller.abort(new ModelCancelledError());
+    this.broadcast('job', job);
+    return true;
+  }
+
+  private restoreJobActivity(bookDir: string) {
+    const dir = path.join(bookDir, '.engine', 'jobs');
+    try {
+      const saved = fs.readdirSync(dir).filter(name => name.endsWith('.json')).flatMap(name => {
+        try {
+          const file = path.join(dir, name);
+          if (fs.statSync(file).size > 2_000_000) return [];
+          const job = JSON.parse(fs.readFileSync(file, 'utf8')) as Job;
+          if (typeof job.id !== 'string' || typeof job.started !== 'number' || !job.activity?.events) return [];
+          return [{ job, file }];
+        } catch { return []; }
+      }).sort((a, b) => b.job.started - a.job.started);
+      for (const { job } of saved.slice(0, 20)) {
+        if (job.state === 'running') {
+          job.state = 'stopped';
+          job.detail = 'Прервано при закрытии приложения. Полученный текст сохранён в журнале.';
+          job.finished = job.activity?.lastEventAt ?? job.started;
+        }
+        job.cancellable = false;
+        job.seen = true;
+        job.result = undefined;
+        this.jobs.set(job.id, job);
+      }
+      for (const { file } of saved.slice(20)) fs.rmSync(file, { force: true });
+    } catch { /* No history yet. */ }
   }
 
   /** The prose of a scene, sent to the editor as it is written, a few times a second. */
@@ -578,13 +654,16 @@ export class NovelServer {
       true,
     );
     // What is running now: a page that was reloaded or came back finds its work here.
-    r('GET', '/api/jobs', ({ server, query }) => [...server.jobs.values()].filter((j) => (query.has('finished') ? j.state !== 'running' && !j.seen : j.state === 'running')), true);
+    r('GET', '/api/jobs', ({ server, query }) => query.has('recent')
+      ? [...server.jobs.values()].sort((a, b) => b.started - a.started).slice(0, 20)
+      : [...server.jobs.values()].filter((j) => (query.has('finished') ? j.state !== 'running' && !j.seen : j.state === 'running')), true);
     r('POST', '/api/jobs/:id/seen', ({ params, server }) => {
       const j = server.jobs.get(params.id);
       if (j) j.seen = true;
       return { ok: true };
     }, true);
     r('POST', '/api/jobs/:id/stop', ({ params, server }) => ({ ok: server.stopJob(params.id) }), true);
+    r('POST', '/api/jobs/:id/cancel', ({ params, server }) => ({ ok: server.cancelJob(params.id) }), true);
     r('GET', '/api/jobs/:id', ({ params, server }) => server.jobs.get(params.id) ?? { id: params.id, state: 'gone' }, true);
 
     r('GET', '/api/project', ({ engine }) => projectSnapshot(engine));

@@ -1,11 +1,13 @@
 import { z, type ZodType } from 'zod';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import { modelForTier, preserveBookPunctuation, type Book, type ModelConfig, type ModelTier } from '@quillgon/core';
-import type { Backend, Message, RawRequest, RawResponse, UsageRecord } from './types.js';
+import type { Backend, BackendActivity, Message, RawRequest, RawResponse, UsageRecord } from './types.js';
 import { BackendError, OutputLimitError, RefusalError, SchemaFailure } from './types.js';
 import { stripInventedNulls } from './schema.js';
 import { undashAll } from './dashes.js';
 import { bookSystem } from './language.js';
+import { modelExecution, ModelCancelledError } from './execution.js';
 
 type Effort = NonNullable<ModelConfig['effort']>;
 type Timing = Pick<UsageRecord, 'ms' | 'effort' | 'lowered_from'>;
@@ -187,15 +189,79 @@ export class ModelAdapter {
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 
-  private async call(backend: Backend, req: RawRequest, onRetry?: () => void): Promise<RawResponse> {
+  private async observedAttempt(backend: Backend, req: RawRequest, scene?: string): Promise<RawResponse> {
+    const execution = modelExecution();
+    if (execution?.signal.aborted) throw new ModelCancelledError();
+    const requestId = randomUUID();
+    const emit = (event: BackendActivity) => execution?.onActivity({
+      ...event, requestId, at: Date.now(), agent: req.schemaName, scene,
+      provider: req.config.provider, model: req.config.model || 'по умолчанию',
+      format: req.jsonSchema ? 'json' : 'text',
+    });
+    emit({ type: 'status', status: 'started', message: `Запрос к ${req.config.provider}: ${req.schemaName}` });
+    emit({ type: 'status', message: `Контекст: ${(req.system.length + JSON.stringify(req.messages).length).toLocaleString('ru-RU')} символов. Модель: ${req.config.model || 'по умолчанию'}${req.config.effort ? `; уровень: ${req.config.effort}` : ''}${req.goal ? `; Goal: ${req.goal.tokenBudget.toLocaleString('ru-RU')} токенов` : ''}.` });
+    try {
+      const response = await this.attempt(backend, {
+        ...req,
+        signal: execution?.signal,
+        onActivity: emit,
+        // Codex has richer per-item notifications; other providers use their text stream.
+        onText: req.config.provider === 'codex' ? req.onText : delta => {
+          emit({ type: 'text', text: delta, append: true });
+          req.onText?.(delta);
+        },
+      });
+      if (execution?.signal.aborted) throw new ModelCancelledError();
+      emit({ type: 'text', text: response.text, append: false });
+      emit({ type: 'usage', inputTokens: response.inputTokens, outputTokens: response.outputTokens, cachedInputTokens: response.cacheReadTokens });
+      emit({ type: 'status', status: 'completed', message: 'Ответ получен' });
+      return response;
+    } catch (error) {
+      const cancelled = execution?.signal.aborted;
+      emit({ type: 'status', status: cancelled ? 'cancelled' : 'failed', message: cancelled ? 'Запрос отменён автором' : (error as Error).message });
+      if (cancelled) throw new ModelCancelledError();
+      throw error;
+    }
+  }
+
+  private goalFor(agent: string, config: ModelConfig): RawRequest['goal'] {
+    const writing = this.book().writing;
+    if (config.provider !== 'codex' || writing.goal_mode !== 'persistent' || !['writer.write', 'reviser.revise-prose'].includes(agent)) return undefined;
+    return {
+      tokenBudget: writing.goal_token_budget ?? 64000,
+      objective: [
+        agent === 'writer.write' ? 'Заверши одну литературную сцену по полученному заданию автора.' : 'Заверши указанную автором правку одной сцены, сохраняя удачные места и масштаб поручения.',
+        'Выполни цель и исход сцены, сохрани установленный канон и индивидуальные голоса. Удерживай заданный голос рассказчика в начале, середине и конце.',
+        'Распределяй внимание по значению события: небольшому жесту или короткому панчлайну достаточно места для его эффекта; доводи уместные шутки до завершения.',
+        'Перед завершением перечитай всю сцену, исправь конкретные существенные недочёты и верни окончательный результат в формате исходного задания.',
+        'Заверши цель, когда результат выполняет поручение. Сохраняй выразительные решения; повторная полировка ради самой полировки не нужна.',
+      ].join(' '),
+    };
+  }
+
+  private async call(backend: Backend, req: RawRequest, onRetry?: () => void, scene?: string): Promise<RawResponse> {
     for (let n = 0; ; n++) {
       try {
-        return await this.attempt(backend, req);
+        return await this.observedAttempt(backend, req, scene);
       } catch (e) {
+        if (modelExecution()?.signal.aborted) throw new ModelCancelledError();
         if (n >= this.retries || !isTransient(e)) throw e;
         onRetry?.();
         const base = Math.min(60_000, this.backoff * 4 ** n);
-        await this.sleep(Math.min(120_000, retryAfterMs(e) ?? base * (0.75 + Math.random() * 0.5)));
+        const signal = modelExecution()?.signal;
+        let abort: (() => void) | undefined;
+        try {
+          await Promise.race([
+            this.sleep(Math.min(120_000, retryAfterMs(e) ?? base * (0.75 + Math.random() * 0.5))),
+            ...(signal ? [new Promise<never>((_, reject) => {
+              abort = () => reject(new ModelCancelledError());
+              signal.addEventListener('abort', abort, { once: true });
+              if (signal.aborted) abort();
+            })] : []),
+          ]);
+        } finally {
+          if (abort) signal?.removeEventListener('abort', abort);
+        }
       }
     }
   }
@@ -227,7 +293,7 @@ export class ModelAdapter {
       this.log({ agent: opts.agent, tier: opts.tier, scene: opts.scene }, config, res?.model ?? config.model, res?.inputTokens ?? 0, res?.outputTokens ?? 0, 1, !error, res?.cacheWriteTokens ?? 0, res?.cacheReadTokens ?? 0, error, { ms: Date.now() - started, ...(config.effort ? { effort: config.effort } : {}) });
     try {
       // A retry after a dropped stream starts the text again, so the listener is told to start over.
-      const res = await this.call(backend, { config, system: bookSystem(opts.system, this.book(), this.projectDir), messages: opts.messages, schemaName: opts.agent, maxTokens: opts.maxTokens ?? 32000, onText: opts.onText }, opts.onRestart);
+      const res = await this.call(backend, { config, system: bookSystem(opts.system, this.book(), this.projectDir), messages: opts.messages, schemaName: opts.agent, maxTokens: opts.maxTokens ?? 32000, onText: opts.onText, onTextReset: opts.onRestart, goal: this.goalFor(opts.agent, config) }, opts.onRestart, opts.scene);
       if (!res.text.trim()) throw new BackendError(`${opts.agent}: the model returned no text`, false);
       log(res);
       return res.text;
@@ -261,7 +327,7 @@ export class ModelAdapter {
       for (attempt = 1; attempt <= 3; attempt++) {
         let res: RawResponse;
         try {
-          res = await this.call(backend, { config, system, messages, jsonSchema, schemaName: opts.schemaName, maxTokens: opts.maxTokens ?? 32000 });
+          res = await this.call(backend, { config, system, messages, jsonSchema, schemaName: opts.schemaName, maxTokens: opts.maxTokens ?? 32000, goal: attempt === 1 ? this.goalFor(opts.agent, config) : undefined }, undefined, opts.scene);
         } catch (e) {
           if (!(e instanceof OutputLimitError)) throw e;
           // Billed even though it failed. Reasoning shares the output limit, so the same

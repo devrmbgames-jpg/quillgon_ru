@@ -283,6 +283,10 @@ export const Book = z.object({
        * better. `closely`: it also gets the plan's beats and follows them in order.
        */
       plan_use: z.enum(['freely', 'closely']).default('freely'),
+      /** Native Codex Goal for prose writing and rewriting; existing books stay unchanged. */
+      goal_mode: z.enum(['normal', 'persistent']).optional(),
+      /** Native Goal token budget per writing request, independent of elapsed time. */
+      goal_token_budget: z.number().int().min(8000).max(1000000).optional(),
       /** Opt-in. Opening an old project must not change its generation settings. */
       remember_prose: z.boolean().optional(),
       /** Use authored cast profiles and scoped canon; do not overwrite existing profiles during planning. */

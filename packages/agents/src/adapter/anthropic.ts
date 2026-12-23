@@ -59,8 +59,8 @@ export class AnthropicBackend implements Backend {
       ...(fallbackCapable ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
     };
     const stream = fallbackCapable
-      ? client.beta.messages.stream(params as unknown as Parameters<typeof client.beta.messages.stream>[0])
-      : client.messages.stream(params as unknown as Parameters<typeof client.messages.stream>[0]);
+      ? client.beta.messages.stream(params as unknown as Parameters<typeof client.beta.messages.stream>[0], { signal: req.signal })
+      : client.messages.stream(params as unknown as Parameters<typeof client.messages.stream>[0], { signal: req.signal });
     if (req.onText) (stream as { on(event: 'text', fn: (delta: string) => void): unknown }).on('text', req.onText);
     const msg = (await stream.finalMessage()) as Anthropic.Message & { stop_details?: { category?: string; explanation?: string } };
     if (msg.stop_reason === 'refusal') {

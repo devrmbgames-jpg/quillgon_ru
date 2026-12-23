@@ -59,7 +59,7 @@ export class OpenAIBackend implements Backend {
         // No format at all for prose: the model writes free text.
         ...(req.jsonSchema ? { text: { format: schema ? { type: 'json_schema' as const, name: req.schemaName.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64), strict: true, schema } : { type: 'json_object' as const } } } : {}),
         stream: true,
-      });
+      }, { signal: req.signal });
     } catch (e) {
       throw accountIssue(e) ?? e;
     }

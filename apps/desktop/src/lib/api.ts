@@ -60,6 +60,22 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let retryDelay = 1000;
 let dropped = false;
 
+/** This is the connection to Quillgon, not a signal that a model is making progress. */
+export type EventConnectionState = 'connecting' | 'connected' | 'reconnecting';
+let connectionState: EventConnectionState = 'connecting';
+const connectionListeners = new Set<() => void>();
+export const getEventConnectionState = () => connectionState;
+export function subscribeEventConnection(listener: () => void): () => void {
+  connectionListeners.add(listener);
+  if (!source && !retryTimer) connect();
+  return () => connectionListeners.delete(listener);
+}
+function setEventConnection(state: EventConnectionState) {
+  if (state === connectionState) return;
+  connectionState = state;
+  for (const listener of connectionListeners) listener();
+}
+
 function emit(type: string, data: unknown) {
   for (const l of listeners) {
     try {
@@ -72,6 +88,7 @@ function emit(type: string, data: unknown) {
 
 function connect() {
   retryTimer = null;
+  setEventConnection(dropped ? 'reconnecting' : 'connecting');
   const es = new EventSource(`${BASE}/api/events?token=${encodeURIComponent(TOKEN)}`);
   source = es;
   for (const t of ['store', 'reloaded', 'job', 'draft', 'hello']) {
@@ -87,17 +104,19 @@ function connect() {
   }
   es.onopen = () => {
     retryDelay = 1000;
+    setEventConnection('connected');
     // Events sent while we were disconnected are lost: tell listeners to catch up.
     if (dropped) (dropped = false), emit('reconnected', {});
   };
   es.onerror = () => {
     dropped = true;
+    setEventConnection('reconnecting');
     // The browser retries by itself while CONNECTING; once CLOSED (an HTTP error, a server
     // restart that refused us) it gives up, so reconnect with backoff.
     if (es.readyState !== EventSource.CLOSED) return;
     es.close();
     if (source === es) source = null;
-    if (!retryTimer && listeners.size) {
+    if (!retryTimer && (listeners.size || connectionListeners.size)) {
       retryTimer = setTimeout(connect, retryDelay);
       retryDelay = Math.min(retryDelay * 2, 30000);
     }
@@ -120,6 +139,9 @@ export class JobStoppedError extends Error {
 
 /** Ask a running job to stop at its next safe point. */
 export const stopJob = (id: string) => post<{ ok: boolean }>(`/jobs/${id}/stop`);
+
+/** Cancel the provider request now, rather than waiting for the next completed step. */
+export const cancelJob = (id: string) => post<{ ok: boolean }>(`/jobs/${id}/cancel`);
 
 /** Start a background job and resolve with its result. Progress arrives via onProgress. */
 export async function runJob<T = any>(path: string, body: unknown = {}, onProgress?: (j: Job) => void): Promise<T> {

@@ -12,11 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('node:fs/promises', () => ({
   default: { mkdtemp: mocks.mkdtemp, rm: mocks.rm },
 }));
-vi.mock('@openai/codex-sdk', () => ({
-  Codex: class {
-    startThread() { return { run: mocks.run }; }
-  },
-}));
+vi.mock('../src/adapter/codex-app-server.js', () => ({ runCodexAppServer: mocks.run }));
 
 import { CodexBackend } from '../src/adapter/codex.js';
 
@@ -41,10 +37,7 @@ describe('Codex temporary directory cleanup', () => {
     vi.resetAllMocks();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     mocks.mkdtemp.mockResolvedValue(directory);
-    mocks.run.mockResolvedValue({
-      finalResponse: expected.text,
-      usage: { input_tokens: 100, cached_input_tokens: 25, output_tokens: 10 },
-    });
+    mocks.run.mockResolvedValue(expected);
     mocks.rm.mockResolvedValue(undefined);
   });
   afterEach(() => vi.restoreAllMocks());

@@ -1,4 +1,5 @@
 export * from './adapter/types.js';
+export { withModelExecution, ModelCancelledError } from './adapter/execution.js';
 export * from './adapter/structured.js';
 export { AnthropicBackend } from './adapter/anthropic.js';
 export { nativeSchema, strictify, stripInventedNulls, type SchemaDialect } from './adapter/schema.js';

@@ -223,6 +223,25 @@ export interface HealthEvent {
   message: string;
 }
 
+export interface JobActivityEvent {
+  id: number;
+  at: number;
+  type: 'status' | 'summary' | 'goal' | 'usage';
+  message: string;
+  agent?: string;
+  requestId?: string;
+}
+
+export interface JobActivity {
+  events: JobActivityEvent[];
+  lastEventAt?: number;
+  heartbeatAt?: number;
+  request?: { id: string; agent: string; provider: string; model: string; started: number; finished?: number };
+  output?: { text: string; format: 'text' | 'json'; updatedAt: number; requestId: string };
+  goal?: { status: string; tokenBudget?: number; tokensUsed?: number };
+  truncated?: boolean;
+}
+
 export interface Job {
   id: string;
   name: string;
@@ -237,8 +256,11 @@ export interface Job {
   /** It can be stopped between items; and whether that has been asked. */
   stoppable?: boolean;
   stopping?: boolean;
+  cancellable?: boolean;
+  activity?: JobActivity;
   /** When the server started it (ms since the epoch). */
   started?: number;
+  finished?: number;
   /** The API path that started it ("/pipeline/propose-cards") and the request's short fields. */
   path?: string;
   about?: Record<string, string | number | boolean>;

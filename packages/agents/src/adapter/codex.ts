@@ -1,10 +1,9 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { Codex } from '@openai/codex-sdk';
 import type { Backend, RawRequest, RawResponse } from './types.js';
-import { nativeSchema } from './schema.js';
 import { BackendError } from './types.js';
+import { runCodexAppServer } from './codex-app-server.js';
 
 /**
  * What the Codex child process may see: enough to find its home, its saved ChatGPT login,
@@ -24,33 +23,14 @@ export class CodexBackend implements Backend {
   async call(req: RawRequest): Promise<RawResponse> {
     const workingDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'quillgon-codex-'));
     try {
-      const env = codexEnv();
-      const codex = new Codex({
-        // An installed desktop app does not ship the Codex binary: point at the user's own
-        // (`which codex`) with QUILLGON_CODEX_PATH.
-        ...(process.env.QUILLGON_CODEX_PATH ? { codexPathOverride: process.env.QUILLGON_CODEX_PATH } : {}),
-        env,
-        config: { forced_login_method: 'chatgpt', model_provider: 'openai', features: { shell_tool: false, apps: false } },
-        configOverrides: ['mcp_servers={}'],
-      });
-      const thread = codex.startThread({
-        ...(req.config.model ? { model: req.config.model } : {}),
-        modelReasoningEffort: req.config.effort,
-        workingDirectory,
-        skipGitRepoCheck: true,
-        sandboxMode: 'read-only',
-        approvalPolicy: 'never',
-        networkAccessEnabled: false,
-        webSearchMode: 'disabled',
-      });
-      const result = await thread.run(
-        `${req.system}\n\nUse only the supplied story context. ${req.jsonSchema ? 'Return the requested JSON' : 'Return only the requested text'}; do not use tools or inspect files.\n\nConversation:\n${JSON.stringify(req.messages)}`,
-        { ...(req.jsonSchema ? { outputSchema: nativeSchema(req.jsonSchema) } : {}) },
-      );
-      const cached = result.usage?.cached_input_tokens ?? 0;
-      return { text: result.finalResponse, inputTokens: (result.usage?.input_tokens ?? 0) - cached, cacheReadTokens: cached, outputTokens: result.usage?.output_tokens ?? 0, model: req.config.model || 'codex-account-default' };
+      return await runCodexAppServer(req, workingDirectory, codexEnv());
     } catch (error) {
+      if (req.signal?.aborted || (error as Error).name === 'AbortError') throw error;
+      if (error instanceof BackendError) throw error;
       const message = (error as Error).message;
+      if (req.goal && /goals? feature|unknown (variant|method).*goal|method.*not found|does not support goals/i.test(message)) {
+        throw new BackendError(`Установленный Codex не поддерживает Goal. Обновите зависимости проекта или внешний CLI из QUILLGON_CODEX_PATH. Обычный режим доступен в настройках написания. ${message}`, false);
+      }
       if (/model_not_in_accessible_catalog|model_not_found/i.test(message)) {
         const runtime = process.env.QUILLGON_CODEX_PATH
           ? `Проверьте версию внешнего CLI (QUILLGON_CODEX_PATH: ${process.env.QUILLGON_CODEX_PATH}).`

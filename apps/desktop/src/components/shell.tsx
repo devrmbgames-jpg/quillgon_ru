@@ -46,6 +46,7 @@ import { useResumable } from '../lib/jobs';
 import { ago, cx, isMac, keys, loadPref, mod, plural, savePref } from '../lib/util';
 import { Button, Drawer, Kbd, StopButton, SyncBadge, stageName } from './ui';
 import { elapsedText, jobHome } from '../lib/job-labels';
+import { JobConsoleLauncher } from './job-console';
 import { usePrompt } from './confirm';
 import { menuKeyDown, useEscape } from '../lib/layers';
 
@@ -316,7 +317,7 @@ export function TopBar() {
           </>
         )}
       </div>
-      <div className="spacer" /><WorkChip /><ThemeToggle />
+      <div className="spacer" /><WorkChip /><JobConsoleLauncher /><ThemeToggle />
       {project.mode === 'offline' && (
         <span className="badge warning" title="Демонстрационный режим: ИИ не используется, вместо текста подставляются примеры. Режим можно изменить в настройках.">
           <CloudOff /> Демонстрационный режим

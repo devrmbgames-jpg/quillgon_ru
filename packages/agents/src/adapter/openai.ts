@@ -18,7 +18,7 @@ export class OpenAICompatibleBackend implements Backend {
     try {
       res = await fetch(`${base}/chat/completions`, {
         method: 'POST',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: req.signal ? AbortSignal.any([req.signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
         headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
         body: JSON.stringify({
           model: req.config.model,

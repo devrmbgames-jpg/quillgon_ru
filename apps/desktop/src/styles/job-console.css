@@ -1,0 +1,56 @@
+.job-console-trigger { flex-shrink: 0; }
+.job-console-count { min-width: 17px; padding: 1px 5px; border-radius: var(--r-pill); background: var(--accent-subtle); color: var(--accent); font-size: 11px; }
+.drawer:has(> .dialog-body > .job-console) { width: min(840px, 100vw); }
+.drawer:has(> .dialog-body > .job-console) > .dialog-body { display: flex; min-height: 0; overflow: hidden; }
+.job-console { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; width: 100%; color: var(--text); }
+.job-console h3 { font-size: 14px; margin: 0; }
+.job-console-connection { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px; flex-shrink: 0; }
+.job-console-connection.connected { color: var(--success); }
+.job-console-connection.reconnecting { color: var(--warning); }
+.job-console-picker { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); flex-shrink: 0; }
+.job-console-picker select { width: 100%; min-width: 0; }
+.job-console-overview { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-m); background: var(--surface-2); flex-shrink: 0; }
+.job-console-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.job-console-heading > div { min-width: 0; }
+.job-console-heading .btn { flex-shrink: 0; }
+.job-console-state { display: inline-block; margin-top: 3px; font-size: 11px; color: var(--text-2); }
+.job-console-state.done { color: var(--success); }
+.job-console-state.error { color: var(--danger); }
+.job-console-detail { margin: 0; font-size: 12px; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 90px; overflow-y: auto; }
+.job-console-metrics { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.job-console-metrics dt { color: var(--text-3); font-size: 11px; }
+.job-console-metrics dd { margin: 2px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.job-console-request, .job-console-goal { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-2); overflow-wrap: anywhere; }
+.job-console-goal { padding: 8px 10px; background: var(--accent-subtle); border-radius: var(--r-s); color: var(--accent); }
+.job-console-quiet, .job-console-retention, .job-console-truncated { margin: 0; color: var(--text-3); font-size: 11px; line-height: 1.5; }
+.job-console-retention { flex-shrink: 0; }
+.job-console-stale, .job-console-truncated { color: var(--warning); }
+.job-console-error { margin: 0; color: var(--danger); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.job-console-feed-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.job-console-feed-head label { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--text-2); font-size: 11px; }
+.job-console-feed-head input { accent-color: var(--accent); }
+.job-console-feed { flex: 1; min-height: 150px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--r-m); background: var(--bg-sunken); padding: 12px; }
+.job-console-event + .job-console-event, .job-console-output { margin-top: 12px; }
+.job-console-event header, .job-console-output header { display: flex; align-items: center; gap: 7px; color: var(--text-3); font-size: 11px; flex-wrap: wrap; }
+.job-console-event header strong, .job-console-output header strong { color: var(--text-2); font-weight: 500; }
+.job-console-event header time, .job-console-output header time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.job-console-event p { margin: 4px 0 0; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.job-console-event.summary { padding: 10px 12px; border-left: 2px solid var(--accent); background: var(--surface); border-radius: 0 var(--r-s) var(--r-s) 0; }
+.job-console-output { padding-top: 12px; border-top: 1px solid var(--border); }
+.job-console-output pre { margin: 8px 0 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.job-console-empty { padding: 12px 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.goal-settings { padding: 14px; border: 1px solid var(--border); border-radius: var(--r-m); background: var(--surface-2); }
+.goal-settings .goal-budget { max-width: 260px; }
+@media (max-width: 1100px) {
+  .job-console-trigger-label { display: none; }
+}
+@media (max-width: 520px) {
+  .job-console-heading { flex-wrap: wrap; }
+  .job-console-metrics { gap: 8px 16px; }
+  .job-console-feed-head { flex-wrap: wrap; }
+}
+@media (max-height: 700px) {
+  .drawer:has(> .dialog-body > .job-console) > .dialog-body { overflow-y: auto; }
+  .job-console { min-height: min-content; }
+  .job-console-feed { flex: 0 0 260px; }
+}
