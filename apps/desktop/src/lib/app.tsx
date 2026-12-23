@@ -6,7 +6,7 @@ import type { Job, Snapshot } from './types';
 import { allowUnload, describeUnsaved, flushUnsaved, installUnloadGuard, runningWork, setRunningWork, unsavedChanges } from './unsaved';
 import { useConfirm } from '../components/confirm';
 
-export type View = 'books' | 'dashboard' | 'build' | 'outline' | 'scene' | 'ripple' | 'threads' | 'characters' | 'reader' | 'covers' | 'history' | 'settings' | 'sessions' | 'timeline' | 'notebook' | 'share' | 'revision';
+export type View = 'books' | 'dashboard' | 'build' | 'outline' | 'scene' | 'project-edit' | 'ripple' | 'threads' | 'characters' | 'reader' | 'covers' | 'history' | 'settings' | 'sessions' | 'timeline' | 'notebook' | 'share' | 'revision';
 export interface Route {
   view: View;
   id?: string;

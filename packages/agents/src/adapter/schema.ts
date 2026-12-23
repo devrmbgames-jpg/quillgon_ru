@@ -74,7 +74,20 @@ export function stripInventedNulls(value: unknown, schema: unknown): unknown {
   if (Array.isArray(value)) return s.items ? value.map((v) => stripInventedNulls(v, s.items)) : value;
   const branches = [s.anyOf, s.oneOf].find(Array.isArray) as unknown[] | undefined;
   if (!s.properties && branches) {
-    const obj = branches.find((b) => !!b && typeof b === 'object' && (b as Record<string, unknown>).properties);
+    const objects = branches.filter((b): b is Record<string, unknown> => !!b && typeof b === 'object' && !!(b as Record<string, unknown>).properties);
+    // A discriminated union's later alternatives may have different optional
+    // fields. Using the first shape would leave invented nulls in the real branch
+    // (or erase a legitimate nullable field using another branch's rules).
+    const matchesDiscriminator = (branch: Record<string, unknown>) => {
+      const literals = Object.entries(branch.properties as Record<string, unknown>).filter(([, p]) =>
+        !!p && typeof p === 'object' && (Object.hasOwn(p, 'const') || Array.isArray((p as Record<string, unknown>).enum)));
+      return literals.length > 0 && literals.every(([key, p]) => {
+        const property = p as Record<string, unknown>;
+        const actual = (value as Record<string, unknown>)[key];
+        return Object.hasOwn(property, 'const') ? actual === property.const : (property.enum as unknown[]).includes(actual);
+      });
+    };
+    const obj = objects.find(matchesDiscriminator) ?? objects[0];
     return obj ? stripInventedNulls(value, obj) : value;
   }
   const props = s.properties as Record<string, unknown> | undefined;

@@ -1,6 +1,7 @@
 export * from './schemas/index.js';
 export * from './util.js';
 export * from './project.js';
+export * from './chapters.js';
 export * from './style.js';
 export * from './sync.js';
 export * from './embed.js';
@@ -23,6 +24,7 @@ export * from './scope.js';
 export * from './eval.js';
 export * from './engine/style-passes.js';
 export * from './engine/extraction.js';
+export * from './engine/scene-refresh.js';
 export * from './invariants.js';
 export * from './health.js';
 export * from './engine/issues.js';
@@ -66,3 +68,6 @@ export * from './orthography.js';
 export * from './narrator.js';
 
 export * from './author-context.js';
+
+export * from './agents/project-editor.js';
+export * from './engine/project-editor.js';

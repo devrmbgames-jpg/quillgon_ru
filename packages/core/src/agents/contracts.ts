@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EditorialContracts, type EditorialAgents } from './editor.js';
 import { NovelContracts, type NovelAgents } from './novel.js';
 import type { FilmAgents } from './screenplay.js';
+import { ProjectEditInput, ProjectEditOutput } from './project-editor.js';
 import {
   Act,
   CastSketch,
@@ -945,6 +946,8 @@ export interface CallInfo {
  * model adapter; tests implement it with recorded or scripted responses.
  */
 export interface AgentSuite extends FilmAgents {
+  /** Scoped, typed changes to actual project documents, distinct from idea-board chat. */
+  projectEdit?(input: ProjectEditInput): Promise<ProjectEditOutput>;
   novel?: NovelAgents;
   editorial?: EditorialAgents;
   /** Local spending guard shared by all calls in a review, including parallel judges. */
@@ -994,7 +997,7 @@ export interface AgentSuite extends FilmAgents {
 }
 
 export const Contracts = {
-  editor: { ...EditorialContracts, ...NovelContracts },
+  editor: { ...EditorialContracts, ...NovelContracts, projectEdit: { input: ProjectEditInput, output: ProjectEditOutput } },
   interviewer: { input: InterviewInput, output: InterviewOutput },
   planner: {
     plotPoints: { input: PlotPointsInput, output: PlotPointsOutput },

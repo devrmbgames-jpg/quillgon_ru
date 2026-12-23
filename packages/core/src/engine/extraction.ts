@@ -8,6 +8,7 @@ import { uniq } from '../util.js';
 import { obligationStatusAfter } from '../obligations.js';
 import { repairBook } from '../invariants.js';
 import { proseHash } from '../sync.js';
+import { captureStateEffects } from './state-effects.js';
 
 // Canonically equivalent spellings (e.g. ё and е + combining diaeresis)
 // are the same text. Preserve punctuation, case, and the distinction between е and ё.
@@ -355,6 +356,7 @@ export function applyExtraction(store: GraphStore, r: ExtractionResult, opts: { 
   const prose = scene.prose;
   if (!prose || r.prose_hash !== proseHash(prose.body))
     throw new Error(`Текст сцены «${r.scene}» изменился после извлечения фактов. Повторите извлечение для текущей версии.`);
+  const effects = captureStateEffects(p, r);
   const order = store.order();
   const here = order.indexOf(r.scene);
   const gained: Record<string, string[]> = {};
@@ -440,6 +442,7 @@ export function applyExtraction(store: GraphStore, r: ExtractionResult, opts: { 
   store.markExtracted(r.scene, {
     facts: r.facts, events: r.output.timeline.map((e) => e.description),
     knowledge_gained: gained,
+    state_effects: effects,
     ...(r.output.reader_reveals?.length ? { reader_reveals: r.output.reader_reveals } : {}),
     contradictions: opts.adoptCard ? [] : r.contradictions, obligations: r.output.obligations ?? [],
     ...(r.unattributed?.length && { unattributed: r.unattributed }),

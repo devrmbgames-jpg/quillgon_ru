@@ -24,6 +24,9 @@ const JOBS: Record<string, { title: string; hint?: string }> = {
   diverge: { title: 'Поиск идей', hint: 'Около минуты.' },
   expand: { title: 'Развитие идеи', hint: 'Около минуты.' },
   talk: { title: 'Обдумывание' },
+  'project-edit-propose': { title: 'Подготовка изменений проекта' },
+  'project-edit-apply': { title: 'Сохранение изменений проекта' },
+  'refresh-scene': { title: 'Обновление фактов и связей по тексту' },
   write: { title: 'Написание' },
   regenerate: { title: 'Переписывание сцены' },
   'accept-prose': { title: 'Фиксация изменений сюжета' },
@@ -103,6 +106,7 @@ export const elapsedText = (ms: number) => {
 /** The screen where a job's work shows up. */
 export function jobHome(job: Pick<Job, 'path' | 'about' | 'scene' | 'name'>): { view: string; id?: string } | null {
   const p = job.path ?? '';
+  if (p.startsWith('/project-edit')) return { view: 'project-edit' };
   if (p === '/film/write' || p === '/film/plan') return { view: 'build' };
   if (p === '/film/read' || p === '/film/polish') return { view: 'reader' };
   if (p.startsWith('/film/') && job.about?.id) return { view: 'scene', id: String(job.about.id) };

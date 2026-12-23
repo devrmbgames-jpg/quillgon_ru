@@ -13,6 +13,7 @@ import { Stepper, STAGES } from './dashboard';
 import { IdeaStep } from './spark';
 import { FindingList } from './critique';
 import { DiscoveryPanel } from './discovery';
+import { ChapterEditButton } from '../components/chapter-edit';
 
 interface PipelineState {
   stage: string;
@@ -539,8 +540,11 @@ function CardsStep({ state, reload, job: _job }: { state: PipelineState | null; 
       <div className="stack lg" style={{ minWidth: 0 }}>
         {ch && (
           <div>
-            <h2 className="serif" style={{ fontSize: 'var(--fs-title-m)', marginBottom: 6 }}>{ch.title}</h2>
-            <p className="muted" style={{ lineHeight: 1.55, maxWidth: '70ch' }}>{ch.summary}</p>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <h2 className="serif" style={{ fontSize: 'var(--fs-title-m)', marginBottom: 6 }}>{ch.title}</h2>
+              <ChapterEditButton chapter={ch} disabled={working || picking} onSaved={reload} />
+            </div>
+            <p className="muted" style={{ lineHeight: 1.55, maxWidth: '70ch', whiteSpace: 'pre-wrap' }}>{ch.summary}</p>
           </div>
         )}
         {ch && ch.scenes.length > 0 && !alts && (
@@ -739,6 +743,7 @@ function ProseStep({ job: _job }: { job: any }) {
               <div className="bar" style={{ width: 120 }}>
                 <span style={{ width: `${(done / Math.max(1, c.scenes.length)) * 100}%`, background: 'var(--success)' }} />
               </div>
+              <ChapterEditButton chapter={c} disabled={!!working} />
               <Button size="sm" icon={<PenLine />} onClick={() => write(c.id)} disabled={!!working || done === c.scenes.length}>
                 {working === c.id ? 'Writing…' : 'Написать главу'}
               </Button>

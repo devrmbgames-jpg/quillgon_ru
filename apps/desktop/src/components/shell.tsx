@@ -38,6 +38,7 @@ import {
   Mic,
   CalendarDays,
   NotebookPen,
+  MessageSquareText,
 } from 'lucide-react';
 import { useApp, type View } from '../lib/app';
 import { get, post } from '../lib/api';
@@ -61,6 +62,7 @@ const NAV: NavEntry[] = [
   { view: 'dashboard', label: 'Рабочий стол', icon: LayoutDashboard, shortcut: '1' },
   { view: 'build', label: 'Планирование сюжета', icon: Hammer, shortcut: '2' },
   { view: 'outline', label: 'Рукопись', icon: ListTree, shortcut: '3' },
+  { view: 'project-edit', label: 'Помощник проекта', icon: MessageSquareText, shortcut: '' },
   { view: 'ripple', label: 'Связанные изменения', icon: Waves, shortcut: '4' },
   { view: 'threads', label: 'Сюжетные линии', icon: Spline, shortcut: '5' },
   { view: 'characters', label: 'Персонажи', icon: Users, shortcut: '6' },
@@ -95,7 +97,7 @@ const LIFE_NAV: NavEntry[] = [
 export function navFor(kind: string | undefined): { all: NavEntry[]; workspace: NavEntry[]; review: NavEntry[]; reviewLabel: string } {
   if (kind === 'screenplay') return { all: FILM_NAV, workspace: FILM_NAV.slice(0, 3), review: FILM_NAV.slice(3), reviewLabel: 'Производительность' };
   if (kind === 'life-story' || kind === 'memoir') return { all: LIFE_NAV, workspace: LIFE_NAV.slice(0, 4), review: LIFE_NAV.slice(4), reviewLabel: 'Жизнь и проверка' };
-  return { all: NAV, workspace: NAV.slice(0, 3), review: NAV.slice(3), reviewLabel: 'Сюжет и проверка' };
+  return { all: NAV, workspace: NAV.slice(0, 4), review: NAV.slice(4), reviewLabel: 'Сюжет и проверка' };
 }
 
 export function Sidebar({ rail, onToggle }: { rail: boolean; onToggle: () => void }) {
@@ -178,6 +180,7 @@ const TITLES: Record<View, string> = {
   build: 'Планирование сюжета',
   outline: 'Рукопись',
   scene: 'Сцена',
+  'project-edit': 'Помощник проекта',
   ripple: 'Связанные изменения',
   threads: 'Сюжетные линии',
   characters: 'Персонажи',
@@ -574,7 +577,7 @@ function IssuesDrawer({ onClose }: { onClose: () => void }) {
                   <SyncBadge state={s.sync} compact />
                   <span className="grow">
                     <div className="primary-text">{sceneName(p.scenes, s.id, true)} · {s.card.title}</div>
-                    <div className="secondary-text">{s.sync === 'prose_ahead' ? 'You edited the text. Open the scene and use “Check what changed” so the rest of the book knows' : s.sync === 'card_ahead' ? 'План изменился после написания' : 'Изменены и план, и текст'}</div>
+                    <div className="secondary-text">{s.sync === 'prose_ahead' ? 'Текст изменён. Откройте сцену и нажмите «Обновить факты и связи», чтобы учесть правку в памяти книги.' : s.sync === 'card_ahead' ? 'План изменился после написания' : 'Изменены и план, и текст'}</div>
                   </span>
                   <ChevronRight size={14} className="faint" />
                 </button>

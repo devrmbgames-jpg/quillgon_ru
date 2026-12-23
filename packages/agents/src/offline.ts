@@ -26,6 +26,27 @@ import { layoutScreenplay, cleanDictation, joinToCursor, EMPTY_LADDER, enoughFor
 const STOP = new Set('nobody somebody someone everyone anyone nothing everything never always about above after again against around because before being below between could every first other their there these thing those through under until where which while whose would should'.split(' '));
 
 export class OfflineSuite implements AgentSuite {
+  projectEdit: NonNullable<AgentSuite['projectEdit']> = async (input) => {
+    if (input.phase === 'select') {
+      const target = input.focus ?? input.inventory.find(t => input.instruction.includes(t.id));
+      return {
+        summary: 'Локальный режим поддерживает точную замену «старый текст» на «новый текст» в выбранном объекте.',
+        targets: target ? [{ kind: target.kind, id: target.id, create: false }] : [], edits: [],
+        needs_decision: target ? [] : ['Выберите объект для правки. Для свободного поручения подключите модель в настройках.'],
+      };
+    }
+    const replace = /(?:замени(?:ть)?|replace)\s+[«“"]([^»”"]+)[»”"]\s+(?:на|with)\s+[«“"]([^»”"]*)[»”"]/iu.exec(input.instruction);
+    const target = input.documents[0];
+    const none = { summary: 'Проект не изменён.', targets: [], edits: [], needs_decision: ['Для этого поручения подключите модель. В локальном режиме доступно: «Замени “старый текст” на “новый текст”» в выбранной главе или рукописи.'] };
+    if (!replace || !target || input.documents.length !== 1 || !['chapter', 'prose'].includes(target.kind)) return none;
+    if (target.kind === 'prose') return { summary: 'Подготовлена точная замена в тексте.', targets: [], needs_decision: [],
+      edits: [{ kind: 'prose', id: target.id, reason: 'Точная замена автора', edits: [{ find: replace[1], replace: replace[2] }] }] };
+    const chapter = JSON.parse(target.content) as { title: string; summary: string };
+    const field = chapter.summary.includes(replace[1]) ? 'summary' : chapter.title.includes(replace[1]) ? 'title' : null;
+    if (!field) return none;
+    return { summary: 'Подготовлена замена в описании главы.', targets: [], needs_decision: [],
+      edits: [{ kind: 'chapter', id: target.id, reason: 'Точная замена автора', patch: { [field]: chapter[field].replaceAll(replace[1], replace[2]) } }] };
+  };
   novel: NonNullable<AgentSuite['novel']> = {
     async trials() {
       return { pages: [
@@ -850,7 +871,7 @@ export class ScriptedSuite extends OfflineSuite {
     if (overrides.editorial) this.editorial = overrides.editorial;
     if (overrides.novel) this.novel = overrides.novel;
     const self = this as unknown as Record<string, (i: unknown) => Promise<unknown>>;
-    for (const m of ['filmOutline', 'filmSequence', 'filmChallenge', 'filmDevelop', 'filmWrite', 'filmEvidence', 'filmRead', 'filmRehearse', 'filmCoverage', 'interview', 'plotPoints', 'structures', 'castVoices', 'cards', 'write', 'humanise', 'extract', 'reviseCard', 'reviseProse', 'read', 'continuity', 'proof', 'judge', 'critique', 'sampleTurns', 'diverge', 'expand', 'talk', 'scribe', 'ghostPlan', 'ghostTurn', 'ghostWrap', 'ghostShape', 'ghostDraft', 'ghostRevise', 'interviewee'] as const) {
+    for (const m of ['projectEdit', 'filmOutline', 'filmSequence', 'filmChallenge', 'filmDevelop', 'filmWrite', 'filmEvidence', 'filmRead', 'filmRehearse', 'filmCoverage', 'interview', 'plotPoints', 'structures', 'castVoices', 'cards', 'write', 'humanise', 'extract', 'reviseCard', 'reviseProse', 'read', 'continuity', 'proof', 'judge', 'critique', 'sampleTurns', 'diverge', 'expand', 'talk', 'scribe', 'ghostPlan', 'ghostTurn', 'ghostWrap', 'ghostShape', 'ghostDraft', 'ghostRevise', 'interviewee'] as const) {
       const base = (overrides[m] as ((i: unknown, o?: unknown) => Promise<unknown>) | undefined) ?? (self[m].bind(this) as (i: unknown, o?: unknown) => Promise<unknown>);
       (self as Record<string, (i: unknown, o?: unknown) => Promise<unknown>>)[m] = (i: unknown, o?: unknown) => {
         this.calls.push({ method: m, input: i });

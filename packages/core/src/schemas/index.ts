@@ -641,7 +641,17 @@ export const Contradiction = z.object({ field: z.string(), card_says: z.string()
 export type Contradiction = z.infer<typeof Contradiction>;
 
 export const ReaderReveal = z.object({ fact: Id, evidence: z.string().min(1) });
+/** Non-knowledge effects owned by an extraction. Before/after pairs let a new
+ * reading withdraw carried values without erasing a later author override. */
+export const ReadingStateEffect = z.discriminatedUnion('field', [
+  z.object({ field: z.literal('wants'), before: z.string(), after: z.string() }),
+  z.object({ field: z.literal('location'), before: Id.nullable(), after: Id.nullable() }),
+  z.object({ field: z.literal('alive'), before: z.boolean(), after: z.boolean() }),
+  z.object({ field: z.literal('feels'), character: Id, before: z.string().nullable(), after: z.string().nullable() }),
+]);
+export type ReadingStateEffect = z.infer<typeof ReadingStateEffect>;
 export const SceneFacts = z.object({
+  state_effects: z.record(Id, z.array(ReadingStateEffect)).optional(),
   reader_reveals: z.array(ReaderReveal).optional(),
   /** Character knowledge first established by this reading, separately from
    * narrator disclosures and author-maintained initial character state. */

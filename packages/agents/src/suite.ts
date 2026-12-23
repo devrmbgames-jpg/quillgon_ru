@@ -7,6 +7,7 @@ import type { ModelAdapter } from './adapter/structured.js';
 import { undashAll } from './adapter/dashes.js';
 import * as A from './agents/index.js';
 import { novel, novelSystem, blindSystem, endingSystem } from './agents/editor/novel.js';
+import { projectEdit, projectEditSystem } from './agents/editor/project.js';
 import { builtinPrompt, intentBlock, loadPrompt, type AgentDef } from './agents/define.js';
 
 // Voice auditions are for the cast editor. Sending their lines back to
@@ -101,6 +102,9 @@ export class ModelSuite implements AgentSuite {
   private novelPrompt() {
     return [novelSystem, intentBlock(this.ctx.intent(), this.ctx.book())].join('\n\n');
   }
+
+  projectEdit: NonNullable<AgentSuite['projectEdit']> = (i) => this.run(projectEdit, i, undefined,
+    [projectEditSystem, intentBlock(this.ctx.intent(), this.ctx.book(), { notes: true })].join('\n\n'));
 
   readonly novel: NonNullable<AgentSuite['novel']> = {
     trials: (i) => this.run(novel.trials, i, undefined, this.novelPrompt()),

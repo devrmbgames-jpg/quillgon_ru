@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {
   costSummary,
+  activeFacts,
   compositionSource,
   currentDiscovery,
   currentPreparation,
@@ -108,7 +109,8 @@ export async function projectSnapshot(engine: Engine) {
     characters: [...p.characters.values()].map((c) => ({ id: c.id, bio: c.bio, voice: c.voice, state: c.state })),
     timeline: p.timeline,
     locations: p.locations.locations,
-    facts: p.factGlossary.facts,
+    // Retired or superseded draft facts remain in history, not in new card choices.
+    facts: p.book.kind === 'novel' ? activeFacts(p) : p.factGlossary.facts,
     style: { samples: p.style.samples, banned: p.style.bannedRaw, sheet: p.style.sheet },
     critique: critique ? { ran_at: critique.ran_at, findings: critique.findings.length + critique.mechanical.length } : null,
     issues: store.issues,

@@ -16,6 +16,10 @@ import {
   RETIRED_AGENTS,
   analyseImpact,
   Engine,
+  updateChapterDescription,
+  ChapterMissingError,
+  ChapterEditConflictError,
+  ProjectEditTarget,
   GraphStore,
   initProject,
   paths,
@@ -440,7 +444,7 @@ export class NovelServer {
         // An old client, hotkey or bookmark must not send script pages through novel
         // reconciliation or transcript workflows.
         if (this.engine?.store.book.kind === 'screenplay' && req.method !== 'GET' &&
-          /^\/api\/(?:(?:pipeline|sessions|life|ripple|quality|critique|idea|issues|style)(?:\/|$)|scenes\/[^/]+\/(?:regenerate|accept-prose|reconcile|accept-facts|style|predictability))/.test(url.pathname))
+          /^\/api\/(?:(?:pipeline|sessions|life|ripple|quality|critique|idea|issues|style|project-edit)(?:\/|$)|scenes\/[^/]+\/(?:regenerate|accept-prose|reconcile|accept-facts|refresh|style|predictability))/.test(url.pathname))
           throw new HttpError(409, 'Use the screenplay workflow for this project.');
         const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
         const out = await jobOrigin.run({ path: url.pathname.replace(/^\/api/, ''), body, params }, () => r.handler({ params, query: url.searchParams, body, engine: this.engine!, server: this }));
@@ -456,6 +460,7 @@ export class NovelServer {
       } catch (e) {
         if (e instanceof SchemaError) return send(res, 422, { error: e.message, issues: e.issues });
         if (e instanceof HttpError) return send(res, e.status, { error: e.message, data: e.data });
+        if (e instanceof ChapterMissingError || e instanceof ChapterEditConflictError) return send(res, e.status, { error: e.message });
         if (e instanceof InvalidRefError) return send(res, 400, { error: e.message });
         if (e instanceof RevertConflictError) return send(res, 409, { error: e.message, data: { files: e.files } });
         // Programming errors are the server's fault; everything else is a refused request.
@@ -814,6 +819,17 @@ export class NovelServer {
         return { presentationOnly: r.presentationOnly, diff: r.extraction.diff, contradictions: r.extraction.contradictions, proposedCard: r.extraction.proposedCard };
       }),
     );
+    r('POST', '/api/scenes/:id/refresh', ({ engine, params, body, server }) => {
+      if (typeof body.updateCard !== 'undefined' && typeof body.updateCard !== 'boolean') throw new HttpError(400, 'updateCard должен быть логическим значением.');
+      if (typeof body.instruction !== 'undefined' && typeof body.instruction !== 'string') throw new HttpError(400, 'Укажите поручение текстом.');
+      if (typeof body.expectedProseHash !== 'undefined' && typeof body.expectedProseHash !== 'string') throw new HttpError(400, 'Некорректная версия текста.');
+      return server.job('refresh-scene', async progress => {
+        progress('extract', 'Чтение текущего текста сцены', { scene: params.id });
+        return engine.pipeline.refreshSceneFromProse(params.id, {
+          updateCard: body.updateCard ?? false, instruction: body.instruction, expectedProseHash: body.expectedProseHash,
+        });
+      });
+    });
     r('POST', '/api/scenes/:id/accept-facts', async ({ engine, params }) => {
       const change = engine.pipeline.acceptProseFacts(params.id);
       const ripple = await engine.startRipple(change);
@@ -867,6 +883,40 @@ export class NovelServer {
       if (query.get('ripple') === '1') return { ripple: (await engine.startRipple(change)).data };
       await engine.store.commit(`Delete scene ${params.id}`);
       return { impact: analyseImpact(engine.store.project, change, engine.store.index) };
+    });
+
+    // A description edit is scoped to the current chapter, not a stale copy of the outline.
+    r('PUT', '/api/chapters/:id', async ({ engine, params, body, server }) => {
+      server.assertIdle('изменить описание главы');
+      const before = engine.store.project.structure.acts.flatMap(a => a.chapters).find(c => c.id === params.id);
+      const chapter = updateChapterDescription(engine.store, params.id, body);
+      if (before?.title !== chapter.title || before.summary !== chapter.summary) {
+        engine.pipeline.proposals.delete(`cards-${params.id}`);
+        await engine.store.commit(`Edit chapter ${params.id}`, { files: ['structure.yaml'] });
+      }
+      return chapter;
+    });
+
+    // Natural-language project changes are prepared against a saved revision.
+    // The client receives the review, not an arbitrary patch execution surface.
+    r('GET', '/api/project-edit', ({ engine }) => engine.projectEditor.current());
+    r('POST', '/api/project-edit/propose', ({ engine, body, server }) => {
+      if (engine.store.book.kind !== 'novel') throw new HttpError(409, 'Помощник проекта доступен для романов.');
+      if (typeof body.instruction !== 'string' || !body.instruction.trim() || body.instruction.length > 16000)
+        throw new HttpError(400, 'Опишите, что нужно изменить в проекте (до 16 000 знаков).');
+      const focus = body.focus == null ? null : ProjectEditTarget.safeParse(body.focus);
+      if (focus && !focus.success) throw new HttpError(400, 'Выберите существующий объект проекта.');
+      return server.job('project-edit-propose', () => engine.projectEditor.propose(body.instruction, focus?.data ?? null));
+    });
+    r('POST', '/api/project-edit/apply', ({ engine, body, server }) => {
+      if (engine.store.book.kind !== 'novel') throw new HttpError(409, 'Помощник проекта доступен для романов.');
+      if (typeof body.id !== 'string' || !body.id) throw new HttpError(400, 'Выберите подготовленный вариант изменений.');
+      return server.job('project-edit-apply', () => engine.projectEditor.apply(body.id));
+    });
+    r('POST', '/api/project-edit/discard', ({ engine, body, server }) => {
+      server.assertIdle('отклонить подготовленные изменения');
+      if (body.id !== undefined && typeof body.id !== 'string') throw new HttpError(400, 'Некорректный вариант изменений.');
+      return engine.projectEditor.discard(body.id);
     });
 
     // --- structure (reorder)

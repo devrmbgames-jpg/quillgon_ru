@@ -1,4 +1,5 @@
 import { editingReference } from '../craft.js';
+import { refreshSceneFromProse, type SceneRefreshOptions } from './scene-refresh.js';
 import { currentDiscovery } from '../discovery.js';
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -864,6 +865,14 @@ export class Pipeline {
   }
 
   // ---------------------------------------------------------------- prose edits flowing back
+
+  /** Explicitly rebuild this scene's memory from the saved text in one operation. */
+  async refreshSceneFromProse(sceneId: string, opts: SceneRefreshOptions = {}) {
+    const result = await refreshSceneFromProse(this.store, this.agents, sceneId, opts);
+    // Every held reading used the previous graph, even if its own prose did not move.
+    for (const name of this.proposals.list()) if (name.startsWith('extract-')) this.proposals.delete(name);
+    return result;
+  }
 
   /**
    * After the author edits prose: extract, and report whether the edit changed graph-level

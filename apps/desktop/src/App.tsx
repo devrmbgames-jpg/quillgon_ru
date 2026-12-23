@@ -8,6 +8,7 @@ import { Dashboard } from './views/dashboard';
 import { Build } from './views/build';
 import { Outline } from './views/outline';
 import { SceneEditor } from './views/scene';
+import { ProjectEditor } from './views/project-editor';
 import { RippleReview } from './views/ripple';
 import { Characters, Threads } from './views/entities';
 import { ReaderReport } from './views/reader';
@@ -54,6 +55,8 @@ function Shell() {
         return <Outline />;
       case 'scene':
         return route.id ? <SceneEditor key={route.id} id={route.id} /> : <Outline />;
+      case 'project-edit':
+        return <ProjectEditor key={project.dir} focus={route.id} />;
       case 'ripple':
         return <RippleReview />;
       case 'threads':

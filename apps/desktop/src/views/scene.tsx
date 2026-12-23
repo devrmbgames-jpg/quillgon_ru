@@ -42,6 +42,7 @@ import { NotesPanel, NOTE_KIND, ReviseBox } from '../components/notes-panel';
 import { PredictabilityCheck } from './critique';
 import { OBLIGATION_KIND } from './ledger';
 import { CardDiff, ProseDiff, ProseSideBySide } from '../components/diff';
+import type { SceneRefreshResult } from '@quillgon/core';
 
 type ProseReview = { title: string; before: string; after: string; summary?: string; apply: (text: string) => Promise<void> };
 
@@ -53,6 +54,7 @@ export function SceneEditor({ id }: { id: string }) {
   const [impact, setImpact] = useState<{ result: ImpactResult; change: any } | null>(null);
   const [review, setReview] = useState<ProseReview | null>(null);
   const [facts, setFacts] = useState<ExtractionResult['diff'] | null>(null);
+  const [refreshed, setRefreshed] = useState<SceneRefreshResult | null>(null);
   const [styleOpen, setStyleOpen] = useState(false);
   // The scene as the writer writes it. Shown until the draft is saved and loads into the editor.
   const [liveDraft, setLiveDraft] = useState<string | null>(null);
@@ -102,6 +104,9 @@ export function SceneEditor({ id }: { id: string }) {
   });
 
   const { detail, setDetail, card, setCard, cardDirty, load, accept, discardCard, loadError } = useSceneDetail(id, { refreshKey: p?.scenes, prose });
+  useEffect(() => {
+    if (refreshed && detail?.sync.proseHash !== refreshed.extraction.prose_hash) setRefreshed(null);
+  }, [refreshed, detail?.sync.proseHash]);
   setDetailRef.current = setDetail;
   useUnsavedChanges(cardDirty, 'scene plan edits');
   // Typing not yet confirmed by the server (waiting, in flight or failed) blocks closing the
@@ -157,6 +162,10 @@ export function SceneEditor({ id }: { id: string }) {
     reloadScene();
   });
   const accepting = useResumable(`/scenes/${id}/accept-prose`, undefined, reloadScene);
+  const refreshing = useResumable(`/scenes/${id}/refresh`, undefined, (j) => {
+    if (done(j)) setRefreshed(j.result as SceneRefreshResult);
+    reloadScene();
+  });
   // A whole-chapter or whole-book write that has reached this scene: it is being written
   // right now, by a job started somewhere else.
   const elsewhere = jobs.find((j) => j.state === 'running' && j.scene === id && !j.path?.startsWith(`/scenes/${id}/`));
@@ -165,7 +174,7 @@ export function SceneEditor({ id }: { id: string }) {
     if (wasElsewhere.current && !elsewhere) reloadScene();
     wasElsewhere.current = !!elsewhere;
   }, [!!elsewhere]);
-  const running = writing ?? revising ?? styling ?? reading ?? accepting ?? elsewhere;
+  const running = writing ?? revising ?? styling ?? reading ?? accepting ?? refreshing ?? elsewhere;
   // Once the draft is saved it belongs in the editor, also for a write this page did not start.
   const polishing = running?.stage === 'polish';
   useEffect(() => {
@@ -175,7 +184,7 @@ export function SceneEditor({ id }: { id: string }) {
   }, [polishing]);
   const busy =
     localBusy ??
-    (elsewhere ? 'Написание' : writing ? 'Написание' : revising ? (revising.about?.mode === 'fresh' ? 'Rewriting' : 'Редактура') : styling ? 'Литературная правка' : reading ? 'Фиксация изменений сюжета' : accepting ? 'Фиксация изменений сюжета' : null);
+    (elsewhere ? 'Написание' : writing ? 'Написание' : revising ? (revising.about?.mode === 'fresh' ? 'Rewriting' : 'Редактура') : styling ? 'Литературная правка' : refreshing ? 'Обновление фактов и связей' : reading ? 'Фиксация изменений сюжета' : accepting ? 'Фиксация изменений сюжета' : null);
 
   const styleReport = useStyleCheck(prose.text, p?.style.sheet);
   const styleMarks = useMemo<StyleMark[]>(() => (styleReport?.violations ?? []).filter((v) => v.end > v.start).map((v) => ({ from: v.start, to: v.end, kind: v.kind, message: v.message })), [styleReport]);
@@ -269,6 +278,7 @@ export function SceneEditor({ id }: { id: string }) {
   const factOpts = p.facts.map((f) => ({ id: f.id, label: f.statement.length > 60 ? f.statement.slice(0, 58) + '…' : f.statement }));
   const set = <K extends keyof SceneCard>(k: K, v: SceneCard[K]) => setCard({ ...card, [k]: v });
   const proseLocked = card.lock === 'prose' || card.lock === 'both';
+  const cardLocked = card.status === 'locked' || card.lock === 'card' || card.lock === 'both';
 
   const withBusy = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -320,13 +330,21 @@ export function SceneEditor({ id }: { id: string }) {
       reviewStyle(await runJob<StyleResult>(`/scenes/${id}/style`));
     });
 
-  const readBack = () =>
-    withBusy('Фиксация изменений сюжета', async () => {
+  const refreshFromText = (updateCard = false) =>
+    withBusy(updateCard ? 'Обновление карточки по тексту' : 'Обновление фактов и связей', async () => {
+      if (cardDirty) throw new Error('Сначала сохраните изменения карточки сцены.');
       await saveProseFirst();
-      const r = await runJob<{ presentationOnly: boolean; diff: ExtractionResult['diff'] }>(`/scenes/${id}/reconcile`);
-      if (r.presentationOnly) toast({ kind: 'success', message: 'Только формулировки', detail: 'Сюжет не изменился. Сцена соответствует плану.' });
-      else setFacts(r.diff);
+      const r = await runJob<SceneRefreshResult>(`/scenes/${id}/refresh`, { updateCard });
+      setFacts(null);
+      setRefreshed(r);
+      markSaved();
+      toast({ kind: r.warnings.length ? 'warning' : 'success', message: updateCard ? 'Карточка, факты и связи обновлены' : 'Факты и связи обновлены', detail: 'Память сцены пересобрана по текущему тексту.' });
     });
+  const readBack = () => refreshFromText();
+  const askProject = (kind: 'card' | 'prose') => withBusy('Открытие помощника', async () => {
+    await saveProseFirst();
+    go('project-edit', `${kind}:${id}`);
+  });
 
   const acceptFacts = () =>
     withBusy('Обновление плана сцены', async () => {
@@ -375,6 +393,10 @@ export function SceneEditor({ id }: { id: string }) {
       <aside className="card-pane" id="scene-inspector" aria-label="План сцены" hidden={!inspector || focus}>
         <div className="inspector-title"><span>План сцены</span><Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Закрыть план сцены" onClick={() => { setInspector(false); savePref('sceneInspector', false); }} /></div>
         <div className="card-pane-inner">
+          {p.book.kind === 'novel' && <div className="stack" style={{ gap: 6, marginBottom: 12 }}>
+            <Button size="sm" icon={<RefreshCw />} onClick={() => refreshFromText(true)} disabled={!!busy || cardDirty || cardLocked || !detail.prose} tip={cardDirty ? 'Сначала сохраните изменения карточки' : 'Обновить описание карточки, факты и связи по текущему тексту'}>Обновить карточку по тексту</Button>
+            <Button size="sm" variant="ghost" icon={<MessageSquareText />} onClick={() => askProject('card')} disabled={!!busy || cardDirty}>Поручение по карточке</Button>
+          </div>}
           <div className="row">
             <span className="faint">Сцена {sceneNumber(id)}</span>
             <StatusBadge status={card.status} lock={card.lock} />
@@ -541,19 +563,18 @@ export function SceneEditor({ id }: { id: string }) {
           )}
           <span className="grow" />
           {!proseLocked && <MicButton dictation={dictation} hint={isMac ? "hold ⌥D" : "hold Alt+D"} />}
+          {detail.prose && !p.life && <Button size="sm" variant="ghost" icon={<ScanText />} aria-label="Обновить факты и связи" onClick={readBack} disabled={!!busy || cardDirty} tip={cardDirty ? 'Сначала сохраните изменения карточки' : 'Перечитать текущий текст, обновить связи и убрать сведения из прежней версии сцены'}><span className="btn-text">Обновить факты и связи</span></Button>}
           {detail.prose && !blankNovel && !p.life ? (
             <>
-              <Button size="sm" variant="ghost" icon={<ScanText />} onClick={readBack} disabled={!!busy} tip="Зафиксировать изменения сюжета после моей правки, чтобы обновить память книги">
-                <span className="btn-text">Проверить изменения</span>
-              </Button>
               <Button size="sm" variant="ghost" icon={<Sparkles />} onClick={style} disabled={!!busy || proseLocked}>
-                Tidy the wording
+                Отредактировать черновик
               </Button>
-              <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked} tip="Изменить только то, что требует новый план">
+              <Button size="sm" variant="ghost" icon={<RefreshCw />} aria-label="Привести в соответствие с планом" onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked} tip="Изменить только то, что требует новый план">
                 <span className="btn-text">Привести в соответствие с планом</span>
               </Button>
             </>
           ) : null}
+          {!p.life && <Button size="sm" variant="ghost" icon={<MessageSquareText />} onClick={() => askProject('prose')} disabled={!!busy || cardDirty}>Поручение агенту</Button>}
           <Button size="sm" variant="ghost" icon={card.status === 'approved' ? <BookOpenCheck /> : <Check />} onClick={approve} disabled={!!busy || card.status === 'locked'}>
             {card.status === 'approved' ? 'Утверждено' : 'Утвердить'}
           </Button>
@@ -594,6 +615,19 @@ export function SceneEditor({ id }: { id: string }) {
               </div>
             ) : null}
             {!p.life && <SyncBanner state={sync} busy={!!busy} onReadBack={readBack} onRevise={() => regenerate('minimal')} onFresh={() => regenerate('fresh')} onKeep={() => withBusy('Разметка', async () => void (await post(`/scenes/${id}/mark-in-sync`)))} cardDirty={cardDirty} />}
+            {refreshed && <div className={`banner ${refreshed.warnings.length ? 'warning' : 'info'} scene-refresh-result`} role="status">
+              <Check /><div className="banner-body"><span className="banner-title">Факты и связи обновлены по тексту</span>
+                <p>Записей добавлено: {refreshed.extraction.diff.added.length}, удалено из этой сцены: {refreshed.extraction.diff.removed.length}. Новых фактов: {refreshed.extraction.diff.fact_definitions?.added.length ?? 0}, больше не подтверждены черновиком: {refreshed.extraction.diff.fact_definitions?.removed.length ?? 0}.</p>
+                {refreshed.warnings.length > 0 && <ul>{refreshed.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
+                <details><summary>Посмотреть изменения</summary>
+                  <FactList title="Добавлено в память сцены" facts={refreshed.extraction.diff.added} kind="ins" name={name} glossary={p.facts} changes={refreshed.extraction.diff.fact_definitions?.details} />
+                  <FactList title="Удалено из памяти сцены" facts={refreshed.extraction.diff.removed} kind="del" name={name} glossary={p.facts} changes={refreshed.extraction.diff.fact_definitions?.details} />
+                  <FactReferenceChanges title="Новые факты" ids={refreshed.extraction.diff.fact_definitions?.added} glossary={p.facts} changes={refreshed.extraction.diff.fact_definitions?.details} definitionChange />
+                  <FactReferenceChanges title="Изменённые факты" ids={refreshed.extraction.diff.fact_definitions?.changed} glossary={p.facts} changes={refreshed.extraction.diff.fact_definitions?.details} definitionChange />
+                  <FactReferenceChanges title="Больше не подтверждены черновиком" ids={refreshed.extraction.diff.fact_definitions?.removed} glossary={p.facts} changes={refreshed.extraction.diff.fact_definitions?.details} definitionChange />
+                </details>
+              </div><Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Скрыть результат обновления" onClick={() => setRefreshed(null)} />
+            </div>}
             {!blankNovel && detail.facts?.unattributed?.length ? (
               <div className="banner warning">
                 <AlertTriangle />
@@ -616,7 +650,7 @@ export function SceneEditor({ id }: { id: string }) {
                     <Button size="sm" onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked} icon={<Wand2 />}>
                       Исправить текст
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={readBack} disabled={!!busy}>
+                    <Button size="sm" variant="ghost" onClick={() => refreshFromText(true)} disabled={!!busy || cardDirty || cardLocked}>
                       Вместо этого обновить план
                     </Button>
                   </div>
@@ -654,7 +688,7 @@ export function SceneEditor({ id }: { id: string }) {
               </div>
             )}
             {styleOpen && styleReport && <StylePanel report={styleReport} onJump={(v) => setJump({ from: v.start, to: v.end })} onClose={() => setStyleOpen(false)} onSettings={() => go('settings', 'style')} />}
-            <ProseEditor value={prose.text} onChange={prose.edit} banned={banned} readOnly={proseLocked} marks={marks} jump={jump} onReady={(api) => (editorApi.current = api)} placeholder={busy && !prose.text ? 'Подготовка текста…' : detail.prose ? undefined : `Начните писать или удерживайте ${isMac ? '⌥D' : 'Alt+D'} для диктовки…`} />
+            <ProseEditor value={prose.text} onChange={text => { prose.edit(text); setRefreshed(null); }} banned={banned} readOnly={proseLocked} marks={marks} jump={jump} onReady={(api) => (editorApi.current = api)} placeholder={busy && !prose.text ? 'Подготовка текста…' : detail.prose ? undefined : `Начните писать или удерживайте ${isMac ? '⌥D' : 'Alt+D'} для диктовки…`} />
           </div>
         </div>
       </section>
@@ -714,8 +748,8 @@ export function SceneEditor({ id }: { id: string }) {
           }
         >
           <p className="muted" style={{ marginBottom: 16 }}>Принятие обновит факты и раскрытия этой сцены и покажет зависимые сцены. Раскрытие читателю само по себе не даёт знания персонажам.</p>
-          <FactList title="Больше не верно" facts={facts.removed} kind="del" name={name} glossary={p.facts} />
-          <FactList title="Теперь верно" facts={facts.added} kind="ins" name={name} glossary={p.facts} />
+          <FactList title="Больше не подтверждено этой сценой" facts={facts.removed} kind="del" name={name} glossary={p.facts} changes={facts.fact_definitions?.details} />
+          <FactList title="Подтверждено текущим текстом" facts={facts.added} kind="ins" name={name} glossary={p.facts} changes={facts.fact_definitions?.details} />
           <FactReferenceChanges title="Теперь раскрыто читателю" ids={facts.reader_reveals?.added} glossary={p.facts} changes={facts.fact_definitions?.details} />
           <FactReferenceChanges title="Больше не раскрыто в этой сцене" ids={facts.reader_reveals?.removed} glossary={p.facts} changes={facts.fact_definitions?.details} />
           <FactReferenceChanges title="Новые факты черновика" ids={facts.fact_definitions?.added} glossary={p.facts} changes={facts.fact_definitions?.details} definitionChange />
@@ -727,16 +761,22 @@ export function SceneEditor({ id }: { id: string }) {
   );
 }
 
-function FactList({ title, facts, kind, name, glossary }: { title: string; facts: Fact[]; kind: 'ins' | 'del'; name: (id: string) => string; glossary: { id: string; statement: string }[] }) {
+function FactList({ title, facts, kind, name, glossary, changes }: { title: string; facts: Fact[]; kind: 'ins' | 'del'; name: (id: string) => string; glossary: { id: string; statement: string }[]; changes?: { id: string; before: string | null; after: string | null }[] }) {
   if (!facts.length) return null;
-  const verb: Record<string, string> = { knows: 'knows', mentions: 'speaks of', located_at: 'is at', feels: 'feels', wants: 'wants', dies: 'dies', event: '' };
+  const verb: Record<string, string> = { knows: 'знает:', mentions: 'упоминает:', located_at: 'находится:', feels: 'испытывает:', wants: 'хочет:', dies: 'погибает:', event: '' };
+  const definitions = new Map(glossary.map(f => [f.id, f.statement]));
+  for (const change of changes ?? []) {
+    const statement = kind === 'del' ? change.before : change.after;
+    if (statement !== null) definitions.set(change.id, statement);
+  }
+  const label = (id: string) => definitions.get(id) ?? factLabel(glossary, id);
   return (
     <div style={{ marginBottom: 16 }}>
       <div className="section-title">{title}</div>
       <ul className="reasons" style={{ margin: 0 }}>
         {facts.map((f, i) => (
           <li key={i}>
-            {kind === 'ins' ? <ins>{name(f.subject)} {verb[f.predicate]} {factLabel(glossary, f.object)}</ins> : <del>{name(f.subject)} {verb[f.predicate]} {factLabel(glossary, f.object)}</del>}
+            {kind === 'ins' ? <ins>{name(f.subject)} {verb[f.predicate]} {label(f.object)}</ins> : <del>{name(f.subject)} {verb[f.predicate]} {label(f.object)}</del>}
           </li>
         ))}
       </ul>
@@ -761,10 +801,10 @@ function SyncBanner({ state, busy, onReadBack, onRevise, onFresh, onKeep, cardDi
         <ScanText />
         <div className="banner-body">
           <span className="banner-title">Вы изменили текст</span>
-          <span>Проверьте изменения, чтобы обновить память книги. Правки одних лишь формулировок обрабатываются сразу.</span>
+          <span>Обновите память сцены по текущему тексту. Сведения из удалённых фрагментов перестанут считаться подтверждёнными этой сценой.</span>
           <div className="btn-row">
             <Button size="sm" variant="primary" onClick={onReadBack} disabled={busy} icon={<ScanText />}>
-              Проверить изменения
+              Обновить факты и связи
             </Button>
           </div>
         </div>

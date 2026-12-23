@@ -8,6 +8,7 @@ import { useApp } from '../lib/app';
 import type { SceneSummary, Snapshot } from '../lib/types';
 import { cx, firstName, plural } from '../lib/util';
 import { Avatar, Badge, Button, Chip, Empty, Kbd, SyncBadge } from '../components/ui';
+import { ChapterEditButton } from '../components/chapter-edit';
 
 import { flatten, rebuild, type Row } from '../lib/outline';
 
@@ -122,6 +123,7 @@ export function Outline() {
                         <h3>{c.title || c.id}</h3>
                         <span className="summary grow">{c.summary}</span>
                         <span className="faint num">{words(c.scenes).toLocaleString('ru-RU')} сл.</span>
+                        <ChapterEditButton chapter={c} />
                         <Button size="sm" variant="ghost" iconOnly icon={<Plus />} tip="Добавить сцену в эту главу" onClick={() => addScene(c.id)} />
                       </div>
                       {empty && <div className="faint" style={{ padding: '12px 16px' }}>Сцен пока нет. Спланируйте их в разделе планирования или добавьте вручную.</div>}

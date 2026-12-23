@@ -10,6 +10,7 @@ import './styles/app.css';
 import './styles/workspace.css';
 import './styles/life.css';
 import './styles/screenplay.css';
+import './styles/project-editor.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(
