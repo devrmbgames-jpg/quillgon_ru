@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import type { BackendActivity, RawRequest, RawResponse } from './types.js';
 import { BackendError } from './types.js';
 import { nativeSchema } from './schema.js';
@@ -32,8 +33,9 @@ function codexCommand(env: Record<string, string>): { file: string; args: string
         ? path.join(path.dirname(override), 'node_modules', '@openai', 'codex', 'package.json')
         : path.resolve(path.dirname(override), '..', 'package.json');
     } else {
-      const require = createRequire(import.meta.url);
-      const sdkRequire = createRequire(require.resolve('@openai/codex-sdk'));
+      // SDK exports are ESM-only; require.resolve uses the wrong export condition.
+      // import.meta.resolve also preserves pnpm's real package location for nested deps.
+      const sdkRequire = createRequire(fileURLToPath(import.meta.resolve('@openai/codex-sdk')));
       cliPackage = sdkRequire.resolve('@openai/codex/package.json');
     }
   } catch {
@@ -297,7 +299,7 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
   let stopping: Promise<void> | undefined;
   const stop = (origin: 'user' | 'automatic') => stopping ??= (async () => {
     const requests: Promise<unknown>[] = [];
-    if (threadId && req.goal && goal?.status !== 'complete') requests.push(server.request('thread/goal/set', { threadId, status: 'paused', origin }));
+    if (threadId && req.goal && (!goal || goal.status === 'active')) requests.push(server.request('thread/goal/set', { threadId, status: 'paused', origin }));
     if (threadId && turnId && activeTurn) requests.push(server.request('turn/interrupt', { threadId, turnId }));
     if (requests.length) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -337,7 +339,7 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
       } else activity({ type: 'status', message: 'Goal включён. Модель не объявила поддержку уровня Persistent; сохраняем выбранный уровень рассуждений.' });
     }
     const output = req.jsonSchema
-      ? `Return a single JSON object matching this schema, with no prose outside the JSON: ${JSON.stringify(nativeSchema(req.jsonSchema))}`
+      ? `Return a single JSON object matching this schema, with no prose outside the JSON: ${JSON.stringify(nativeSchema(req.jsonSchema) ?? req.jsonSchema)}`
       : 'Return only the complete requested prose as your final answer, with the requested questions marker when applicable.';
     const boundaries = [
       'Use only the supplied story context. Do not inspect files, run commands, browse, call apps, delegate agents, or use external tools.',
