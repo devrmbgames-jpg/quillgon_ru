@@ -69,6 +69,17 @@ describe('ordinary Codex SDK exec bridge', () => {
     expect(activity).toContainEqual(expect.objectContaining({ type: 'status', status: 'commentary', message: 'Preparing the scene.' }));
   });
 
+  it('leaves reasoning usage unknown when the CLI omits that optional runtime counter', async () => {
+    const activity: BackendActivity[] = [];
+    const missing = { ...usage };
+    delete (missing as Partial<Usage>).reasoning_output_tokens;
+    respond([...started, answer('Final scene.'), { type: 'turn.completed', usage: missing }]);
+    const result = await runCodexExec({ ...request, onActivity: e => activity.push(e) }, '/fixture/work', {});
+    expect(result).not.toHaveProperty('reasoningOutputTokens');
+    expect(activity.find(event => event.type === 'usage')).not.toHaveProperty('reasoningOutputTokens');
+    expect(result).toMatchObject({ inputTokens: 700, cacheReadTokens: 300, outputTokens: 100 });
+  });
+
   it('shows only the SDK public summary and ignores unknown raw reasoning events', async () => {
     const activity: BackendActivity[] = [];
     respond([...started,

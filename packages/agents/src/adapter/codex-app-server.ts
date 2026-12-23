@@ -52,8 +52,13 @@ function codexCommand(env: Record<string, string>): { file: string; args: string
   return { file, args: [] };
 }
 
-/** Small JSONL client for the published Codex app-server protocol. No HTTP port or shell. */
-class AppServer {
+/**
+ * Internal JSONL transport. The production entry point below always constructs it
+ * with the built-in OpenAI provider. Integration fixtures may inject a separately
+ * configured native transport without changing book settings or account state.
+ */
+export class CodexAppServerTransport {
+  readonly modelProvider: string;
   private readonly child: ChildProcessWithoutNullStreams;
   private nextId = 0;
   private readonly pending = new Map<number, { resolve: (value: Wire) => void; reject: (error: Error) => void }>();
@@ -65,14 +70,17 @@ class AppServer {
   onFailure: (error: Error) => void = () => {};
   onServerRequest: (method: string, params: Wire) => void = () => {};
 
-  constructor(cwd: string, env: Record<string, string>, goal: boolean) {
+  constructor(cwd: string, env: Record<string, string>, goal: boolean,
+    transport: { modelProvider: string; extraArgs?: readonly string[] } = { modelProvider: 'openai' }) {
+    this.modelProvider = transport.modelProvider;
     const command = codexCommand(env);
     this.child = spawn(command.file, [...command.args, 'app-server', '--listen', 'stdio://',
-      '-c', 'forced_login_method="chatgpt"', '-c', 'model_provider="openai"',
+      '-c', 'forced_login_method="chatgpt"', '-c', `model_provider=${JSON.stringify(this.modelProvider)}`,
       '-c', 'features.shell_tool=false', '-c', 'features.apps=false', '-c', 'features.multi_agent=false',
       '--disable', 'defer_goal_tools', '--disable', 'sleep_tool',
       '-c', 'mcp_servers={}', '-c', 'web_search="disabled"',
       '-c', 'show_raw_agent_reasoning=false', '-c', `features.goals=${goal}`,
+      ...(transport.extraArgs ?? []),
     ], { cwd, env, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     const lines = createInterface({ input: this.child.stdout, crlfDelay: Infinity });
     lines.on('line', (line) => {
@@ -167,7 +175,16 @@ function stoppedGoal(goal: Goal): BackendError {
 /** Native Goal lifecycle and live events. There is deliberately no generation deadline. */
 export async function runCodexAppServer(req: RawRequest, cwd: string, env: Record<string, string>): Promise<RawResponse> {
   req.signal?.throwIfAborted();
-  const server = new AppServer(cwd, env, !!req.goal);
+  return runCodexAppServerWithTransport(req, cwd, new CodexAppServerTransport(cwd, env, !!req.goal));
+}
+
+/** Internal lifecycle entry for a real, explicitly supplied native transport. */
+export async function runCodexAppServerWithTransport(req: RawRequest, cwd: string, server: CodexAppServerTransport): Promise<RawResponse> {
+  // An injected transport already owns its native child before entering here.
+  if (req.signal?.aborted) {
+    server.stop();
+    req.signal.throwIfAborted();
+  }
   let threadId = '';
   let turnId = '';
   const activity = (event: BackendActivity) => req.onActivity?.({ ...event,
@@ -424,7 +441,7 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
       req.goal ? 'A native thread Goal is enabled. Use its built-in get_goal and update_goal tools; native tool_search is allowed only if needed to discover those Goal tools. This does not authorize external tools, files, shell, apps, web access, agents, or sleep. The supplied story context and the prose you produce are the authoritative state for this literary task. Make progress by composing the requested text; checking Goal metadata is not progress. Check the whole final text against the supplied context, and use update_goal to mark complete only when the literary objective is fulfilled. After marking it complete, return the whole final artifact in the required format. Goal budget/status reports belong in commentary, never in the final prose or JSON. Automatic continuations obey the same output contract. Do not create additional goals.' : 'Do not use tools.',
     ].join('\n\n');
     const started = await request('thread/start', {
-      ...(req.config.model ? { model: req.config.model } : {}), modelProvider: 'openai', cwd,
+      ...(req.config.model ? { model: req.config.model } : {}), modelProvider: server.modelProvider, cwd,
       approvalPolicy: 'never', sandbox: 'read-only', ephemeral: !req.goal,
       baseInstructions: req.system, developerInstructions: boundaries,
       config: { ...(effort ? { model_reasoning_effort: effort } : {}), web_search: 'disabled',

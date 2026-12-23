@@ -168,7 +168,9 @@ function JobDetail({ job, connected, onUpdate }: { job: Job; connected: boolean;
       ? `Codex ответил на проверку: ${ageText(activity.heartbeatAt ?? activity.connection.at, now)}`
       : activity?.connection?.status === 'unresponsive'
         ? `Codex пока не ответил на проверку${activity.heartbeatAt ? ` · последний ответ ${ageText(activity.heartbeatAt, now)}` : ''}`
-        : request.provider === 'codex' ? 'Ответ на проверку Codex ещё не получен' : 'Провайдер не передаёт проверку соединения'
+        : request.provider === 'codex'
+          ? activity?.goal ? 'Ответ на проверку Codex ещё не получен' : 'Состояние Codex отслеживается по событиям запроса'
+          : 'Провайдер не передаёт проверку соединения'
     : request?.finished ? 'Запрос завершён' : job.stage === 'queued' ? 'Ожидает своей очереди' : 'Активного запроса к модели нет';
 
   return <>
@@ -214,7 +216,9 @@ function JobDetail({ job, connected, onUpdate }: { job: Job; connected: boolean;
         </span>}
       </div>}
       {activeRequest && contentSince !== undefined && now - contentSince >= 60000 && <p className="job-console-quiet">
-        Нового текста или публичной сводки нет {elapsedText(Math.max(0, now - contentSince))}. Служебные сообщения и ответ на проверку соединения не подтверждают продвижение текста.
+        Нового текста или публичной сводки нет {elapsedText(Math.max(0, now - contentSince))}. {activity?.connection || activity?.goal
+          ? 'Служебные сообщения и ответ на проверку соединения не подтверждают продвижение текста.'
+          : 'Служебные сообщения не подтверждают продвижение текста.'}
       </p>}
       {job.error && <p className="job-console-error" role="alert">{job.error}</p>}
       {cancelError && <p className="job-console-error" role="alert">{cancelError}</p>}

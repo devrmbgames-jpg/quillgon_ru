@@ -2,6 +2,9 @@ import { Codex, type AgentMessageItem, type ThreadItem, type Usage } from '@open
 import { nativeSchema } from './schema.js';
 import { BackendError, type BackendActivity, type RawRequest, type RawResponse } from './types.js';
 
+// Some CLI versions omit this counter despite the SDK's current required type.
+type ReportedUsage = Omit<Usage, 'reasoning_output_tokens'> & { reasoning_output_tokens?: number };
+
 /** Ordinary Codex requests retain the SDK exec path and prompt used before Goal.
  * Streaming adds observation and author cancellation without a new model deadline. */
 export async function runCodexExec(req: RawRequest, workingDirectory: string, env: Record<string, string>): Promise<RawResponse> {
@@ -36,7 +39,7 @@ export async function runCodexExec(req: RawRequest, workingDirectory: string, en
   let finalText = '';
   let completed = false;
   let lastError = '';
-  let usage: Usage | undefined;
+  let usage: ReportedUsage | undefined;
 
   const message = (item: AgentMessageItem, complete: boolean) => {
     const previous = messages.get(item.id);
@@ -94,14 +97,18 @@ export async function runCodexExec(req: RawRequest, workingDirectory: string, en
     } else if (event.type === 'turn.completed') {
       completed = true;
       const next = event.usage;
+      const reasoning = typeof next.reasoning_output_tokens === 'number' && Number.isFinite(next.reasoning_output_tokens)
+        && (!usage || usage.reasoning_output_tokens !== undefined)
+        ? (usage?.reasoning_output_tokens ?? 0) + next.reasoning_output_tokens : undefined;
       usage = {
         input_tokens: (usage?.input_tokens ?? 0) + (next.input_tokens ?? 0),
         cached_input_tokens: (usage?.cached_input_tokens ?? 0) + (next.cached_input_tokens ?? 0),
         cache_write_input_tokens: (usage?.cache_write_input_tokens ?? 0) + (next.cache_write_input_tokens ?? 0),
         output_tokens: (usage?.output_tokens ?? 0) + (next.output_tokens ?? 0),
-        reasoning_output_tokens: (usage?.reasoning_output_tokens ?? 0) + (next.reasoning_output_tokens ?? 0),
+        ...(reasoning !== undefined ? { reasoning_output_tokens: reasoning } : {}),
       };
-      activity({ type: 'usage', inputTokens: usage.input_tokens, cachedInputTokens: usage.cached_input_tokens, outputTokens: usage.output_tokens, reasoningOutputTokens: usage.reasoning_output_tokens });
+      activity({ type: 'usage', inputTokens: usage.input_tokens, cachedInputTokens: usage.cached_input_tokens, outputTokens: usage.output_tokens,
+        ...(usage.reasoning_output_tokens !== undefined ? { reasoningOutputTokens: usage.reasoning_output_tokens } : {}) });
       activity({ type: 'status', status: 'turn_completed', message: 'Codex завершил ход.' });
     } else if (event.type === 'turn.failed') {
       activity({ type: 'status', status: 'failed', message: event.error.message });
@@ -122,7 +129,7 @@ export async function runCodexExec(req: RawRequest, workingDirectory: string, en
     cacheReadTokens: usage?.cached_input_tokens ?? 0,
     ...(usage?.cache_write_input_tokens ? { cacheWriteTokens: usage.cache_write_input_tokens } : {}),
     outputTokens: usage?.output_tokens ?? 0,
-    reasoningOutputTokens: usage?.reasoning_output_tokens ?? 0,
+    ...(usage?.reasoning_output_tokens !== undefined ? { reasoningOutputTokens: usage.reasoning_output_tokens } : {}),
     model: req.config.model || 'codex-account-default',
   };
 }
