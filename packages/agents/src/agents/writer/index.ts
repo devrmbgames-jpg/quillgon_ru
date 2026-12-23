@@ -1,5 +1,6 @@
 import { WriterInput, type WriterOutput } from '@quillgon/core';
 import { z } from 'zod';
+import { SHORT_SCENE_GUIDANCE } from '../scene-length.js';
 
 /** Prose is written as free text; anything the writer needs to ask comes after this line. */
 export const QUESTIONS_MARKER = '=== QUESTIONS FOR THE AUTHOR ===';
@@ -92,7 +93,7 @@ export const writer = {
     parts.push([
       '## Ориентир на всю сцену',
       `Напиши сцену «${c.title || c.id}». Её задача: ${c.purpose}`,
-      `Около ${i.target_words} слов — ориентир объёма; выбирай фактическую длину по значимости происходящего и завершённости сцены.`,
+      c.length === 'short' ? SHORT_SCENE_GUIDANCE : `Около ${i.target_words} слов — ориентир объёма; выбирай фактическую длину по значимости происходящего и завершённости сцены.`,
       'Сохраняй голос из профиля и авторских образцов в начале, середине и конце: отношение рассказчика проявляется в отборе деталей, интонации и уместном комментарии. Дай задуманной шутке состояться и верни внимание основному движению сцены.',
     ].join('\n'));
     return parts.join('\n\n');

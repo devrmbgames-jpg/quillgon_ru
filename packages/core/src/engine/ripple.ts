@@ -241,7 +241,7 @@ export class Ripple {
       const card = this.store.scene(it.scene).card;
       try {
         const out = await this.agents.reviseCard(reviseCardInput(p, it.scene, this.brief(), it.reasons));
-        const after = out.action === 'no_change' || !out.card ? null : SceneCard.parse({ ...out.card, id: it.scene, status: card.status, lock: card.lock });
+        const after = out.action === 'no_change' || !out.card ? null : SceneCard.parse({ ...out.card, length: out.card.length ?? card.length, id: it.scene, status: card.status, lock: card.lock });
         if (!after || cardHash(after) === cardHash(card)) {
           it.status = 'no_change';
           it.card = { before: card, after: null, justification: out.justification, needs_decision: out.needs_decision };

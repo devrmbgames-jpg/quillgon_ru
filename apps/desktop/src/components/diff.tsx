@@ -115,6 +115,7 @@ const LABELS: Partial<Record<keyof SceneCard, string>> = {
   location: 'Место',
   time: 'Время',
   purpose: 'Цель',
+  length: 'Объём сцены',
   beats: 'Что происходит шаг за шагом',
   characters: 'Персонажи',
   threads_touched: 'Сюжетные линии',
@@ -133,7 +134,11 @@ export function CardDiff({ before, after, facts, names }: { before: SceneCard; a
     const b = after[k];
     if (JSON.stringify(a) === JSON.stringify(b)) continue;
     let v: ReactNode;
-    if (typeof a === 'string' || typeof b === 'string') v = <WordDiff a={String(a ?? '')} b={String(b ?? '')} />;
+    if (k === 'length') {
+      const label = (value: unknown) => value === 'short' ? 'Короткая — 500–900 слов' : 'По настройкам книги';
+      if (label(a) === label(b)) continue;
+      v = <WordDiff a={label(a)} b={label(b)} />;
+    } else if (typeof a === 'string' || typeof b === 'string') v = <WordDiff a={String(a ?? '')} b={String(b ?? '')} />;
     else if (k === 'mentions') {
       const fmt = (m: { character: string; fact: string }) => `${names(m.character)} → ${factLabel(facts, m.fact)}`;
       v = <ListDiff a={(a as SceneCard['mentions']).map(fmt)} b={(b as SceneCard['mentions']).map(fmt)} />;

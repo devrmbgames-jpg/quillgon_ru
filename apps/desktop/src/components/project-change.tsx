@@ -8,6 +8,7 @@ const LABELS: Record<string, string> = {
   title: 'Название', summary: 'Описание', description: 'Описание', name: 'Имя',
   statement: 'Формулировка факта', characters: 'Персонажи', locations: 'Места',
   purpose: 'Задача сцены', outcome: 'Результат сцены', beats: 'Ход сцены',
+  length: 'Объём сцены',
   pov: 'Персонаж, через которого показана сцена', time: 'Время', location: 'Место',
   unsaid: 'Невысказанное', ending: 'Завершение', narrative_mode: 'Повествовательный режим',
   role: 'Роль', aliases: 'Другие имена', pronouns: 'Местоимения', age: 'Возраст',
@@ -45,6 +46,7 @@ const LABELS: Record<string, string> = {
 };
 
 const ENUMS: Record<string, Record<string, string>> = {
+  length: { book: 'По настройкам книги', short: 'Короткая — 500–900 слов' },
   status: { draft: 'Черновик', approved: 'Утверждено', locked: 'Заблокировано', planned: 'Запланировано', open: 'Открыто', paid: 'Раскрыто', dropped: 'Снято' },
   lock: { none: 'Нет', card: 'Карточка', prose: 'Текст', both: 'Карточка и текст' },
   predicate: { knows: 'знает', mentions: 'упоминает', located_at: 'находится', feels: 'чувствует', wants: 'хочет', dies: 'погибает', event: 'событие' },

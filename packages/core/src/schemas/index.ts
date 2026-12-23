@@ -556,6 +556,8 @@ export const SceneCard = z.object({
   time: z.string().default(''),
   purpose: z.string().default(''),
   narrative_mode: z.enum(['opening', 'comedy', 'satire', 'adventure', 'epic', 'mystery', 'quiet']).optional(),
+  /** Author's prose-length preference. Omitted/book keeps the book's existing allocation. */
+  length: z.enum(['book', 'short']).optional(),
   beats: z.array(z.string()).default([]),
   characters: z.array(Id).default([]),
   threads_touched: z.array(Id).default([]),

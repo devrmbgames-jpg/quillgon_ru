@@ -40,6 +40,17 @@ beforeAll(async () => {
 afterAll(() => server?.close());
 
 describe('author project editing API', () => {
+  it('saves and clears a scene length preference without changing the manuscript', async () => {
+    const before = await api('GET', '/scenes/s03');
+    const saved = await api('PUT', '/scenes/s03/card', { card: { ...before.card, length: 'short' } });
+    expect(saved.scene.card.length).toBe('short');
+    expect((await api('GET', '/scenes/s03')).card.length).toBe('short');
+    expect(saved.scene.prose.body).toBe(before.prose.body);
+    const restored = await api('PUT', '/scenes/s03/card', { card: before.card });
+    expect(restored.scene.card.length).toBeUndefined();
+    expect(restored.scene.prose.body).toBe(before.prose.body);
+  });
+
   it('updates only the chapter heading, drops obsolete planning proposals and detects a stale form', async () => {
     const engine = server.engine!;
     const structure = structuredClone(engine.store.project.structure);

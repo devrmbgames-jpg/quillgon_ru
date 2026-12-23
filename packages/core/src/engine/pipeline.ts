@@ -501,7 +501,7 @@ export class Pipeline {
       const why = reasons.get(sid)!;
       try {
         const out = await this.agents.reviseCard(reviseCardInputFor(this.p, sid, change, why));
-        const after = out.action === 'revise' && out.card ? SceneCard.parse({ ...out.card, id: sid, status: card.status, lock: card.lock }) : null;
+        const after = out.action === 'revise' && out.card ? SceneCard.parse({ ...out.card, length: out.card.length ?? card.length, id: sid, status: card.status, lock: card.lock }) : null;
         // A revision can coin glossary entries. It cannot create a cast member,
         // promise, plot point or story by merely putting a new ID on a card.
         if (after) {

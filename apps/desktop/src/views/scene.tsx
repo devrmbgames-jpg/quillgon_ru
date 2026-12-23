@@ -37,6 +37,7 @@ import type { Contradiction, ExtractionResult, Fact, ImpactResult, Job, SceneCar
 import { factLabel, firstName, keys, loadPref, plural, savePref, isMac } from '../lib/util';
 import { Avatar, Badge, Button, Chip, Dialog, Empty, Field, StatusBadge, SyncBadge, TagSelect, Working } from '../components/ui';
 import { SceneBeatsEditor } from '../components/scene-beats-editor';
+import { SceneLengthField } from '../components/scene-length-field';
 import { ProseEditor, bannedRegexes, type EditorApi, type StyleMark } from '../components/prose-editor';
 import { MicButton, useDictation, useHoldToTalk, type DictationTarget } from '../components/dictate';
 import { NotesPanel, NOTE_KIND, ReviseBox } from '../components/notes-panel';
@@ -458,6 +459,7 @@ export function SceneEditor({ id }: { id: string }) {
           <Field label="Что происходит шаг за шагом" hint={closely ? undefined : 'Это ориентир для сцены. Писатель может выбрать другой путь к результату. Следование шагам настраивается в разделе использования планов сцен.'}>
             <SceneBeatsEditor key={id} items={card.beats} onChange={(v) => set('beats', v)} disabled={!!busy} />
           </Field>
+          {!p.life && <SceneLengthField value={card.length} onChange={(value) => set('length', value)} disabled={!!busy} />}
           <Field label="Результат">
             <textarea className="textarea" rows={2} value={card.outcome} onChange={(e) => set('outcome', e.target.value)} style={{ minHeight: 0, fieldSizing: 'content' } as React.CSSProperties} />
           </Field>
