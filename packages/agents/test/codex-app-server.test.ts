@@ -30,9 +30,10 @@ class NativeProtocol extends EventEmitter {
         if (request.id === undefined || !request.method || this.callback?.(request)) continue;
         if (request.method === 'initialize') {
           if (!this.holdInitialize) this.reply(request, { userAgent: 'test-native' });
-        } else if (request.method === 'model/list') this.reply(request, { data: [{ id: 'test-model', model: 'test-model', isDefault: true,
+        } else if (request.method === 'account/read') this.reply(request, { account: { type: 'chatgpt', planType: 'pro' }, requiresOpenaiAuth: true });
+        else if (request.method === 'model/list') this.reply(request, { data: [{ id: 'test-model', model: 'test-model', isDefault: true,
           supportedReasoningEfforts: this.persistent ? [{ reasoningEffort: 'persistent' }] : [{ reasoningEffort: 'high' }] }], nextCursor: null });
-        else if (request.method === 'thread/start') this.reply(request, { thread: { id: 't1' }, model: 'test-model' });
+        else if (request.method === 'thread/start') this.reply(request, { thread: { id: 't1' }, model: 'test-model', modelProvider: request.params.modelProvider });
         else if (request.method === 'thread/read') this.reply(request, { thread: { id: 't1', status: { type: this.status } } });
         else if (request.method === 'thread/goal/set') {
           this.goal = { ...this.goal, ...request.params };
@@ -100,6 +101,52 @@ describe('Codex app-server protocol', () => {
     await expect(running).resolves.toMatchObject({ text: 'A fixture scene.' });
   });
 
+  it('uses the ChatGPT HTTPS profile for Goal, without the five-minute WebSocket retry loop', async () => {
+    const activity: BackendActivity[] = [];
+    const running = runCodexAppServer({ ...base, goal, onActivity: e => activity.push(e) }, '/tmp', {});
+    await drain();
+    const args = mocked.spawn.mock.calls[0][1] as string[];
+    expect(args).toContain('forced_login_method="chatgpt"');
+    expect(args).toContain('model_provider="quillgon_chatgpt_goal"');
+    const profile = args.find(arg => arg.startsWith('model_providers.quillgon_chatgpt_goal='));
+    expect(profile).toContain('base_url="https://chatgpt.com/backend-api/codex"');
+    expect(profile).toContain('requires_openai_auth=true');
+    expect(profile).toContain('supports_websockets=false');
+    expect(profile).toContain('stream_idle_timeout_ms=3600000');
+    expect(profile).not.toMatch(/env_key|experimental_bearer_token|api\.openai\.com/);
+    expect(native.calls.find(r => r.method === 'account/read')?.params).toEqual({ refreshToken: false });
+    expect(native.calls.find(r => r.method === 'thread/start')?.params).toMatchObject({
+      modelProvider: 'quillgon_chatgpt_goal', config: { model_reasoning_effort: 'high' },
+    });
+    expect(activity.some(event => event.status === 'transport' && event.message?.includes('HTTPS / SSE'))).toBe(true);
+    native.message('answer', 'A completed Goal scene.');
+    native.setGoal('complete');
+    native.endTurn('u1');
+    await expect(running).resolves.toMatchObject({ text: 'A completed Goal scene.' });
+  });
+
+  it.each([null, { type: 'apiKey' }])('does not send a Goal request without a ChatGPT account (%j)', async account => {
+    native.callback = request => {
+      if (request.method !== 'account/read') return false;
+      native.reply(request, { account, requiresOpenaiAuth: true });
+      return true;
+    };
+    await expect(runCodexAppServer({ ...base, goal }, '/tmp', {})).rejects.toThrow('нужен вход Codex через ChatGPT');
+    expect(native.calls.some(r => r.method === 'thread/start' || r.method === 'turn/start')).toBe(false);
+    expect(native.killed).toBe(true);
+  });
+
+  it('reports an enforced provider change instead of silently returning Goal to WebSockets', async () => {
+    native.callback = request => {
+      if (request.method !== 'thread/start') return false;
+      native.reply(request, { thread: { id: 't1' }, model: 'test-model', modelProvider: 'openai' });
+      return true;
+    };
+    await expect(runCodexAppServer({ ...base, goal }, '/tmp', {})).rejects.toThrow('вместо HTTPS-профиля Goal');
+    expect(native.calls.some(r => r.method === 'turn/start')).toBe(false);
+    expect(native.killed).toBe(true);
+  });
+
   it('streams public summaries and prose without replaying snapshots or commentary into prose', async () => {
     const activity: BackendActivity[] = [];
     const deltas: string[] = [];
@@ -128,7 +175,7 @@ describe('Codex app-server protocol', () => {
     vi.useFakeTimers();
     let completed = false;
     const activity: BackendActivity[] = [];
-    const running = runCodexAppServer({ ...base, onActivity: e => activity.push(e) }, '/tmp', {}).finally(() => { completed = true; });
+    const running = runCodexAppServer({ ...base, goal, onActivity: e => activity.push(e) }, '/tmp', {}).finally(() => { completed = true; });
     await drain();
     await vi.advanceTimersByTimeAsync(21 * 60 * 1000);
     expect(completed).toBe(false);
@@ -136,6 +183,7 @@ describe('Codex app-server protocol', () => {
     expect(activity.filter(e => e.type === 'heartbeat' && e.status === 'responsive').length).toBeGreaterThan(200);
     expect(native.calls.filter(r => r.method === 'thread/read').length).toBeGreaterThan(200);
     native.message('answer', 'A completed long-running draft.');
+    native.setGoal('complete');
     native.endTurn('u1');
     await expect(running).resolves.toMatchObject({ text: 'A completed long-running draft.' });
   });
