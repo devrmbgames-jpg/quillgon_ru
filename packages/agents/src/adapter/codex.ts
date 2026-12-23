@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Backend, RawRequest, RawResponse } from './types.js';
 import { BackendError } from './types.js';
 import { runCodexAppServer } from './codex-app-server.js';
+import { runCodexExec } from './codex-exec.js';
 
 /**
  * What the Codex child process may see: enough to find its home, its saved ChatGPT login,
@@ -23,7 +24,7 @@ export class CodexBackend implements Backend {
   async call(req: RawRequest): Promise<RawResponse> {
     const workingDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'quillgon-codex-'));
     try {
-      return await runCodexAppServer(req, workingDirectory, codexEnv());
+      return await (req.goal ? runCodexAppServer : runCodexExec)(req, workingDirectory, codexEnv());
     } catch (error) {
       if (req.signal?.aborted || (error as Error).name === 'AbortError') throw error;
       if (error instanceof BackendError) throw error;

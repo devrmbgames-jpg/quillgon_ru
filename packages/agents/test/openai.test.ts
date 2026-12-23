@@ -4,9 +4,10 @@ import { z } from 'zod';
 import { Book, CODEX_MODELS } from '@quillgon/core';
 import { CodexBackend, idleLimitMs, ModelAdapter, OpenAIBackend, OutputLimitError, RefusalError, type RawRequest, type UsageRecord } from '../src/index.js';
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), openai: vi.fn(), runCodex: vi.fn() }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), openai: vi.fn(), runCodex: vi.fn(), runGoal: vi.fn() }));
 vi.mock('openai', () => ({ default: class { responses = { create: mocks.create }; constructor(options: unknown) { mocks.openai(options); } } }));
-vi.mock('../src/adapter/codex-app-server.js', () => ({ runCodexAppServer: mocks.runCodex }));
+vi.mock('../src/adapter/codex-exec.js', () => ({ runCodexExec: mocks.runCodex }));
+vi.mock('../src/adapter/codex-app-server.js', () => ({ runCodexAppServer: mocks.runGoal }));
 
 const request: RawRequest = { config: { provider: 'openai', model: 'gpt-6.1-sol', effort: 'high' }, system: 'Return JSON', messages: [{ role: 'user', content: 'Story context' }], schemaName: 'writer.draft', jsonSchema: { type: 'object', properties: { prose: { type: 'string' } } }, maxTokens: 32000 };
 const completed = { status: 'completed', model: 'gpt-6.1-sol', output: [{ type: 'message', content: [{ type: 'output_text', text: '{"prose":"A story"}' }] }], usage: { input_tokens: 1000, input_tokens_details: { cached_tokens: 200 }, output_tokens: 50 } };
@@ -103,7 +104,7 @@ describe('OpenAI Responses', () => {
 });
 
 describe('Codex subscription', () => {
-  it('removes API credentials and gives the native adapter an empty isolated directory', async () => {
+  it('removes API credentials and gives the SDK adapter an empty isolated directory', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'must-not-be-used'); vi.stubEnv('CODEX_API_KEY', 'must-not-be-used');
     vi.stubEnv('GITHUB_TOKEN', 'must-not-be-used');
     mocks.runCodex.mockImplementation(async (_request, directory) => {
@@ -116,6 +117,7 @@ describe('Codex subscription', () => {
     expect(forwarded.config).toEqual(CODEX_MODELS.frontier);
     expect(fs.existsSync(directory)).toBe(false);
     expect(result).toMatchObject({ inputTokens: 700, cacheReadTokens: 300, outputTokens: 100, model: 'codex-account-default' });
+    expect(mocks.runGoal).not.toHaveBeenCalled();
   });
   it('reports auth/limit failures and cleans up without falling back to the API', async () => {
     mocks.runCodex.mockRejectedValue(new Error('usage limit reached'));

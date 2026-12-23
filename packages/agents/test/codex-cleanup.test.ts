@@ -7,12 +7,14 @@ const mocks = vi.hoisted(() => ({
   mkdtemp: vi.fn(),
   rm: vi.fn(),
   run: vi.fn(),
+  runGoal: vi.fn(),
 }));
 
 vi.mock('node:fs/promises', () => ({
   default: { mkdtemp: mocks.mkdtemp, rm: mocks.rm },
 }));
-vi.mock('../src/adapter/codex-app-server.js', () => ({ runCodexAppServer: mocks.run }));
+vi.mock('../src/adapter/codex-exec.js', () => ({ runCodexExec: mocks.run }));
+vi.mock('../src/adapter/codex-app-server.js', () => ({ runCodexAppServer: mocks.runGoal }));
 
 import { CodexBackend } from '../src/adapter/codex.js';
 
@@ -38,6 +40,7 @@ describe('Codex temporary directory cleanup', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     mocks.mkdtemp.mockResolvedValue(directory);
     mocks.run.mockResolvedValue(expected);
+    mocks.runGoal.mockResolvedValue(expected);
     mocks.rm.mockResolvedValue(undefined);
   });
   afterEach(() => vi.restoreAllMocks());
@@ -48,6 +51,15 @@ describe('Codex temporary directory cleanup', () => {
       recursive: true, force: true, maxRetries: 5, retryDelay: 200,
     });
     expect(console.warn).not.toHaveBeenCalled();
+    expect(mocks.run).toHaveBeenCalledTimes(1);
+    expect(mocks.runGoal).not.toHaveBeenCalled();
+  });
+
+  it('uses the app-server only for an explicitly requested Goal', async () => {
+    const goal = { objective: 'Finish the fixture scene.', tokenBudget: 64000 };
+    await expect(new CodexBackend().call({ ...request, goal })).resolves.toEqual(expected);
+    expect(mocks.runGoal).toHaveBeenCalledWith(expect.objectContaining({ goal }), directory, expect.any(Object));
+    expect(mocks.run).not.toHaveBeenCalled();
   });
 
   it.each(['EBUSY', 'EPERM'])('preserves the answer if cleanup still fails with %s', async (code) => {
