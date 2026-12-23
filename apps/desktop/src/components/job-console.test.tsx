@@ -33,7 +33,7 @@ const running = (): Job => ({
 const emit = (type: string, data: unknown) => act(() => { for (const listener of state.listeners) listener(type, data); });
 const open = async () => {
   render(<JobConsoleLauncher />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ход работы ИИ', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ход работы ИИ' }));
   await waitFor(() => expect(get).toHaveBeenCalledWith('/jobs?recent=1'));
 };
 
@@ -91,7 +91,7 @@ describe('job console diagnostics', () => {
     vi.mocked(get).mockResolvedValue([restored]);
     emit('reconnected', {});
     await waitFor(() => expect(screen.getByText('Остановлено', { exact: true })).toBeTruthy());
-    expect(screen.queryByRole('button', { name: 'Отменить сейчас', exact: true })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Отменить сейчас' })).toBeNull();
     emit('job', running());
     expect(screen.getByText('Остановлено', { exact: true })).toBeTruthy();
   });
