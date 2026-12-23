@@ -49,7 +49,7 @@ const FOCUS: Record<string, string> = {
   tone: 'тон',
   ending: 'финал',
   themes: 'темы',
-  never: 'авторские ограничения',
+  never: 'явные обязательные границы автора',
   open: 'открытые вопросы',
 };
 
@@ -80,7 +80,7 @@ export const museTalk = defineAgent({
     return [
       '# Обсуждение',
       '## Доска замысла',
-      [line('Замысел', b.seed), line('Жанр', b.genre), line('Логлайн', b.logline), line('Краткое описание', b.paragraph), line('Синопсис', b.synopsis), line('Тон', b.tone), line('Финал', b.ending), list('Темы', b.themes), list('Авторские ограничения', b.never), list('Открытые вопросы', b.open)].join('\n'),
+      [line('Замысел', b.seed), line('Жанр', b.genre), line('Логлайн', b.logline), line('Краткое описание', b.paragraph), line('Синопсис', b.synopsis), line('Тон', b.tone), line('Финал', b.ending), list('Темы', b.themes), list('Явные обязательные границы автора', b.never), list('Открытые вопросы', b.open)].join('\n'),
       ideas.length ? `## Идеи на доске (id [статус] (вид) текст)\n${ideas.join('\n')}` : '## Идеи на доске\n(пока нет)',
       binned.length ? `## Отвергнутые идеи\n${binned.join('\n')}` : '',
       b.cast.length ? json('Персонажи', b.cast) : '## Персонажи\n(пока нет)',

@@ -134,8 +134,8 @@ export async function runStylePasses(
         banned_hits: findBannedPatterns(text, p.style.banned).map((h) => ({ text: h.match, rule: h.label })),
         violations: [
           ...before.violations.filter((v) => v.text).slice(0, 40).map((v) => ({ rule: v.rule, text: v.text, message: v.message })),
-          // Habits have no single offending span: the editor is told the count and picks what to cut.
-          ...habits.map((h) => ({ rule: `habit:${h.key}`, text: '', message: h.message })),
+          // Rates invite a contextual reread; they are not quotas or deletion commands.
+          ...habits.map((h) => ({ rule: `habit:${h.key}`, text: '', message: `${h.message} Это наблюдение о частоте: проверь роль приёма в тексте и сохраняй его, если он работает.` })),
         ],
         style_rules: [...styleRules(p), ...(artisticTask ? [`Художественная задача: ${artisticTask}. Сохраняй относящиеся к ней голос, композицию и комический эффект.`] : [])],
         style_samples: editingReference(p, 4000, sceneId),

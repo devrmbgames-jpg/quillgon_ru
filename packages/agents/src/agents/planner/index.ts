@@ -35,7 +35,7 @@ const KIND_BRIEF: Record<z.infer<typeof StructureKind>, string> = {
 /** The scene budget, in words the planner can act on. */
 const scenes = (words: number) => {
   const b = sceneBudget(words);
-  return `Ориентир: ${b.ideal} сцен в книге (${b.min}–${b.max}), примерно ${SCENE_WORDS.ideal.toLocaleString('ru-RU')} слов на сцену. Подбирай длину по художественной функции. Суммарный scene_count должен соответствовать указанному диапазону.`;
+  return `Ориентир композиции: ${b.ideal} сцен в книге (${b.min}–${b.max}), в среднем около ${SCENE_WORDS.ideal.toLocaleString('ru-RU')} слов на сцену. Отдельные сцены могут быть короче или длиннее по художественной функции; среднее не задаёт обязательную длину каждого эпизода. Суммарный scene_count должен соответствовать указанному диапазону.`;
 };
 
 export const plannerStructure = defineAgent({
@@ -81,6 +81,7 @@ export const plannerCards = defineAgent({
     [
       `# Задача: карточки главы ${i.chapter.id}, два варианта (obvious, unexpected)`,
       `## Глава\n**${i.chapter.title}** (${i.chapter.scene_count} сцен, около ${i.words_per_scene} слов на сцену)\n\n${i.chapter.summary}`,
+      'Объём сцены — ориентир композиции. Соразмерь шаги её главному переживанию и результату; проходной жест или панчлайн обычно входит в более крупный шаг. Оставь место голосу рассказчика и завершению задуманного комического хода.',
       `Первый id сцены: s${String(i.first_scene_number).padStart(3, '0')}`,
       json('Сюжетные точки', i.plot_points),
       json('Сюжетные линии', i.threads),

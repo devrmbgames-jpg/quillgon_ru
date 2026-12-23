@@ -48,6 +48,20 @@ describe('Russian manuscript support', () => {
     expect(suggestSheet(fp).em_dashes).toBe('allow');
   });
 
+  it('treats a long Russian sentence as guidance while enforcing explicit author exclusions', () => {
+    const sheet = StyleSheet.parse({ spelling: 'ru', sentence_words: { max: 8 }, never: ['табу'] });
+    const text = 'Рассказчик охотно задержался здесь, потому что последняя подробность меняла весь смысл его истории.';
+    const report = checkStyle(text, sheet, { book });
+    expect(report.violations).toContainEqual(expect.objectContaining({ rule: 'sentence-length', kind: 'guided' }));
+    expect(report.enforced).toBe(0);
+    const excluded = checkStyle(`${text} табу.`, sheet, { book });
+    expect(excluded.violations).toContainEqual(expect.objectContaining({ rule: 'never', kind: 'enforced' }));
+    expect(excluded.enforced).toBe(1);
+    const english = checkStyle('The narrator paused here because the last detail changed the meaning of the whole story.',
+      StyleSheet.parse({ sentence_words: { max: 8 } }), { book: Book.parse({ title: 'Novel', language: 'en' }) });
+    expect(english.violations).toContainEqual(expect.objectContaining({ rule: 'sentence-length', kind: 'enforced' }));
+  });
+
   it('indexes Cyrillic inflections, preserves English tokens and transliterates IDs', () => {
     expect(russianStem('подземелье')).toBe(russianStem('подземелья'));
     expect(tokens('В подземелье')).toEqual(tokens('из подземелья'));

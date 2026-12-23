@@ -11,7 +11,7 @@ const ENDS_ON: Record<string, string> = {
   reversal: 'поворот событий',
   question: 'открытый вопрос',
   interruption: 'внезапное прерывание',
-  reflection: 'мысль или наблюдение персонажа, уместное в финале сцены',
+  reflection: 'мысль или наблюдение в голосе книги, уместное в финале сцены',
 };
 
 /**
@@ -29,7 +29,7 @@ export const writer = {
     const fact = (id: string) => i.facts.find((f) => f.id === id)?.statement ?? id;
     const closely = i.plan_use === 'closely';
     const parts: string[] = [];
-    // The author's pages come first: examples near the top carry the most weight.
+    // Keep an independent author reference, so a recent draft is not the only voice model.
     if (i.direction) parts.push(`# Выбранная манера — ориентир голоса, а не сюжет\n\n${i.direction}`);
     if (i.artistic_voice) parts.push(`## Художественное направление\n${i.artistic_voice}`);
     if (i.style_samples) parts.push(`# Авторские образцы голоса\n\n${i.style_samples}`);
@@ -37,7 +37,7 @@ export const writer = {
     if (i.chapter_context) parts.push(`## Художественная задача главы «${i.chapter_context.title}»\nСцена ${i.chapter_context.scene_number} из ${i.chapter_context.scene_count}. ${i.chapter_context.summary}\nРеализуй ту часть задачи, которая относится к этой сцене. Авторская композиция и художественный эффект сохраняются при любом режиме работы с планом; конкретные действия и шутки в свободном режиме выбирай самостоятельно.${i.chapter_context.opening ? ' Это вступление книги: создай заданный автором первый читательский опыт. Роль рассказчика и движение внимания определяются этой задачей и авторскими образцами.' : ''}`);
     if (i.story_so_far) parts.push(`## Предшествующие события\n${i.story_so_far}`);
     if (i.recent_cards.length) parts.push(`## Недавние сцены\n${i.recent_cards.map((r) => `- ${r.title || r.id}: ${r.outcome}`).join('\n')}`);
-    if (i.previous_tail) parts.push(`## Конец предыдущей сцены\n${i.previous_tail}`);
+    if (i.previous_tail) parts.push(`## Конец предыдущей сцены\nОриентир для связности событий и перехода. Манеру следующей сцены задают авторские образцы и профиль рассказчика.\n${i.previous_tail}`);
     // The brief is short on purpose. Handed the whole plan (beats, who knows what, voice notes,
     // threads), the writer has its people confirm what is already settled; told only where the
     // scene must end, it finds a cost and a choice. What the scene must not contradict is
@@ -47,7 +47,7 @@ export const writer = {
     parts.push(
       [
         `## Следующая сцена: ${c.title || c.id}`,
-        `- Основной фокус: ${name(c.pov)}`,
+        `- Персонаж в фокусе событий: ${name(c.pov)}; повествовательная дистанция — по профилю книги.`,
         `- Место и время: ${i.place || c.location}${c.time ? `. ${c.time}` : ''}`,
         ...(others.length ? [`- Участники: ${others.join(', ')}`] : []),
         `- Назначение: ${c.purpose}`,
@@ -56,11 +56,11 @@ export const writer = {
           : `- Заданный результат: ${c.outcome}`,
         ...(c.reveals.length ? [`- Предусмотренные раскрытия: ${c.reveals.map(fact).join('; ')}`] : []),
         ...must.map((m) => `- ${m}`),
-        ...(c.ending ? [`- Характер окончания: ${ENDS_ON[c.ending] ?? c.ending}`] : []),
+        ...(c.ending ? [`- Ориентир завершения: ${ENDS_ON[c.ending] ?? c.ending}. Подведи к нему законченный смысловой ход.`] : []),
       ].join('\n'),
     );
     // What drifts from scene to scene when nobody holds it still: who people are, and numbers.
-    if (i.perspective) parts.push(`## Индивидуальное восприятие героя\n${i.perspective}\nУчитывай эти сведения при выборе деталей и реакций; используй то, что естественно для сцены.`);
+    if (i.perspective) parts.push(`## Индивидуальное восприятие героя\n${i.perspective}\nУчитывай эти сведения для реакций героя; голос рассказчика и его доступ к знаниям определяет профиль книги.`);
     if (authorContext) parts.push(authorContext);
     if (!authorContext && i.people.length)
       parts.push(
@@ -76,6 +76,7 @@ export const writer = {
       const voiced = i.voices.filter((v) => v.voice.sample_lines.length);
       if (!authorContext && voiced.length) parts.push(`## Речевые ориентиры\n${voiced.map((v) => `- ${v.name}: ${v.voice.sample_lines.slice(0, 2).map((l) => `“${l}”`).join(' ')}`).join('\n')}`);
     }
+    if (c.beats.length) parts.push('Пункты плана имеют разный смысловой вес. Простое перемещение или побочная острота могут занять краткий переход; больше пространства получает важное изменение, переживание или развивающийся комический поворот.');
     if (i.completed?.length) parts.push([
       '## Уже произошло в тексте',
       ...i.completed,
@@ -88,11 +89,12 @@ export const writer = {
       'Учитывай разумные альтернативы, уже предложенные герою; покажи убедительный выбор через действие и обстоятельства. Прежняя проза — источник сведений; знания и раскрытия соответствуют текущему моменту.',
       'При неразрешимом противоречии заданного результата с написанным или авторским обязательством верни === PLAN CONFLICT === отдельной строкой и кратко объясни проблему и предлагаемое решение.',
     ].join('\n'));
-    parts.push(
-      closely
-        ? `Напиши сцену «${c.title || c.id}», ориентировочно ${i.target_words} слов.`
-        : `Напиши сцену «${c.title || c.id}», ориентировочно ${i.target_words} слов. Выбери убедительный художественный путь к результату.`,
-    );
+    parts.push([
+      '## Ориентир на всю сцену',
+      `Напиши сцену «${c.title || c.id}». Её задача: ${c.purpose}`,
+      `Около ${i.target_words} слов — ориентир объёма; выбирай фактическую длину по значимости происходящего и завершённости сцены.`,
+      'Сохраняй голос из профиля и авторских образцов в начале, середине и конце: отношение рассказчика проявляется в отборе деталей, интонации и уместном комментарии. Дай задуманной шутке состояться и верни внимание основному движению сцены.',
+    ].join('\n'));
     return parts.join('\n\n');
   },
 };

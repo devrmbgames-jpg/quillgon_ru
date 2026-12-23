@@ -9,8 +9,8 @@ export const humaniser = defineAgent({
   maxTokens: 16000,
   render: (i) =>
     [
-      i.skill ? `## Авторские правила редактуры (приоритет)\n${i.skill}` : '',
-      i.style_rules.length ? `## Правила стиля\n${i.style_rules.map((r) => `- ${r}`).join('\n')}` : '',
+      i.skill ? `## Авторское задание и подход к редактуре\n${i.skill}` : '',
+      i.style_rules.length ? `## Литературные рекомендации и явно отмеченные обязательства\n${i.style_rules.map((r) => `- ${r}`).join('\n')}` : '',
       i.violations.length ? json('Программные наблюдения: проверь действительность проблемы', i.violations) : '',
       i.banned_hits.length ? json('Совпадения с авторскими обязательными ограничениями', i.banned_hits) : '',
       i.style_samples ? `## Авторские образцы\n${i.style_samples}` : '',

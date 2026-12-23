@@ -30,12 +30,17 @@ export function styleRules(p: Project, opts: { forWriter?: boolean } = {}): stri
   if (s.exclamations === 'ban') r.push('No exclamation marks.');
   if (s.exclamations === 'dialogue-only') r.push('Exclamation marks only inside dialogue.');
   if (!russian && s.contractions === 'avoid-in-narration') r.push('No contractions in narration (dialogue may use them).');
-  r.push(russian ? `Ориентир среднего объёма предложения: ${s.sentence_words.mean_min}–${s.sentence_words.mean_max} слов; заданный автором максимум ${s.sentence_words.max}. Подбирай ритм по задаче текста.` : `Sentences average ${s.sentence_words.mean_min}–${s.sentence_words.mean_max} words; never more than ${s.sentence_words.max}.`);
-  r.push(russian ? `Ориентир длины абзаца: до ${s.paragraph_sentences_max} предложений; учитывай связность и ритм.` : `Paragraphs of at most ${s.paragraph_sentences_max} sentences.`);
+  if (russian) {
+    r.push('Длина предложений и абзацев служит голосу, смыслу и ритму. Числовые метрики — подсказки для перечитывания; решение о правке зависит от ясности и художественной функции.');
+    if (!opts.forWriter) r.push(`Настроенные ориентиры: среднее предложение ${s.sentence_words.mean_min}–${s.sentence_words.mean_max} слов, внимание к предложениям длиннее ${s.sentence_words.max} слов и абзацам длиннее ${s.paragraph_sentences_max} предложений.`);
+  } else {
+    r.push(`Sentences average ${s.sentence_words.mean_min}–${s.sentence_words.mean_max} words; never more than ${s.sentence_words.max}.`);
+    r.push(`Paragraphs of at most ${s.paragraph_sentences_max} sentences.`);
+  }
   if (!russian) r.push(`Few -ly adverbs (at most ${s.adverbs_per_1000_max} per 1,000 words) and few filter words such as "she felt", "he saw", "she noticed".`);
   if (s.never.length && !opts.forWriter) r.push(`${russian ? 'Обязательные авторские исключения:' : 'Never use:'} ${s.never.map((w) => `"${w}"`).join(', ')}.`);
   for (const x of s.prefer) r.push(russian ? `Предпочтительное авторское написание: «${x.use}» вместо «${x.avoid}».` : `Write "${x.use}", not "${x.avoid}".`);
-  r.push(...s.guidance);
+  if (s.guidance.length) r.push('Литературные рекомендации применяй по задаче текста; обязательными остаются явно отмеченные авторские требования, канон и формат правок.', ...s.guidance);
   return r;
 }
 

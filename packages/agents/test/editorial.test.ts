@@ -199,6 +199,33 @@ describe('a second draft', () => {
     await expect(engine.editor.directions()).rejects.toThrow('novels only');
     store.close();
   });
+
+  it.each(['cut', 'expansion'] as const)('allows an acknowledged substantial %s without bypassing the preview', async (kind) => {
+    const { store, engine, agents } = await fixtureEngine();
+    const source = store.scene('s01').prose!.body.trim();
+    const padding = '\n\n' + 'The light on the water did not change. '.repeat(200).trim();
+    const before = kind === 'cut' ? source + padding : source;
+    const after = kind === 'cut' ? source : source + padding;
+    store.saveProse('s01', before, 'author');
+    store.markInSync('s01');
+    agents.extract = fixtureExtractor(store);
+    agents.editorial.redraft = async ({ card }) => ({
+      prose: after, purpose: card.purpose, outcome: card.outcome, beats: card.beats,
+      summary: 'Adjusted the space given to a passing observation.',
+    });
+    const session = await engine.editor.plan({ maxScenes: 1 });
+    const preview = (await engine.editor.preview(session.id, [0])).preview!;
+    expect(preview.blockers).toEqual([]);
+    expect(preview.warnings.join('\n')).toContain('changed length substantially');
+    expect(store.scene('s01').prose!.body.trim()).toBe(before);
+    await expect(engine.editor.accept(session.id, preview.id)).rejects.toThrow('acknowledge');
+    expect(store.scene('s01').prose!.body.trim()).toBe(before);
+    const accepted = await engine.editor.accept(session.id, preview.id, true);
+    expect(accepted.scenes).toEqual(['s01']);
+    expect(store.scene('s01').prose!.body.trim()).toBe(preview.edits[0].after.prose.trim());
+    expect(store.sceneSync('s01').state).toBe('in_sync');
+    store.close();
+  });
 });
 
 describe('optional drafting tools', () => {

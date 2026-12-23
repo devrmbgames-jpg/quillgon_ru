@@ -167,7 +167,9 @@ function safetyChecks(before: GraphStore, draft: GraphStore, edits: DraftChange[
     const task = proposals.flatMap((p) => p.changes).find((t) => t.scene === e.scene);
     if (!task || !contains(e.after.prose, task.keep)) blockers.push(`${e.scene} lost a protected line.`);
     const ratio = wordCount(e.after.prose) / Math.max(1, wordCount(e.before));
-    if (ratio < .5 || ratio > 1.6) blockers.push(`${e.scene} changed length by more than the preview allows.`);
+    // A large cut or expansion can be the author's intended revision. Review its
+    // consequences through the existing acknowledgement step, not a style veto.
+    if (ratio < .5 || ratio > 1.6) warnings.push(`${e.scene} changed length substantially. Review the cut or expansion before accepting.`);
     if (normal(e.before) === normal(e.after.prose)) warnings.push(`${e.scene} was unchanged.`);
     for (const origin of e.extraction.origins ?? []) {
       const name = draft.project.characters.get(origin.character)?.bio.name ?? origin.character;

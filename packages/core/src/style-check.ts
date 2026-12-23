@@ -99,7 +99,7 @@ export function checkStyle(text: string, sheet: StyleSheet, opts: { book?: Pick<
   // sentences
   const sents = sentences(text);
   for (const s of sents)
-    if (s.words > sheet.sentence_words.max) add({ rule: 'sentence-length', kind: 'enforced', start: s.start, end: s.end, text: s.text.slice(0, 80), message: `${s.words}-word sentence (max ${sheet.sentence_words.max})` });
+    if (s.words > sheet.sentence_words.max) add({ rule: 'sentence-length', kind: russian ? 'guided' : 'enforced', start: s.start, end: s.end, text: s.text.slice(0, 80), message: russian ? `Предложение из ${s.words} слов (ориентир ${sheet.sentence_words.max}): проверь ясность и ритм, сохраняя оправданную длину` : `${s.words}-word sentence (max ${sheet.sentence_words.max})` });
 
   // point of view and tense (narration only, italics excluded)
   if (!russian && opts.book && opts.book.pov_mode !== 'first' && opts.book.pov_mode !== 'custom')
