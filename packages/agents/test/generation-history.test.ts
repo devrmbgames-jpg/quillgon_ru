@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ExtractOutput, fixScene, proseHash, SupersededSceneError } from '@quillgon/core';
+import { ExtractOutput, fixScene, paths, proseHash, SupersededSceneError } from '@quillgon/core';
 import { fixtureEngine } from './helpers.js';
 
 const empty = () => ExtractOutput.parse({ facts: [], states: [] });
@@ -22,6 +22,26 @@ function trace(dir: string): Trace {
 }
 
 describe('reviewable generation history', () => {
+  it('checkpoints an autosaved author version before fresh regeneration replaces it', async () => {
+    let checkpoint = '';
+    let preserved = '';
+    const { store, engine, agents } = await fixtureEngine({ extract: async () => empty() });
+    const authored = store.scene('s03').prose!.body + '\n\nAn unsaved author addition must remain in history.';
+    const previousHead = await store.repo.head();
+    store.saveProse('s03', authored, 'author');
+    agents.write = async () => {
+      checkpoint = (await store.repo.head())!;
+      preserved = (await store.repo.readAt(checkpoint, paths.prose('s03')))!;
+      return { prose: 'A new draft from the scene plan.', needs_decision: [] };
+    };
+    try {
+      await engine.pipeline.regenerate('s03', 'fresh');
+      expect(checkpoint).not.toBe(previousHead);
+      expect(preserved).toContain(authored);
+      expect(store.scene('s03').prose!.body).not.toContain('An unsaved author addition');
+    } finally { store.close(); }
+  });
+
   it('keeps every writer candidate and a rejected line edit with the correct selection', async () => {
     let variant = 0;
     const { store, engine, dir } = await fixtureEngine({

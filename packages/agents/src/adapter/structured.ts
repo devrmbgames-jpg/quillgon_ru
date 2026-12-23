@@ -191,6 +191,7 @@ export class ModelAdapter {
 
   private async observedAttempt(backend: Backend, req: RawRequest, scene?: string): Promise<RawResponse> {
     const execution = modelExecution();
+    if (!execution) return this.attempt(backend, req);
     if (execution?.signal.aborted) throw new ModelCancelledError();
     const requestId = randomUUID();
     const emit = (event: BackendActivity) => execution?.onActivity({

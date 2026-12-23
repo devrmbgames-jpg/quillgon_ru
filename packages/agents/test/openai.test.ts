@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { Book, CODEX_MODELS } from '@quillgon/core';
 import { CodexBackend, idleLimitMs, ModelAdapter, OpenAIBackend, OutputLimitError, RefusalError, type RawRequest, type UsageRecord } from '../src/index.js';
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), openai: vi.fn(), codex: vi.fn(), startThread: vi.fn(), run: vi.fn() }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), openai: vi.fn(), runCodex: vi.fn() }));
 vi.mock('openai', () => ({ default: class { responses = { create: mocks.create }; constructor(options: unknown) { mocks.openai(options); } } }));
-vi.mock('@openai/codex-sdk', () => ({ Codex: class { startThread = mocks.startThread; constructor(options: unknown) { mocks.codex(options); } } }));
+vi.mock('../src/adapter/codex-app-server.js', () => ({ runCodexAppServer: mocks.runCodex }));
 
 const request: RawRequest = { config: { provider: 'openai', model: 'gpt-6.1-sol', effort: 'high' }, system: 'Return JSON', messages: [{ role: 'user', content: 'Story context' }], schemaName: 'writer.draft', jsonSchema: { type: 'object', properties: { prose: { type: 'string' } } }, maxTokens: 32000 };
 const completed = { status: 'completed', model: 'gpt-6.1-sol', output: [{ type: 'message', content: [{ type: 'output_text', text: '{"prose":"A story"}' }] }], usage: { input_tokens: 1000, input_tokens_details: { cached_tokens: 200 }, output_tokens: 50 } };
@@ -19,9 +19,10 @@ describe('OpenAI Responses', () => {
   it('uses native structured output, effort, no storage, and separates cached tokens', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'test-key');
     respond();
-    const result = await new OpenAIBackend().call(request);
+    const signal = new AbortController().signal;
+    const result = await new OpenAIBackend().call({ ...request, signal });
     expect(mocks.openai).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'test-key' }));
-    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ instructions: 'Return JSON', input: request.messages, max_output_tokens: 32000, reasoning: { effort: 'high' }, store: false, stream: true, text: { format: expect.objectContaining({ name: 'writer_draft', strict: true, schema: expect.objectContaining({ additionalProperties: false, required: ['prose'] }) }) } }));
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ instructions: 'Return JSON', input: request.messages, max_output_tokens: 32000, reasoning: { effort: 'high' }, store: false, stream: true, text: { format: expect.objectContaining({ name: 'writer_draft', strict: true, schema: expect.objectContaining({ additionalProperties: false, required: ['prose'] }) }) } }), { signal });
     expect(result).toMatchObject({ text: '{"prose":"A story"}', inputTokens: 800, cacheReadTokens: 200, outputTokens: 50 });
   });
   it('reserves retries in the adapter without changing SDK behaviour outside an edit', async () => {
@@ -102,28 +103,24 @@ describe('OpenAI Responses', () => {
 });
 
 describe('Codex subscription', () => {
-  it('uses ChatGPT auth, removes API credentials, and starts each call in an empty read-only directory', async () => {
+  it('removes API credentials and gives the native adapter an empty isolated directory', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'must-not-be-used'); vi.stubEnv('CODEX_API_KEY', 'must-not-be-used');
-    mocks.startThread.mockImplementation((options) => {
-      expect(fs.readdirSync(options.workingDirectory)).toEqual([]);
-      return { run: mocks.run };
+    vi.stubEnv('GITHUB_TOKEN', 'must-not-be-used');
+    mocks.runCodex.mockImplementation(async (_request, directory) => {
+      expect(fs.readdirSync(directory)).toEqual([]);
+      return { text: '{"prose":"Codex story"}', inputTokens: 700, cacheReadTokens: 300, outputTokens: 100, model: 'codex-account-default' };
     });
-    mocks.run.mockResolvedValue({ finalResponse: '{"prose":"Codex story"}', usage: { input_tokens: 1000, cached_input_tokens: 300, output_tokens: 100 } });
     const result = await new CodexBackend().call({ ...request, config: CODEX_MODELS.frontier });
-    const options = mocks.codex.mock.calls[0][0];
-    expect(options.env.OPENAI_API_KEY).toBeUndefined(); expect(options.env.CODEX_API_KEY).toBeUndefined();
-    expect(options.config).toMatchObject({ forced_login_method: 'chatgpt', model_provider: 'openai', features: { shell_tool: false, apps: false } });
-    expect(options.configOverrides).toEqual(['mcp_servers={}']);
-    const thread = mocks.startThread.mock.calls[0][0];
-    expect(thread).toMatchObject({ sandboxMode: 'read-only', approvalPolicy: 'never', networkAccessEnabled: false, webSearchMode: 'disabled' });
-    expect(thread.model).toBeUndefined();
-    expect(fs.existsSync(thread.workingDirectory)).toBe(false);
+    const [forwarded, directory, env] = mocks.runCodex.mock.calls[0];
+    expect(env.OPENAI_API_KEY).toBeUndefined(); expect(env.CODEX_API_KEY).toBeUndefined(); expect(env.GITHUB_TOKEN).toBeUndefined();
+    expect(forwarded.config).toEqual(CODEX_MODELS.frontier);
+    expect(fs.existsSync(directory)).toBe(false);
     expect(result).toMatchObject({ inputTokens: 700, cacheReadTokens: 300, outputTokens: 100, model: 'codex-account-default' });
   });
   it('reports auth/limit failures and cleans up without falling back to the API', async () => {
-    mocks.startThread.mockReturnValue({ run: mocks.run }); mocks.run.mockRejectedValue(new Error('usage limit reached'));
+    mocks.runCodex.mockRejectedValue(new Error('usage limit reached'));
     await expect(new CodexBackend().call(request)).rejects.toThrow('will not fall back to API billing');
-    expect(fs.existsSync(mocks.startThread.mock.calls[0][0].workingDirectory)).toBe(false);
+    expect(fs.existsSync(mocks.runCodex.mock.calls[0][1])).toBe(false);
     expect(mocks.create).not.toHaveBeenCalled();
   });
   it('logs subscription tokens without inventing an API charge even with stale prices', async () => {

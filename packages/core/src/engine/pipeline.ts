@@ -820,6 +820,11 @@ export class Pipeline {
     const s = this.store.scene(sceneId);
     const before = s.prose?.body ?? '';
     if (mode === 'fresh' || !hasSceneText(s)) {
+      const allowed = canGenerate(s);
+      if (!allowed.ok) throw new Error(allowed.reason);
+      // The editor autosaves without committing. Keep that exact authored version before
+      // a fresh generation can replace it, including calls made outside the desktop UI.
+      if (before.trim()) await this.store.checkpoint(`Before rewriting ${sceneId} from its plan`);
       await this.writeScene(sceneId, opts);
       return { before, after: this.store.scene(sceneId).prose!.body };
     }

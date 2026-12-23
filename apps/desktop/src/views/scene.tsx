@@ -318,7 +318,7 @@ export function SceneEditor({ id }: { id: string }) {
     });
 
   const regenerate = (mode: 'minimal' | 'fresh') =>
-    withBusy(mode === 'fresh' ? 'Rewriting' : 'Редактура', async () => {
+    withBusy(mode === 'fresh' ? 'Написание заново' : 'Редактура', async () => {
       await saveProseFirst();
       const r = await runJob<{ before: string; after: string }>(`/scenes/${id}/regenerate`, { mode });
       if (mode === 'fresh') return void toast({ kind: 'success', message: 'Сцена переписана по плану' });
@@ -573,6 +573,12 @@ export function SceneEditor({ id }: { id: string }) {
               <Button size="sm" variant="ghost" icon={<RefreshCw />} aria-label="Привести в соответствие с планом" onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked} tip="Изменить только то, что требует новый план">
                 <span className="btn-text">Привести в соответствие с планом</span>
               </Button>
+              <Button
+                size="sm" variant="ghost" icon={<Wand2 />} aria-label="Написать заново"
+                onClick={() => regenerate('fresh')}
+                disabled={!!busy || proseLocked || cardDirty || sync === 'conflict'}
+                tip={cardDirty ? 'Сначала сохраните изменения плана сцены' : proseLocked ? 'Сначала разблокируйте текст сцены' : sync === 'conflict' ? 'Сначала выберите верную версию плана и текста в предупреждении ниже' : 'Написать новый вариант по сохранённому плану. Текущий текст останется в истории.'}
+              >Написать заново</Button>
             </>
           ) : null}
           {!p.life && <Button size="sm" variant="ghost" icon={<MessageSquareText />} onClick={() => askProject('prose')} disabled={!!busy || cardDirty}>Поручение агенту</Button>}
