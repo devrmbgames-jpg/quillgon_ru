@@ -45,15 +45,12 @@ export class CodexBackend implements Backend {
       });
       const result = await thread.run(
         `${req.system}\n\nUse only the supplied story context. ${req.jsonSchema ? 'Return the requested JSON' : 'Return only the requested text'}; do not use tools or inspect files.\n\nConversation:\n${JSON.stringify(req.messages)}`,
-        { ...(req.jsonSchema ? { outputSchema: nativeSchema(req.jsonSchema) } : {}), signal: AbortSignal.timeout(15 * 60 * 1000) },
+        { ...(req.jsonSchema ? { outputSchema: nativeSchema(req.jsonSchema) } : {}) },
       );
       const cached = result.usage?.cached_input_tokens ?? 0;
       return { text: result.finalResponse, inputTokens: (result.usage?.input_tokens ?? 0) - cached, cacheReadTokens: cached, outputTokens: result.usage?.output_tokens ?? 0, model: req.config.model || 'codex-account-default' };
     } catch (error) {
       const message = (error as Error).message;
-      if ((error as Error).name === 'TimeoutError' || /aborted|timed? ?out/i.test(message)) {
-        throw new BackendError(`Codex subscription: no answer after 15 minutes (${message}). Quillgon will not fall back to API billing.`, false);
-      }
       if (/model_not_in_accessible_catalog|model_not_found/i.test(message)) {
         const runtime = process.env.QUILLGON_CODEX_PATH
           ? `Проверьте версию внешнего CLI (QUILLGON_CODEX_PATH: ${process.env.QUILLGON_CODEX_PATH}).`
