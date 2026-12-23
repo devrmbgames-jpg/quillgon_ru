@@ -70,7 +70,7 @@ class AppServer {
     this.child = spawn(command.file, [...command.args, 'app-server', '--listen', 'stdio://',
       '-c', 'forced_login_method="chatgpt"', '-c', 'model_provider="openai"',
       '-c', 'features.shell_tool=false', '-c', 'features.apps=false', '-c', 'features.multi_agent=false',
-      '-c', 'features.defer_goal_tools=false', '-c', 'features.sleep_tool=false',
+      '--disable', 'defer_goal_tools', '--disable', 'sleep_tool',
       '-c', 'mcp_servers={}', '-c', 'web_search="disabled"',
       '-c', 'show_raw_agent_reasoning=false', '-c', `features.goals=${goal}`,
     ], { cwd, env, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -305,7 +305,8 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
       if (p.status?.type === 'systemError') fail(new BackendError('Codex сообщил об ошибке состояния потока.', false));
       else if (p.status?.type === 'idle' && req.goal && goal?.status === 'active') activity({ type: 'status', status: 'waiting', message: 'Ход завершён; Codex проверяет продолжение активной цели.' });
     } else if (method === 'error') {
-      const detail = p.error?.message ?? 'Ошибка Codex';
+      const detail = [...new Set([p.error?.message, p.error?.additionalDetails]
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0))].join('\n') || 'Ошибка Codex';
       activity({ type: 'status', status: p.willRetry ? 'retrying' : 'error', message: detail });
       if (!p.willRetry) fail(new BackendError(detail, false));
     } else if (method === 'turn/completed') {

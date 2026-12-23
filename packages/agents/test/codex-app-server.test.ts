@@ -80,7 +80,7 @@ describe('Codex app-server protocol', () => {
     const [file, args, options] = mocked.spawn.mock.calls[0];
     expect(file).toBe('/test/codex-executable');
     expect(args).toEqual(expect.arrayContaining(['app-server', 'forced_login_method="chatgpt"', 'model_provider="openai"',
-      'features.shell_tool=false', 'features.apps=false', 'features.multi_agent=false', 'features.defer_goal_tools=false', 'features.sleep_tool=false', 'mcp_servers={}', 'web_search="disabled"', 'show_raw_agent_reasoning=false']));
+      'features.shell_tool=false', 'features.apps=false', 'features.multi_agent=false', '--disable', 'defer_goal_tools', 'sleep_tool', 'mcp_servers={}', 'web_search="disabled"', 'show_raw_agent_reasoning=false']));
     expect(options).toMatchObject({ cwd: '/tmp', env: { PATH: '/user/bin' }, shell: false });
     expect(native.calls.find(r => r.method === 'thread/start')?.params).toMatchObject({ approvalPolicy: 'never', sandbox: 'read-only',
       config: { web_search: 'disabled', 'sandbox_workspace_write.network_access': false, 'features.shell_tool': false, 'features.apps': false,
