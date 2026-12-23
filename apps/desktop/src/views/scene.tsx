@@ -598,8 +598,8 @@ export function SceneEditor({ id }: { id: string }) {
               <div className="banner warning">
                 <AlertTriangle />
                 <div className="banner-body">
-                  <span className="banner-title">Проверить участников</span>
-                  <p>При последнем анализе обнаружены ссылки на неизвестных участников или некорректные идентификаторы фактов. Эти записи исключены из памяти сюжета.</p>
+                  <span className="banner-title">Проверить результаты анализа сцены</span>
+                  <p>Эти записи не удалось подтвердить при последнем анализе. Сверьте их с текстом сцены и справочником книги.</p>
                   <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {detail.facts.unattributed.map((message) => <li key={message}>{message}</li>)}
                   </ul>
@@ -972,16 +972,25 @@ function ReadingDisagreements({ scene, entries }: { scene: string; entries: Cont
   const list = (
     <ul style={{ margin: 0, paddingLeft: 18 }}>
       {entries.map((item, i) => {
-        const target = item.field === 'pays_off' && p.obligations.find((o) => `pays off ${o.id}` === item.card_says);
+        const setup = item.field === 'sets_up' && /^plants ([a-z0-9-]+)$/.exec(item.card_says)?.[1];
+        const payoff = item.field === 'pays_off' && /^pays off ([a-z0-9-]+)$/.exec(item.card_says)?.[1];
+        const reveal = item.field === 'reveals' && /^reveals ([a-z0-9-]+)$/.exec(item.card_says)?.[1];
+        const target = p.obligations.find((o) => o.id === (setup || payoff));
         const learns = /^deltas\.(.+)\.learns$/.exec(item.field);
         const person = learns && p.characters.find((c) => c.id === learns[1]);
         const learned = person && p.facts.find((f) => `${person.id} learns ${f.id}` === item.card_says);
-        const plan = target ? `Payoff for “${target.description}”`
-          : learned && person ? `${person.bio.name} learns “${learned.statement}”` : item.card_says;
+        const plan = reveal ? `Раскрыть читателю «${p.facts.find(f => f.id === reveal)?.statement ?? reveal}»`
+          : setup ? `Подготовить завязку «${target?.description ?? setup}»`
+          : payoff ? `Разрешить завязку «${target?.description ?? payoff}»`
+          : learned && person ? `${person.bio.name} узнаёт «${learned.statement}»` : item.card_says;
+        const analysis = item.prose_says === 'not revealed in the prose' ? 'Раскрытие факта в тексте не подтверждено.'
+          : item.prose_says === 'not planted in the prose' ? 'Завязка в тексте не найдена.'
+          : item.prose_says === 'not paid off in the prose' ? 'Развязка в тексте не найдена.'
+          : item.prose_says === 'not established in the prose' ? 'Текст этого не подтверждает.' : item.prose_says;
         return (
           <li key={i} style={{ marginBottom: 5 }}>
             <div><strong>План</strong> {plan}</div>
-            <div><strong>Последний анализ</strong> {item.prose_says}</div>
+            <div><strong>Последний анализ</strong> {analysis}</div>
           </li>
         );
       })}
@@ -997,7 +1006,7 @@ function ReadingDisagreements({ scene, entries }: { scene: string; entries: Cont
       ))}
       {entries.length > 3 ? (
         <details>
-          <summary style={{ cursor: 'pointer' }}>{entries.length} differences to review</summary>
+          <summary style={{ cursor: 'pointer' }}>Проверить расхождения ({entries.length})</summary>
           {list}
         </details>
       ) : list}

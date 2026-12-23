@@ -9,10 +9,14 @@ import { obligationStatusAfter } from '../obligations.js';
 import { repairBook } from '../invariants.js';
 import { proseHash } from '../sync.js';
 
+// Canonically equivalent spellings (e.g. ё and е + combining diaeresis)
+// are the same text. Preserve punctuation, case, and the distinction between е and ё.
+const quoteText = (text: string) => text.normalize('NFC').replace(/\s+/gu, ' ').trim();
+
 /** A verified reader disclosure resolves only the missing disclosure of that
  * exact fact. It says nothing about a particular character learning it. */
 function disclosedToReader(c: Contradiction, revealed: Set<string>): boolean {
-  if (!/^reveals(?:[.\[]|$)/.test(c.field)) return false;
+  if (!/^reveals(?:\.|\[|$)/.test(c.field)) return false;
   return [...revealed].some(id => c.field === `reveals.${id}` ||
     c.card_says === id || c.card_says === `reveals ${id}`);
 }
@@ -167,15 +171,29 @@ export function deriveExtraction(store: GraphStore, input: ExtractInput, raw: Ex
     unassigned.add(`Некорректная ссылка на факт у персонажа «${character}»: ${value}. Запись требует уточнения.`);
     return null;
   };
+  const prose = quoteText(input.prose);
+  const disclosures = new Map<string, NonNullable<ExtractOutput['reader_reveals']>[number]>();
+  for (const reveal of raw.reader_reveals ?? []) {
+    const { fact, evidence } = reveal;
+    if (!known.has(fact)) {
+      const source = allDefinitions.get(fact)?.draft_source;
+      if (!source) unassigned.add(`Раскрытие «${fact}» отклонено. В словаре и среди новых фактов нет такого идентификатора.`);
+      else if (source.retired) unassigned.add(`Раскрытие «${fact}» отклонено. Факт из черновика сцены «${source.scene}» снят с учёта.`);
+      else if (source.scene === sceneId) unassigned.add(`Раскрытие «${fact}» отклонено. При повторном анализе определение факта из этой сцены не подтверждено.`);
+      else unassigned.add(`Раскрытие «${fact}» отклонено. Проверьте порядок сцен и актуальность текста сцены «${source.scene}».`);
+      continue;
+    }
+    const quote = quoteText(evidence);
+    if (!quote || !prose.includes(quote)) {
+      unassigned.add(`Цитата для раскрытия «${fact}» не найдена в текущем тексте сцены.`);
+      continue;
+    }
+    disclosures.set(fact, reveal);
+  }
   const output: ExtractOutput = {
     ...raw,
     new_facts: newFacts,
-    reader_reveals: [...new Map((raw.reader_reveals ?? []).filter(r => {
-      const quote = r.evidence.trim().replace(/\s+/g, ' ');
-      const valid = known.has(r.fact) && quote.length > 0 && input.prose.replace(/\s+/g, ' ').includes(quote);
-      if (!valid) unassigned.add(`Раскрытие «${r.fact}» не подтверждено цитатой из текущей прозы.`);
-      return valid;
-    }).map(r => [r.fact, r])).values()],
+    reader_reveals: [...disclosures.values()],
     facts: raw.facts.flatMap((f) => {
       if (f.predicate !== 'knows' && f.predicate !== 'mentions') return [f];
       if (!people.has(f.subject)) {
@@ -415,7 +433,7 @@ export function applyExtraction(store: GraphStore, r: ExtractionResult, opts: { 
     store.saveTimeline(tl);
   }
   for (const o of p.obligations.values()) {
-    const status = obligationStatusAfter(o, r.output.obligations ?? []);
+    const status = obligationStatusAfter(o, r.output.obligations ?? [], r.scene);
     if (status !== o.status) store.saveObligation({ ...o, status });
   }
   if (opts.adoptCard) store.saveCard(r.proposedCard, { adoptIntoProse: true });

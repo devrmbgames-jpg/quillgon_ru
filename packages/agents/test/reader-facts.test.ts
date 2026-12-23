@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeFacts, applyExtraction, deriveExtraction, draftProblems, ExtractOutput,
-  extractInput, preparationBrief, proseHash, repairBook, stateAt,
+  extractInput, obligationIssues, preparationBrief, proseHash, repairBook, stateAt,
   type GraphStore, type ExtractOutput as Reading,
 } from '@quillgon/core';
 import { fixtureEngine } from './helpers.js';
@@ -63,9 +63,69 @@ describe('reader disclosures and revision-owned facts', () => {
       ] });
       expect(invalid.output.reader_reveals).toEqual([]);
       expect(invalid.unattributed).toHaveLength(2);
+      expect(invalid.unattributed).toContainEqual(expect.stringContaining('Цитата для раскрытия «ten-worlds»'));
+      expect(invalid.unattributed).toContainEqual(expect.stringMatching(/unknown-fact.*нет такого идентификатора/));
       expect(invalid.contradictions.some(c => c.field === 'reveals')).toBe(true);
       expect(read(store, 's01', { reader_reveals: [{ fact: 'ten-worlds', evidence: 'Ten worlds lay below.' }] })
         .output.reader_reveals).toHaveLength(1);
+    } finally { store.close(); }
+  });
+
+  it('matches canonically equivalent Russian quotations but rejects paraphrases and changed letters', async () => {
+    const { store } = await fixtureEngine();
+    try {
+      const fact = 'upper-seat';
+      store.addFacts([{ id: fact, statement: 'Она просит место на галёрке.' }]);
+      store.saveCard({ ...store.scene('s03').card, reveals: [fact] });
+      store.saveProse('s03', '— Дайте мне\nместо на галёрке!', 'generated');
+      const quote = '— Дайте мне\u00a0место на галёрке!'.normalize('NFD');
+      const result = read(store, 's03', { reader_reveals: [{ fact, evidence: quote }] });
+      expect(result.output.reader_reveals).toEqual([{ fact, evidence: quote }]);
+      expect(result.unattributed).toBeUndefined();
+      for (const evidence of ['место на галерке', 'Дайте… на галёрке!', 'Она просит место на галёрке.', '   ']) {
+        const rejected = read(store, 's03', { reader_reveals: [{ fact, evidence }] });
+        expect(rejected.output.reader_reveals).toEqual([]);
+        expect(rejected.contradictions).toContainEqual(expect.objectContaining({ field: 'reveals' }));
+      }
+    } finally { store.close(); }
+  });
+
+  it('rejects retired and unconfirmed draft definitions even with exact quotes and clears warnings on confirmation', async () => {
+    const { store } = await fixtureEngine();
+    try {
+      const evidence = 'Два источника придётся вернуть.';
+      const fact = { id: 'repayment', statement: evidence };
+      store.saveProse('s02', evidence, 'generated');
+      const source = { scene: 's02', prose_hash: proseHash(evidence) };
+      store.saveFactGlossary({ facts: [...store.project.factGlossary.facts, { ...fact, draft_source: source },
+        { id: 'secret-shared', statement: 'Секрет раскрыли.', draft_source: { ...source, retired: true } }] });
+      store.saveCard({ ...store.scene('s02').card, reveals: [fact.id, 'secret-shared'] });
+      const result = read(store, 's02', { reader_reveals: [{ fact: fact.id, evidence }, { fact: 'secret-shared', evidence }] });
+      expect(result.output.reader_reveals).toEqual([]);
+      expect(result.unattributed).toContainEqual(expect.stringMatching(/repayment.*определение/));
+      expect(result.unattributed).toContainEqual(expect.stringMatching(/secret-shared.*снят с учёта/));
+      applyExtraction(store, result);
+      const confirmed = read(store, 's02', { new_facts: [fact], reader_reveals: [{ fact: fact.id, evidence }] });
+      applyExtraction(store, confirmed);
+      expect(store.scene('s02').facts?.reader_reveals).toEqual([{ fact: fact.id, evidence }]);
+      expect(store.scene('s02').facts?.unattributed).toBeUndefined();
+      expect(store.scene('s02').facts?.contradictions).toContainEqual(expect.objectContaining({ card_says: 'reveals secret-shared' }));
+    } finally { store.close(); }
+  });
+
+  it('keeps a payoff reported in the setup scene for review without closing the obligation', async () => {
+    const { store } = await fixtureEngine();
+    try {
+      const id = 'two-inks';
+      store.saveObligation({ ...store.project.obligations.get(id)!, status: 'planned' });
+      applyExtraction(store, read(store, 's05', { obligations: [{ id, action: 'paid' }] }));
+      expect(store.scene('s05').facts?.obligations).toEqual([{ id, action: 'paid' }]);
+      expect(store.project.obligations.get(id)?.status).toBe('planned');
+      expect(obligationIssues(store.project)).toContainEqual(expect.objectContaining({ obligation: id, scene: 's05' }));
+      applyExtraction(store, read(store, 's05', { obligations: [{ id, action: 'planted' }] }));
+      expect(store.project.obligations.get(id)?.status).toBe('open');
+      applyExtraction(store, read(store, 's10', { obligations: [{ id, action: 'paid' }] }));
+      expect(store.project.obligations.get(id)?.status).toBe('paid');
     } finally { store.close(); }
   });
 

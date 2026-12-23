@@ -89,7 +89,7 @@ export function obligationIssues(p: Project): ObligationIssue[] {
       out.push({ obligation: o.id, scene: o.payoff_scene, severity: 'medium', message: `${label} pays off in ${o.payoff_scene}, before it is allowed (${o.eligible_from})` });
     if (o.setup_scene && !o.payoff_scene && allPlanned && o.kind !== 'question')
       out.push({ obligation: o.id, scene: o.setup_scene, severity: 'medium', message: `${label} is set up in ${o.setup_scene} and never paid off` });
-    if (written(o.setup_scene) && !extracted(o.setup_scene).some((x) => x.id === o.id) && p.scenes.get(o.setup_scene!)?.facts)
+    if (written(o.setup_scene) && !extracted(o.setup_scene).some((x) => x.id === o.id && x.action !== 'paid') && p.scenes.get(o.setup_scene!)?.facts)
       out.push({ obligation: o.id, scene: o.setup_scene!, severity: 'medium', message: `${label} has a planned setup in ${o.setup_scene} that the last reading did not find.` });
     if (written(o.payoff_scene) && p.scenes.get(o.payoff_scene!)?.facts && !extracted(o.payoff_scene).some((x) => x.id === o.id && x.action === 'paid')) {
       const reportedPayoffs = paidElsewhere(o.id);
@@ -106,9 +106,11 @@ export function obligationIssues(p: Project): ObligationIssue[] {
 }
 
 /** Status after extraction of a scene. */
-export function obligationStatusAfter(o: Obligation, actions: { id: string; action: string }[]): Obligation['status'] {
+export function obligationStatusAfter(o: Obligation, actions: { id: string; action: string }[], scene?: string): Obligation['status'] {
   const mine = actions.filter((a) => a.id === o.id);
-  if (mine.some((a) => a.action === 'paid')) return 'paid';
+  // Keep the reading for review, but a payoff in the setup scene itself
+  // cannot close a promise that must land later.
+  if (scene !== o.setup_scene && mine.some((a) => a.action === 'paid')) return 'paid';
   if (mine.some((a) => a.action === 'planted') && o.status === 'planned') return 'open';
   return o.status;
 }
