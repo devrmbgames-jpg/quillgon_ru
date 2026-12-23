@@ -35,7 +35,8 @@ import { useSceneDetail } from '../hooks/use-scene-detail';
 import { useStyleCheck } from '../hooks/use-style-check';
 import type { Contradiction, ExtractionResult, Fact, ImpactResult, Job, SceneCard, SceneDetail, StyleReport, StyleViolation } from '../lib/types';
 import { factLabel, firstName, keys, loadPref, plural, savePref, isMac } from '../lib/util';
-import { Avatar, Badge, Button, Chip, Dialog, Empty, Field, ListEditor, StatusBadge, SyncBadge, TagSelect, Working } from '../components/ui';
+import { Avatar, Badge, Button, Chip, Dialog, Empty, Field, StatusBadge, SyncBadge, TagSelect, Working } from '../components/ui';
+import { SceneBeatsEditor } from '../components/scene-beats-editor';
 import { ProseEditor, bannedRegexes, type EditorApi, type StyleMark } from '../components/prose-editor';
 import { MicButton, useDictation, useHoldToTalk, type DictationTarget } from '../components/dictate';
 import { NotesPanel, NOTE_KIND, ReviseBox } from '../components/notes-panel';
@@ -454,8 +455,8 @@ export function SceneEditor({ id }: { id: string }) {
           <Field label="Цель" hint="Зачем нужна эта сцена.">
             <textarea className="textarea" rows={2} value={card.purpose} onChange={(e) => set('purpose', e.target.value)} style={{ minHeight: 0, fieldSizing: 'content' } as React.CSSProperties} />
           </Field>
-          <Field label="Что происходит шаг за шагом" hint={closely ? undefined : 'A suggested route. The writer works towards the outcome below and may take a different way there; to have it follow these steps, change “How the AI uses your scene plans” in Settings.'}>
-            <ListEditor items={card.beats} onChange={(v) => set('beats', v)} placeholder="Добавить шаг" />
+          <Field label="Что происходит шаг за шагом" hint={closely ? undefined : 'Это ориентир для сцены. Писатель может выбрать другой путь к результату. Следование шагам настраивается в разделе использования планов сцен.'}>
+            <SceneBeatsEditor key={id} items={card.beats} onChange={(v) => set('beats', v)} disabled={!!busy} />
           </Field>
           <Field label="Результат">
             <textarea className="textarea" rows={2} value={card.outcome} onChange={(e) => set('outcome', e.target.value)} style={{ minHeight: 0, fieldSizing: 'content' } as React.CSSProperties} />

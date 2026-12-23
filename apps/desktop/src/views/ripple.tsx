@@ -5,7 +5,8 @@ import { useApp } from '../lib/app';
 import { useResumable } from '../lib/jobs';
 import type { RippleData, RippleItem, SceneCard } from '../lib/types';
 import { ago, cx, factLabel, firstName, plural } from '../lib/util';
-import { Badge, Button, Dialog, Empty, Field, Kbd, ListEditor, Working } from '../components/ui';
+import { Badge, Button, Dialog, Empty, Field, Kbd, Working } from '../components/ui';
+import { SceneBeatsEditor } from '../components/scene-beats-editor';
 import { CardDiff, ProseDiff, ProseSideBySide } from '../components/diff';
 import { BlastRadius } from '../components/blast-radius';
 import { useConfirm } from '../components/confirm';
@@ -629,7 +630,7 @@ function EditCardDialog({ card, onClose, onSave }: { card: SceneCard; onClose: (
           <textarea className="textarea" value={c.purpose} onChange={(e) => setC({ ...c, purpose: e.target.value })} />
         </Field>
         <Field label="Что происходит шаг за шагом">
-          <ListEditor items={c.beats} onChange={(beats) => setC({ ...c, beats })} />
+          <SceneBeatsEditor key={c.id} items={c.beats} onChange={(beats) => setC({ ...c, beats })} />
         </Field>
         <Field label="Результат">
           <textarea className="textarea" value={c.outcome} onChange={(e) => setC({ ...c, outcome: e.target.value })} />
