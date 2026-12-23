@@ -1,7 +1,7 @@
 .job-console-trigger { flex-shrink: 0; }
 .job-console-count { min-width: 17px; padding: 1px 5px; border-radius: var(--r-pill); background: var(--accent-subtle); color: var(--accent); font-size: 11px; }
 .drawer:has(> .dialog-body > .job-console) { width: min(840px, 100vw); }
-.drawer:has(> .dialog-body > .job-console) > .dialog-body { display: flex; min-height: 0; overflow: hidden; }
+.drawer:has(> .dialog-body > .job-console) > .dialog-body { display: flex; min-height: 0; overflow: auto; }
 .job-console { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; width: 100%; color: var(--text); }
 .job-console h3 { font-size: 14px; margin: 0; }
 .job-console-connection { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px; flex-shrink: 0; }
@@ -21,6 +21,10 @@
 .job-console-metrics dt { color: var(--text-3); font-size: 11px; }
 .job-console-metrics dd { margin: 2px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .job-console-request, .job-console-goal { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-2); overflow-wrap: anywhere; }
+.job-console-no-result { margin: 0; padding: 8px 10px; border-radius: var(--r-s); background: var(--warning-bg); color: var(--warning); font-size: 12px; }
+.job-console-operation { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-left: 2px solid var(--accent); background: var(--surface); font-size: 11px; color: var(--text-2); overflow-wrap: anywhere; }
+.job-console-operation strong { color: var(--text); font-weight: 500; font-size: 12px; white-space: pre-wrap; }
+.job-console-usage { display: flex; flex-direction: column; gap: 3px; color: var(--text-3); font-size: 11px; line-height: 1.5; }
 .job-console-goal { padding: 8px 10px; background: var(--accent-subtle); border-radius: var(--r-s); color: var(--accent); }
 .job-console-quiet, .job-console-retention, .job-console-truncated { margin: 0; color: var(--text-3); font-size: 11px; line-height: 1.5; }
 .job-console-retention { flex-shrink: 0; }

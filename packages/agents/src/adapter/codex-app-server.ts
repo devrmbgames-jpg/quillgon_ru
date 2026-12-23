@@ -70,6 +70,7 @@ class AppServer {
     this.child = spawn(command.file, [...command.args, 'app-server', '--listen', 'stdio://',
       '-c', 'forced_login_method="chatgpt"', '-c', 'model_provider="openai"',
       '-c', 'features.shell_tool=false', '-c', 'features.apps=false', '-c', 'features.multi_agent=false',
+      '-c', 'features.defer_goal_tools=false', '-c', 'features.sleep_tool=false',
       '-c', 'mcp_servers={}', '-c', 'web_search="disabled"',
       '-c', 'show_raw_agent_reasoning=false', '-c', `features.goals=${goal}`,
     ], { cwd, env, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -105,12 +106,21 @@ class AppServer {
     });
   }
 
-  request(method: string, params: Wire): Promise<Wire> {
+  request(method: string, params: Wire, timeoutMs?: number): Promise<Wire> {
     if (this.error) return Promise.reject(this.error);
     if (this.stopping) return Promise.reject(new Error('Codex app-server закрыт.'));
     return new Promise((resolve, reject) => {
       const id = ++this.nextId;
-      this.pending.set(id, { resolve, reject });
+      // Only status probes use a deadline. Generation remains unbounded in wall time.
+      const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Codex не ответил на проверку ${method} за ${timeoutMs / 1000} с.`));
+      }, timeoutMs);
+      timer?.unref();
+      this.pending.set(id, {
+        resolve: value => { if (timer) clearTimeout(timer); resolve(value); },
+        reject: error => { if (timer) clearTimeout(timer); reject(error); },
+      });
       this.send({ id, method, params });
     });
   }
@@ -158,17 +168,22 @@ function stoppedGoal(goal: Goal): BackendError {
 export async function runCodexAppServer(req: RawRequest, cwd: string, env: Record<string, string>): Promise<RawResponse> {
   req.signal?.throwIfAborted();
   const server = new AppServer(cwd, env, !!req.goal);
-  const activity = (event: BackendActivity) => req.onActivity?.(event);
   let threadId = '';
   let turnId = '';
+  const activity = (event: BackendActivity) => req.onActivity?.({ ...event,
+    ...(threadId ? { threadId } : {}), ...(turnId ? { turnId } : {}) });
   let activeTurn = false;
+  let ready = false;
+  let lifecycleRevision = 0;
+  let goalRevision = 0;
   let goalActivated = false;
   let goal: Goal | undefined;
   let finalText = '';
   let previewItem = '';
   let previewText = '';
   let model = req.config.model || 'codex-account-default';
-  let usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, cacheWriteInputTokens: 0 };
+  let usage: { inputTokens: number; cachedInputTokens: number; outputTokens: number; cacheWriteInputTokens: number; reasoningOutputTokens?: number } =
+    { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, cacheWriteInputTokens: 0 };
   let settled = false;
   let resolve!: (response: RawResponse) => void;
   let reject!: (error: Error) => void;
@@ -179,7 +194,7 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
   // Fatal events also interrupt setup RPCs, rather than waiting on an unanswered request.
   const failure = result.then(() => new Promise<never>(() => {}));
   void failure.catch(() => {});
-  const request = (method: string, params: Wire) => Promise.race([server.request(method, params), failure]);
+  const request = (method: string, params: Wire, timeoutMs?: number) => Promise.race([server.request(method, params, timeoutMs), failure]);
   const items = new Map<string, { text: string; phase?: string }>();
   const completedTurns = new Set<string>();
   const fail = (error: Error) => { if (!settled) { settled = true; reject(error); } };
@@ -193,9 +208,11 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
     settled = true;
     resolve({ text: finalText, inputTokens: Math.max(0, usage.inputTokens - usage.cachedInputTokens),
       outputTokens: usage.outputTokens, cacheReadTokens: usage.cachedInputTokens,
+      ...(usage.reasoningOutputTokens !== undefined ? { reasoningOutputTokens: usage.reasoningOutputTokens } : {}),
       ...(usage.cacheWriteInputTokens ? { cacheWriteTokens: usage.cacheWriteInputTokens } : {}), model });
   };
   const updateGoal = (next: Goal) => {
+    goalRevision++;
     goal = next;
     activity({ type: 'goal', status: next.status, tokensUsed: next.tokensUsed, tokenBudget: next.tokenBudget ?? undefined });
     finish();
@@ -214,6 +231,8 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
   const message = (item: Wire, complete: boolean) => {
     if (typeof item.id !== 'string') return;
     if (item.type === 'reasoning') {
+      activity({ type: 'status', itemId: `${item.id}:phase`, status: complete ? 'reasoning_completed' : 'reasoning',
+        message: complete ? 'Модель завершила этап рассуждения.' : 'Модель обдумывает текст; публичное резюме пока не поступило.' });
       // The protocol also carries raw `content`. Only its public `summary` is allowed here.
       if (complete && Array.isArray(item.summary)) item.summary.forEach((text: unknown, i: number) => {
         if (typeof text === 'string') activity({ type: 'summary', itemId: `${item.id}:${i}`, text, append: false });
@@ -221,6 +240,15 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
       return;
     }
     if (item.type !== 'agentMessage') {
+      if (item.type === 'functionCallOutput') {
+        const name = [item.namespace, item.name].filter(value => typeof value === 'string').join('.');
+        activity({ type: 'status', itemId: item.id, status: 'tool_result', message: `Получен ответ встроенного инструмента ${name || 'Codex'}.` });
+      }
+      if (item.type === 'dynamicToolCall') activity({ type: 'status', itemId: item.id,
+        status: item.success === false || item.status === 'failed' ? 'tool_failed' : complete ? 'tool_completed' : 'tool_running',
+        message: `${complete ? 'Завершён вызов' : 'Выполняется'} ${[item.namespace, item.tool].filter(value => typeof value === 'string').join('.') || 'инструмента Codex'}${item.success === false ? ' (ошибка)' : ''}.` });
+      if (item.type === 'sleep') activity({ type: 'status', itemId: item.id, status: complete ? 'wait_completed' : 'waiting',
+        message: complete ? 'Встроенное ожидание Codex завершено.' : `Codex сообщил о встроенном ожидании${typeof item.durationMs === 'number' ? ` (${Math.round(item.durationMs / 1000)} с)` : ''}.` });
       if (item.type === 'plan' && typeof item.text === 'string') activity({ type: 'status', itemId: item.id, message: item.text });
       if (item.type === 'contextCompaction') activity({ type: 'status', status: 'compacting', message: complete ? 'Контекст Codex уплотнён; работа продолжается.' : 'Codex уплотняет контекст.' });
       return;
@@ -245,6 +273,7 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
   server.onNotification = (method, p) => {
     if (p.threadId && threadId && p.threadId !== threadId) return;
     if (method === 'turn/started') {
+      lifecycleRevision++;
       turnId = p.turn?.id ?? turnId;
       activeTurn = true;
       activity({ type: 'status', status: 'running', message: 'Codex начал следующий этап работы.' });
@@ -265,12 +294,14 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
       const total = p.tokenUsage?.total;
       if (total) {
         usage = { inputTokens: Number(total.inputTokens) || 0, cachedInputTokens: Number(total.cachedInputTokens) || 0,
-          outputTokens: Number(total.outputTokens) || 0, cacheWriteInputTokens: Number(total.cacheWriteInputTokens) || 0 };
+          outputTokens: Number(total.outputTokens) || 0, cacheWriteInputTokens: Number(total.cacheWriteInputTokens) || 0,
+          ...(typeof total.reasoningOutputTokens === 'number' ? { reasoningOutputTokens: total.reasoningOutputTokens } : {}) };
         activity({ type: 'usage', ...usage });
       }
     } else if (method === 'thread/goal/updated' && p.goal) updateGoal(p.goal);
     else if (method === 'thread/goal/cleared' && req.goal) fail(new BackendError('Цель Codex была снята до завершения.', false));
     else if (method === 'thread/status/changed') {
+      if (p.status?.type === 'active') lifecycleRevision++;
       if (p.status?.type === 'systemError') fail(new BackendError('Codex сообщил об ошибке состояния потока.', false));
       else if (p.status?.type === 'idle' && req.goal && goal?.status === 'active') activity({ type: 'status', status: 'waiting', message: 'Ход завершён; Codex проверяет продолжение активной цели.' });
     } else if (method === 'error') {
@@ -278,6 +309,7 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
       activity({ type: 'status', status: p.willRetry ? 'retrying' : 'error', message: detail });
       if (!p.willRetry) fail(new BackendError(detail, false));
     } else if (method === 'turn/completed') {
+      lifecycleRevision++;
       if (typeof p.turn?.id === 'string') completedTurns.add(p.turn.id);
       for (const item of p.turn?.items ?? []) message(item, true);
       if (!p.turn?.id || p.turn.id === turnId) activeTurn = false;
@@ -285,8 +317,9 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
       if (p.turn?.status === 'interrupted') { fail(new DOMException('Работа Codex остановлена.', 'AbortError')); return; }
       if (req.goal && goalActivated) {
         // Get the authoritative goal after turn accounting, including budget exhaustion.
+        const revision = goalRevision;
         void request('thread/goal/get', { threadId }).then((response) => {
-          if (response.goal) updateGoal(response.goal);
+          if (response.goal) { if (goalRevision === revision) updateGoal(response.goal); }
           else fail(new BackendError('Codex завершил ход без состояния Goal.', false));
         }).catch(fail);
       } else finish();
@@ -315,8 +348,62 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
     void stop('user');
   };
   req.signal?.addEventListener('abort', abort, { once: true });
+  let probing = false;
+  let idleSamples = 0;
+  let idleRevision = -1;
+  let rearmed = false;
+  const probe = async () => {
+    if (settled || !ready || !threadId || probing) return;
+    probing = true;
+    try {
+      const revision = lifecycleRevision;
+      const state = await request('thread/read', { threadId, includeTurns: false }, 10_000);
+      if (settled) return;
+      const status = state.thread?.status?.type;
+      activity({ type: 'heartbeat', status: 'responsive', message: `Codex ответил на проверку состояния: ${status || 'неизвестно'}.` });
+      if (status === 'systemError' || status === 'notLoaded') {
+        fail(new BackendError(`Codex отвечает, но рабочий поток недоступен (${status}). Поток: ${threadId}.`, false));
+        return;
+      }
+      // An active model turn can legitimately take a long time. Never restart it
+      // because prose, summaries, or token counters have not changed.
+      if (!req.goal || status !== 'idle' || revision !== lifecycleRevision) { idleSamples = 0; return; }
+      const observedGoal = goalRevision;
+      const current = await request('thread/goal/get', { threadId }, 10_000);
+      if (settled || revision !== lifecycleRevision) { idleSamples = 0; return; }
+      if (!current.goal) { fail(new BackendError(`Codex не вернул состояние Goal. Поток: ${threadId}.`, false)); return; }
+      // A newer native notification wins over an older read response, especially
+      // complete/blocked/budgetLimited arriving while this RPC is in flight.
+      if (observedGoal === goalRevision) updateGoal(current.goal);
+      if (settled) return;
+      idleSamples = idleRevision === revision ? idleSamples + 1 : 1;
+      idleRevision = revision;
+      if (idleSamples < 2) return;
+      // Two metadata reads with no intervening lifecycle event confirm that no
+      // model turn is running, even if a turn/completed notification was lost.
+      activeTurn = false;
+      if (goal?.status !== 'active') { finish(); return; }
+      if (rearmed) {
+        const detail = `Codex Goal остаётся active, но новых ходов нет после одной попытки восстановления. Поток: ${threadId}; последний ход: ${turnId || 'не получен'}; использовано ${goal.tokensUsed} токенов Goal.`;
+        activity({ type: 'status', status: 'stalled', message: detail });
+        fail(new BackendError(detail + ' Полученный текст остаётся в консоли; рукопись не заменена.', false));
+        return;
+      }
+      rearmed = true;
+      idleSamples = 0;
+      activity({ type: 'status', status: 'recovering', message: 'Codex подтверждает, что ходов нет, но Goal активен. Один раз повторно включаем нативное продолжение цели.' });
+      const beforeRearm = goalRevision;
+      const active = await request('thread/goal/set', { threadId, status: 'active', origin: 'automatic' }, 10_000);
+      if (!settled && active.goal && beforeRearm === goalRevision) updateGoal(active.goal);
+    } catch (error) {
+      if (!settled) activity({ type: 'heartbeat', status: 'unresponsive', message: error instanceof Error ? error.message : String(error) });
+      // A failed observation is not evidence that the model stopped. Keep the
+      // same native work and let the next bounded probe check it again.
+      idleSamples = 0;
+    } finally { probing = false; }
+  };
   const heartbeat = setInterval(() => {
-    if (!settled) activity({ type: 'heartbeat', status: activeTurn ? 'running' : 'waiting' });
+    void probe();
   }, 5_000);
   heartbeat.unref();
   try {
@@ -324,34 +411,24 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
     await request('initialize', { clientInfo: { name: 'quillgon', title: 'Quillgon', version: '0.1.0' },
       capabilities: { experimentalApi: false, requestAttestation: false, optOutNotificationMethods: ['item/reasoning/textDelta'] } });
     server.notify('initialized');
-    let effort: RawRequest['config']['effort'] | 'persistent' = req.config.effort;
-    if (req.goal) {
-      let chosen: Wire | undefined;
-      let cursor: string | null | undefined;
-      do {
-        const page = await request('model/list', { includeHidden: true, ...(cursor ? { cursor } : {}) });
-        chosen = (page.data ?? []).find((entry: Wire) => req.config.model ? entry.model === req.config.model || entry.id === req.config.model : entry.isDefault);
-        cursor = page.nextCursor;
-      } while (!chosen && cursor);
-      if (chosen?.supportedReasoningEfforts?.some((entry: Wire) => entry.reasoningEffort === 'persistent')) {
-        effort = 'persistent';
-        activity({ type: 'status', message: 'Goal активирует уровень рассуждений Persistent для выбранной модели.' });
-      } else activity({ type: 'status', message: 'Goal включён. Модель не объявила поддержку уровня Persistent; сохраняем выбранный уровень рассуждений.' });
-    }
+    // Goal persistence and model reasoning effort are separate controls.
+    const effort = req.config.effort;
+    if (req.goal) activity({ type: 'status', message: `Goal включён; уровень рассуждений ${effort || 'модели по умолчанию'} сохранён.` });
     const output = req.jsonSchema
       ? `Return a single JSON object matching this schema, with no prose outside the JSON: ${JSON.stringify(nativeSchema(req.jsonSchema) ?? req.jsonSchema)}`
       : 'Return only the complete requested prose as your final answer, with the requested questions marker when applicable.';
     const boundaries = [
       'Use only the supplied story context. Do not inspect files, run commands, browse, call apps, delegate agents, or use external tools.',
       output,
-      req.goal ? 'A native thread Goal is enabled. Its only allowed tools are get_goal and update_goal. Work toward the supplied literary objective, check the whole final text against the supplied context, and use update_goal to mark complete only when the objective is fulfilled. After marking it complete, return the whole final artifact in the required format. Goal budget/status reports belong in commentary, never in the final prose or JSON. Automatic continuations obey the same output contract. Do not create additional goals.' : 'Do not use tools.',
+      req.goal ? 'A native thread Goal is enabled. Use its built-in get_goal and update_goal tools; native tool_search is allowed only if needed to discover those Goal tools. This does not authorize external tools, files, shell, apps, web access, agents, or sleep. The supplied story context and the prose you produce are the authoritative state for this literary task. Make progress by composing the requested text; checking Goal metadata is not progress. Check the whole final text against the supplied context, and use update_goal to mark complete only when the literary objective is fulfilled. After marking it complete, return the whole final artifact in the required format. Goal budget/status reports belong in commentary, never in the final prose or JSON. Automatic continuations obey the same output contract. Do not create additional goals.' : 'Do not use tools.',
     ].join('\n\n');
     const started = await request('thread/start', {
       ...(req.config.model ? { model: req.config.model } : {}), modelProvider: 'openai', cwd,
       approvalPolicy: 'never', sandbox: 'read-only', ephemeral: !req.goal,
       baseInstructions: req.system, developerInstructions: boundaries,
       config: { ...(effort ? { model_reasoning_effort: effort } : {}), web_search: 'disabled',
-        'sandbox_workspace_write.network_access': false, 'features.shell_tool': false, 'features.apps': false, 'mcp_servers': {} },
+        'sandbox_workspace_write.network_access': false, 'features.shell_tool': false, 'features.apps': false,
+        'features.defer_goal_tools': false, 'features.sleep_tool': false, 'mcp_servers': {} },
     });
     threadId = started.thread?.id;
     if (!threadId) throw new Error('Codex app-server не вернул идентификатор потока.');
@@ -369,16 +446,19 @@ export async function runCodexAppServer(req: RawRequest, cwd: string, env: Recor
     turnId = turn.turn?.id ?? turnId;
     activeTurn = !completedTurns.has(turnId) && (turn.turn?.status === 'inProgress' || activeTurn);
     if (req.goal) {
-      if (goal?.status === 'complete') {
+      if (goal && goal.status !== 'paused' && goal.status !== 'active') {
         goalActivated = true;
         finish();
       } else {
+        const revision = goalRevision;
         const active = await request('thread/goal/set', { threadId, status: 'active', origin: 'user' });
         goalActivated = true;
-        if (active.goal) updateGoal(active.goal);
+        if (active.goal && revision === goalRevision) updateGoal(active.goal);
+        finish();
       }
     }
     req.signal?.throwIfAborted();
+    ready = true;
     return await result;
   } catch (error) {
     if (req.signal?.aborted) throw new DOMException('Работа Codex остановлена пользователем.', 'AbortError');

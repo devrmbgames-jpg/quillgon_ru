@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Book, GraphStore } from '@quillgon/core';
-import { BackendError, ModelAdapter, type Backend, type ModelActivity, type RawRequest, type RawResponse } from '@quillgon/agents';
+import { BackendError, ModelAdapter, type Backend, type ModelActivity, type RawRequest, type RawResponse, type UsageRecord } from '@quillgon/agents';
 import { FIXTURE } from '../../core/test/helpers.js';
 import { NovelServer } from '../src/index.js';
 import { JobActivityTracker, type Job } from '../src/job-activity.js';
@@ -137,6 +137,32 @@ describe('server model-job cancellation and retained activity', () => {
     expect(await finished(next)).toMatchObject({ state: 'done', result: 'queue continues' });
   });
 
+  it('retains the provider-reported partial usage when a Codex request is cancelled', async () => {
+    const pending = heldBackend();
+    const records: UsageRecord[] = [];
+    const model = new ModelAdapter({ codex: pending.backend }, () => book, record => records.push(record));
+    const { job } = server.job('write', () => model.completeText(request));
+    const sent = await pending.entered;
+    sent.onActivity!({ type: 'usage', inputTokens: 44130, cachedInputTokens: 21706, outputTokens: 54, reasoningOutputTokens: 20 });
+    expect(await api('POST', `/jobs/${job}/cancel`)).toEqual({ ok: true });
+    expect((await finished(job)).state).toBe('stopped');
+    expect(records).toEqual([expect.objectContaining({
+      ok: false, input_tokens: 22424, cache_read_tokens: 21706, output_tokens: 54, cost_usd: 0,
+    })]);
+    expect(pending.call).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps final console input totals consistent with live cumulative usage', async () => {
+    const pending = heldBackend();
+    const { job } = server.job('write', () => adapter(pending.backend).completeText(request));
+    const sent = await pending.entered;
+    sent.onActivity!({ type: 'usage', inputTokens: 44130, cachedInputTokens: 21706, outputTokens: 54, reasoningOutputTokens: 20 });
+    pending.answer.resolve({ text: 'Тестовая сцена закончена.', model: 'fake-codex', inputTokens: 22424, cacheReadTokens: 21706, outputTokens: 54, reasoningOutputTokens: 20 });
+    const completed = await finished(job);
+    expect(completed.activity?.usage).toMatchObject({ inputTokens: 44130, cachedInputTokens: 21706, outputTokens: 54, reasoningOutputTokens: 20 });
+    expect(completed.activity?.events.filter(event => event.type === 'usage')).toHaveLength(1);
+  });
+
   it('cancels during retry backoff without waiting for the delay or making another call', async () => {
     const sleeping = deferred<void>();
     const releaseDelay = deferred<void>();
@@ -203,6 +229,25 @@ describe('server model-job cancellation and retained activity', () => {
     expect(final.finished! - final.started).toBe(20 * 60_000);
   });
 
+  it('restores an interrupted duration through the last durable connection snapshot', async () => {
+    await close();
+    const id = 'write-interrupted-public';
+    const saved: Job = {
+      id, name: 'write', state: 'running', stage: 'write', detail: '', started: 1000,
+      activity: {
+        events: [{ id: 1, type: 'status', at: 2000, message: 'Запрос начат' }],
+        lastEventAt: 2000, lastContentAt: 3000, heartbeatAt: 1_200_000,
+        connection: { status: 'unresponsive', at: 1_205_000 },
+        output: { text: 'Сохранённый фрагмент.', format: 'text', updatedAt: 3000, requestId: 'request-public' },
+      },
+    };
+    const dir = path.join(bookDir, '.engine', 'jobs');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(saved));
+    await start();
+    expect(await api<Job>('GET', `/jobs/${id}`)).toMatchObject({ state: 'stopped', finished: 1_205_000, activity: { output: { text: 'Сохранённый фрагмент.' } } });
+  });
+
   it('flushes interrupted activity before closing the store on shutdown', async () => {
     const done = deferred<Job>();
     const originalBroadcast = server.broadcast.bind(server);
@@ -241,11 +286,72 @@ describe('bounded activity snapshots', () => {
     tracker.accept(event({ message: 'Запрос начат' }));
     tracker.accept(event({ type: 'text', text: 'Начало сцены', append: false, at: 2000 }));
     const events = structuredClone(state.activity!.events);
-    tracker.accept(event({ type: 'heartbeat', at: 60_000 }));
+    tracker.accept(event({ type: 'heartbeat', status: 'responsive', at: 60_000 }));
     expect(state.activity?.lastEventAt).toBe(2000);
     expect(state.activity?.heartbeatAt).toBe(60_000);
     expect(state.activity?.output?.updatedAt).toBe(2000);
     expect(state.activity?.events).toEqual(events);
+    tracker.accept(event({ type: 'heartbeat', status: 'unresponsive', at: 90_000, message: 'Ответ RPC не получен' }));
+    expect(state.activity?.connection).toMatchObject({ status: 'unresponsive', at: 90_000 });
+    expect(state.activity?.heartbeatAt).toBe(60_000);
+    expect(state.activity?.lastEventAt).toBe(2000);
+    expect(state.activity?.lastContentAt).toBe(2000);
+  });
+
+  it('does not count identical usage and Goal snapshots as new activity', () => {
+    const state = job();
+    const notify = vi.fn();
+    const tracker = new JobActivityTracker(state, notify);
+    const usage = event({ type: 'usage', inputTokens: 44130, cachedInputTokens: 21706, outputTokens: 54, reasoningOutputTokens: 20, at: 2000 });
+    const goal = event({ type: 'goal', status: 'active', tokenBudget: 100000, tokensUsed: 22478, at: 3000 });
+    tracker.accept(usage);
+    tracker.accept(goal);
+    const before = structuredClone(state.activity);
+    tracker.accept({ ...usage, at: 302_000 });
+    tracker.accept({ ...goal, at: 303_000 });
+    expect(state.activity).toEqual(before);
+    expect(notify).toHaveBeenCalledTimes(2);
+    tracker.accept({ ...usage, outputTokens: 55, at: 304_000 });
+    expect(state.activity?.usage).toMatchObject({ outputTokens: 55, at: 304_000 });
+    expect(state.activity?.lastEventAt).toBe(304_000);
+    expect(state.activity?.lastContentAt).toBeUndefined();
+  });
+
+  it('advances content time only for a changed nonempty text or public summary', () => {
+    const state = job();
+    const tracker = new JobActivityTracker(state, vi.fn());
+    const text = event({ type: 'text', text: 'Начало сцены.', append: false, at: 2000 });
+    const summary = event({ type: 'summary', itemId: 'summary-1', text: 'Уточняю переход сцены.', append: false, at: 3000 });
+    tracker.accept(text);
+    tracker.accept(summary);
+    tracker.accept({ ...text, at: 60_000 });
+    tracker.accept({ ...summary, at: 61_000 });
+    expect(state.activity?.lastEventAt).toBe(3000);
+    expect(state.activity?.lastContentAt).toBe(3000);
+    expect(state.activity?.output?.updatedAt).toBe(2000);
+    tracker.accept({ ...text, text: '', at: 62_000 });
+    expect(state.activity?.lastContentAt).toBe(3000);
+    tracker.accept({ ...text, text: ' Продолжение.', append: true, at: 63_000 });
+    expect(state.activity?.lastContentAt).toBe(63_000);
+  });
+
+  it('tracks an operation duration and resets request-specific diagnostics for the next call', () => {
+    const state = job();
+    const tracker = new JobActivityTracker(state, vi.fn());
+    tracker.accept(event({ message: 'Запрос начат' }));
+    tracker.accept(event({ status: 'waiting', message: 'Ожидание Goal', at: 2000 }));
+    tracker.accept(event({ status: 'waiting', message: 'Ожидание Goal', at: 3000 }));
+    expect(state.activity?.operation).toEqual({ status: 'waiting', message: 'Ожидание Goal', since: 2000, at: 3000 });
+    tracker.accept(event({ type: 'text', text: 'Черновик.', at: 4000 }));
+    tracker.accept(event({ type: 'usage', inputTokens: 50, outputTokens: 5, at: 5000 }));
+    tracker.accept(event({ type: 'heartbeat', status: 'responsive', at: 6000 }));
+    tracker.accept(event({ requestId: 'request-b', status: 'started', message: 'Следующий запрос', at: 7000 }));
+    expect(state.activity?.lastContentAt).toBeUndefined();
+    expect(state.activity?.usage).toBeUndefined();
+    expect(state.activity?.connection).toBeUndefined();
+    expect(state.activity?.heartbeatAt).toBeUndefined();
+    expect(state.activity?.operation).toEqual({ status: 'started', message: 'Следующий запрос', since: 7000, at: 7000 });
+    expect(state.activity?.output?.text).toBe('Черновик.');
   });
 
   it('keeps concurrent draft text separate and bounds a long-running console', () => {

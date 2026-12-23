@@ -11,6 +11,8 @@ export interface BackendActivity {
   message?: string;
   text?: string;
   itemId?: string;
+  threadId?: string;
+  turnId?: string;
   append?: boolean;
   status?: string;
   tokensUsed?: number;
@@ -18,6 +20,7 @@ export interface BackendActivity {
   inputTokens?: number;
   outputTokens?: number;
   cachedInputTokens?: number;
+  reasoningOutputTokens?: number;
 }
 
 export interface ModelActivity extends BackendActivity {
@@ -57,6 +60,8 @@ export interface RawResponse {
   text: string;
   inputTokens: number;
   outputTokens: number;
+  /** Provider-reported reasoning token count, without reasoning content. */
+  reasoningOutputTokens?: number;
   /** Prompt-cache tokens (priced differently: writes ~1.25×, reads ~0.1× input). */
   cacheWriteTokens?: number;
   cacheReadTokens?: number;

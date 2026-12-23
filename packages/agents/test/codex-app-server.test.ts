@@ -18,6 +18,7 @@ class NativeProtocol extends EventEmitter {
   calls: Wire[] = [];
   goal: Wire = { status: 'paused', tokensUsed: 0, tokenBudget: 64000 };
   persistent = true;
+  status = 'idle';
   holdInitialize = false;
   callback?: (request: Wire) => boolean;
   constructor() {
@@ -32,6 +33,7 @@ class NativeProtocol extends EventEmitter {
         } else if (request.method === 'model/list') this.reply(request, { data: [{ id: 'test-model', model: 'test-model', isDefault: true,
           supportedReasoningEfforts: this.persistent ? [{ reasoningEffort: 'persistent' }] : [{ reasoningEffort: 'high' }] }], nextCursor: null });
         else if (request.method === 'thread/start') this.reply(request, { thread: { id: 't1' }, model: 'test-model' });
+        else if (request.method === 'thread/read') this.reply(request, { thread: { id: 't1', status: { type: this.status } } });
         else if (request.method === 'thread/goal/set') {
           this.goal = { ...this.goal, ...request.params };
           this.reply(request, { goal: this.goal });
@@ -47,8 +49,8 @@ class NativeProtocol extends EventEmitter {
   }
   reply(request: Wire, result: Wire) { this.stdout.write(JSON.stringify({ id: request.id, result }) + '\n'); }
   notify(method: string, params: Wire = {}) { this.stdout.write(JSON.stringify({ method, params: { threadId: 't1', ...params } }) + '\n'); }
-  startTurn(id: string) { this.notify('turn/started', { turn: { id, status: 'inProgress' } }); }
-  endTurn(id: string) { this.notify('turn/completed', { turn: { id, status: 'completed', items: [] } }); }
+  startTurn(id: string) { this.status = 'active'; this.notify('turn/started', { turn: { id, status: 'inProgress' } }); }
+  endTurn(id: string) { this.status = 'idle'; this.notify('turn/completed', { turn: { id, status: 'completed', items: [] } }); }
   message(id: string, text: string, phase = 'final_answer') {
     this.notify('item/started', { item: { id, type: 'agentMessage', text: '', phase } });
     for (const delta of [text.slice(0, 3), text.slice(3)]) this.notify('item/agentMessage/delta', { itemId: id, delta });
@@ -78,10 +80,11 @@ describe('Codex app-server protocol', () => {
     const [file, args, options] = mocked.spawn.mock.calls[0];
     expect(file).toBe('/test/codex-executable');
     expect(args).toEqual(expect.arrayContaining(['app-server', 'forced_login_method="chatgpt"', 'model_provider="openai"',
-      'features.shell_tool=false', 'features.apps=false', 'features.multi_agent=false', 'mcp_servers={}', 'web_search="disabled"', 'show_raw_agent_reasoning=false']));
+      'features.shell_tool=false', 'features.apps=false', 'features.multi_agent=false', 'features.defer_goal_tools=false', 'features.sleep_tool=false', 'mcp_servers={}', 'web_search="disabled"', 'show_raw_agent_reasoning=false']));
     expect(options).toMatchObject({ cwd: '/tmp', env: { PATH: '/user/bin' }, shell: false });
     expect(native.calls.find(r => r.method === 'thread/start')?.params).toMatchObject({ approvalPolicy: 'never', sandbox: 'read-only',
-      config: { web_search: 'disabled', 'sandbox_workspace_write.network_access': false, 'features.shell_tool': false, 'features.apps': false, mcp_servers: {} } });
+      config: { web_search: 'disabled', 'sandbox_workspace_write.network_access': false, 'features.shell_tool': false, 'features.apps': false,
+        'features.defer_goal_tools': false, 'features.sleep_tool': false, mcp_servers: {} } });
     native.message('answer', 'A fixture scene.');
     native.endTurn('u1');
     await running;
@@ -103,15 +106,19 @@ describe('Codex app-server protocol', () => {
     const running = runCodexAppServer({ ...base, onActivity: e => activity.push(e), onText: text => deltas.push(text) }, '/tmp', {});
     await drain();
     native.notify('item/reasoning/summaryTextDelta', { itemId: 'r1', summaryIndex: 0, delta: 'Checking the scene.' });
+    native.notify('item/started', { item: { id: 'r1', type: 'reasoning', summary: [], content: ['PRIVATE RAW TEXT'] } });
     native.notify('item/reasoning/textDelta', { itemId: 'r1', delta: 'PRIVATE RAW TEXT' });
     native.notify('item/completed', { item: { id: 'r1', type: 'reasoning', summary: ['Checking the scene.'], content: ['PRIVATE RAW TEXT'] } });
+    native.notify('item/completed', { item: { id: 'g1', type: 'functionCallOutput', namespace: 'goals', name: 'get_goal', output: 'PRIVATE TOOL BODY' } });
     native.message('comment', 'A public progress comment.', 'commentary');
     native.message('answer', 'The traveler arrived.');
-    native.notify('thread/tokenUsage/updated', { tokenUsage: { total: { inputTokens: 100, cachedInputTokens: 25, outputTokens: 10 } } });
+    native.notify('thread/tokenUsage/updated', { tokenUsage: { total: { inputTokens: 100, cachedInputTokens: 25, outputTokens: 10, reasoningOutputTokens: 7 } } });
     native.endTurn('u1');
-    await expect(running).resolves.toMatchObject({ text: 'The traveler arrived.', inputTokens: 75, cacheReadTokens: 25, outputTokens: 10 });
+    await expect(running).resolves.toMatchObject({ text: 'The traveler arrived.', inputTokens: 75, cacheReadTokens: 25, outputTokens: 10, reasoningOutputTokens: 7 });
     expect(deltas.join('')).toBe('The traveler arrived.');
     expect(JSON.stringify(activity)).not.toContain('PRIVATE RAW TEXT');
+    expect(JSON.stringify(activity)).not.toContain('PRIVATE TOOL BODY');
+    expect(activity.some(e => e.status === 'tool_result' && e.message?.includes('goals.get_goal'))).toBe(true);
     expect(activity.some(e => e.type === 'summary')).toBe(true);
     expect(activity.some(e => e.type === 'status' && e.status === 'commentary' && e.message?.includes('public'))).toBe(true);
     expect(native.killed).toBe(true);
@@ -126,10 +133,63 @@ describe('Codex app-server protocol', () => {
     await vi.advanceTimersByTimeAsync(21 * 60 * 1000);
     expect(completed).toBe(false);
     expect(native.killed).toBe(false);
-    expect(activity.filter(e => e.type === 'heartbeat').length).toBeGreaterThan(200);
+    expect(activity.filter(e => e.type === 'heartbeat' && e.status === 'responsive').length).toBeGreaterThan(200);
+    expect(native.calls.filter(r => r.method === 'thread/read').length).toBeGreaterThan(200);
     native.message('answer', 'A completed long-running draft.');
     native.endTurn('u1');
     await expect(running).resolves.toMatchObject({ text: 'A completed long-running draft.' });
+  });
+
+  it('reports an unanswered bounded probe without pretending the native process replied or restarting the turn', async () => {
+    vi.useFakeTimers();
+    const activity: BackendActivity[] = [];
+    native.callback = request => request.method === 'thread/read';
+    const running = runCodexAppServer({ ...base, onActivity: e => activity.push(e) }, '/tmp', {});
+    await drain();
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(activity.some(e => e.type === 'heartbeat')).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(activity.some(e => e.type === 'heartbeat' && e.status === 'unresponsive')).toBe(true);
+    expect(activity.some(e => e.type === 'heartbeat' && e.status === 'responsive')).toBe(false);
+    expect(native.calls.filter(r => r.method === 'turn/start')).toHaveLength(1);
+    expect(native.killed).toBe(false);
+    native.message('answer', 'A completed draft after a delayed observation.');
+    native.endTurn('u1');
+    await running;
+  });
+
+  it('rearms an idle active goal once and reports a stall instead of waiting forever', async () => {
+    vi.useFakeTimers();
+    const activity: BackendActivity[] = [];
+    const running = runCodexAppServer({ ...base, goal, onActivity: e => activity.push(e) }, '/tmp', {});
+    const rejected = expect(running).rejects.toMatchObject({ name: 'BackendError', transient: false });
+    await drain();
+    native.endTurn('u1');
+    await drain();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await rejected;
+    expect(native.calls.filter(r => r.method === 'thread/goal/set' && r.params.status === 'active')).toHaveLength(2);
+    expect(native.calls.filter(r => r.method === 'turn/start')).toHaveLength(1);
+    expect(activity.some(e => e.status === 'stalled' && e.message?.includes('t1'))).toBe(true);
+  });
+
+  it('keeps waiting when a single native rearm starts a real active turn', async () => {
+    vi.useFakeTimers();
+    native.callback = request => {
+      if (request.method === 'thread/goal/set' && request.params.origin === 'automatic' && request.params.status === 'active') native.startTurn('u2');
+      return false;
+    };
+    const running = runCodexAppServer({ ...base, goal }, '/tmp', {});
+    await drain();
+    native.endTurn('u1');
+    await drain();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(native.killed).toBe(false);
+    expect(native.calls.filter(r => r.method === 'thread/goal/set' && r.params.status === 'active')).toHaveLength(2);
+    native.message('answer', 'The native continuation completed the scene.');
+    native.setGoal('complete');
+    native.endTurn('u2');
+    await expect(running).resolves.toMatchObject({ text: 'The native continuation completed the scene.' });
   });
 
   it('runs native goal continuations, resets a new candidate and waits for the final turn', async () => {
@@ -144,7 +204,7 @@ describe('Codex app-server protocol', () => {
     expect(paused).toBeLessThan(start);
     expect(start).toBeLessThan(active);
     expect(native.calls[paused].params).toMatchObject({ tokenBudget: 64000, origin: 'user' });
-    expect(native.calls.find(r => r.method === 'thread/start')?.params).toMatchObject({ ephemeral: false, config: { model_reasoning_effort: 'persistent' } });
+    expect(native.calls.find(r => r.method === 'thread/start')?.params).toMatchObject({ ephemeral: false, config: { model_reasoning_effort: 'high' } });
     native.message('candidate1', 'A first draft.');
     native.endTurn('u1');
     await drain();
@@ -161,11 +221,11 @@ describe('Codex app-server protocol', () => {
     expect(native.calls.filter(r => r.method === 'turn/start')).toHaveLength(1);
   });
 
-  it('preserves selected effort when a model has no Persistent effort', async () => {
-    native.persistent = false;
+  it('preserves the selected effort even when the model offers Persistent', async () => {
     const running = runCodexAppServer({ ...base, goal }, '/tmp', {});
     await drain();
     expect(native.calls.find(r => r.method === 'turn/start')?.params.effort).toBe('high');
+    expect(native.calls.some(r => r.method === 'model/list')).toBe(false);
     native.message('answer', 'A checked scene.');
     native.setGoal('complete');
     native.endTurn('u1');
@@ -185,6 +245,20 @@ describe('Codex app-server protocol', () => {
     await expect(runCodexAppServer({ ...base, goal }, '/tmp', {})).resolves.toMatchObject({ text: 'A quickly completed scene.' });
     expect(native.calls.some(r => r.method === 'thread/goal/set' && r.params.status === 'active')).toBe(false);
     expect(native.goal.status).toBe('complete');
+  });
+
+  it('does not overwrite a terminal native notification with a stale activation response', async () => {
+    native.callback = request => {
+      if (request.method !== 'thread/goal/set' || request.params.status !== 'active') return false;
+      native.message('answer', 'A completed scene.');
+      native.setGoal('complete');
+      native.endTurn('u1');
+      native.reply(request, { goal: { ...native.goal, status: 'active' } });
+      return true;
+    };
+    await expect(runCodexAppServer({ ...base, goal }, '/tmp', {})).resolves.toMatchObject({ text: 'A completed scene.' });
+    expect(native.goal.status).toBe('complete');
+    expect(native.calls.filter(r => r.method === 'thread/goal/set' && r.params.status === 'paused')).toHaveLength(1);
   });
 
   it('cancels a running goal and the native process without another generation request', async () => {

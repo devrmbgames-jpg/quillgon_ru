@@ -235,8 +235,12 @@ export interface JobActivityEvent {
 export interface JobActivity {
   events: JobActivityEvent[];
   lastEventAt?: number;
+  lastContentAt?: number;
   heartbeatAt?: number;
-  request?: { id: string; agent: string; provider: string; model: string; started: number; finished?: number };
+  operation?: { status: string; message: string; since: number; at: number };
+  usage?: { inputTokens: number; cachedInputTokens: number; outputTokens: number; reasoningOutputTokens?: number; at: number; requestId: string };
+  connection?: { status: 'responsive' | 'unresponsive'; at: number; message?: string };
+  request?: { id: string; agent: string; provider: string; model: string; started: number; finished?: number; threadId?: string; turnId?: string };
   output?: { text: string; format: 'text' | 'json'; updatedAt: number; requestId: string };
   goal?: { status: string; tokenBudget?: number; tokensUsed?: number };
   truncated?: boolean;

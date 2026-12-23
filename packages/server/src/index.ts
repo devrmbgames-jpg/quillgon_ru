@@ -414,7 +414,13 @@ export class NovelServer {
         if (job.state === 'running') {
           job.state = 'stopped';
           job.detail = 'Прервано при закрытии приложения. Полученный текст сохранён в журнале.';
-          job.finished = job.activity?.lastEventAt ?? job.started;
+          const activity = job.activity;
+          job.finished = Math.max(...[
+            job.started, job.finished, activity?.lastEventAt, activity?.lastContentAt,
+            activity?.heartbeatAt, activity?.connection?.at, activity?.operation?.at,
+            activity?.usage?.at, activity?.output?.updatedAt, activity?.request?.started,
+            activity?.request?.finished, ...(activity?.events.map(event => event.at) ?? []),
+          ].filter((at): at is number => typeof at === 'number' && Number.isFinite(at)));
         }
         job.cancellable = false;
         job.seen = true;

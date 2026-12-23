@@ -11,7 +11,7 @@ const STATE_NAMES: Record<Job['state'], string> = {
   running: 'В работе', done: 'Завершено', error: 'Ошибка', stopped: 'Остановлено', gone: 'Недоступно',
 };
 const GOAL_NAMES: Record<string, string> = {
-  active: 'Работает над целью', paused: 'Приостановлен', blocked: 'Возникло препятствие',
+  active: 'Цель активна', paused: 'Приостановлен', blocked: 'Возникло препятствие',
   usageLimited: 'Достигнут лимит использования', budgetLimited: 'Достигнут бюджет токенов', complete: 'Цель выполнена',
 };
 const EVENT_NAMES: Record<JobActivityEvent['type'], string> = {
@@ -20,7 +20,7 @@ const EVENT_NAMES: Record<JobActivityEvent['type'], string> = {
 const EMPTY_EVENTS: JobActivityEvent[] = [];
 const clockTime = (at: number) => new Date(at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const ageText = (at: number | undefined, now: number) => at ? `${elapsedText(Math.max(0, now - at))} назад` : 'Пока нет';
-const freshness = (job: Job) => Math.max(job.finished ?? 0, job.activity?.lastEventAt ?? 0, job.activity?.heartbeatAt ?? 0, job.activity?.output?.updatedAt ?? 0, job.activity?.events.at(-1)?.at ?? 0, job.started ?? 0);
+const freshness = (job: Job) => Math.max(job.finished ?? 0, job.activity?.lastEventAt ?? 0, job.activity?.lastContentAt ?? 0, job.activity?.heartbeatAt ?? 0, job.activity?.connection?.at ?? 0, job.activity?.operation?.at ?? 0, job.activity?.usage?.at ?? 0, job.activity?.output?.updatedAt ?? 0, job.activity?.events.at(-1)?.at ?? 0, job.started ?? 0);
 const priority = (job: Job) => job.state === 'running' ? (job.stage === 'queued' ? 1 : 2) : 0;
 
 /** An HTTP catch-up must not replace a more recent SSE snapshot. */
@@ -29,7 +29,9 @@ function mergeRecent(current: Job[], incoming: Job[]) {
   for (const job of incoming) {
     const previous = jobs.get(job.id);
     if (previous && previous.state !== 'running' && job.state === 'running') continue;
-    if (!previous || freshness(job) >= freshness(previous)) jobs.set(job.id, job);
+    // A restored terminal record may be older than the last live heartbeat.
+    // Completion still wins: otherwise an interrupted job can look running forever.
+    if (!previous || (previous.state === 'running' && job.state !== 'running') || freshness(job) >= freshness(previous)) jobs.set(job.id, job);
   }
   return [...jobs.values()].sort((a, b) => priority(b) - priority(a) || (b.started ?? 0) - (a.started ?? 0)).slice(0, 20);
 }
@@ -129,6 +131,9 @@ function JobDetail({ job, connected, onUpdate }: { job: Job; connected: boolean;
   const activeRequest = job.state === 'running' && request && !request.finished;
   const events = activity?.events ?? EMPTY_EVENTS;
   const output = activity?.output;
+  const hasCurrentText = output?.requestId === request?.id && !!output?.text.trim();
+  const usage = activity?.usage?.requestId === request?.id ? activity?.usage : undefined;
+  const contentSince = activity?.lastContentAt ?? request?.started;
   const duration = job.started && (job.state === 'running' || job.finished)
     ? elapsedText(Math.max(0, (job.finished ?? now) - job.started)) : undefined;
 
@@ -159,9 +164,11 @@ function JobDetail({ job, connected, onUpdate }: { job: Job; connected: boolean;
     }
   };
   const processInfo = activeRequest
-    ? activity?.heartbeatAt
-      ? `Последняя проверка процесса: ${ageText(activity.heartbeatAt, now)}`
-      : request.provider === 'codex' ? 'Проверка процесса ещё не поступала' : 'Провайдер не передаёт проверку процесса'
+    ? activity?.connection?.status === 'responsive'
+      ? `Codex ответил на проверку: ${ageText(activity.heartbeatAt ?? activity.connection.at, now)}`
+      : activity?.connection?.status === 'unresponsive'
+        ? `Codex пока не ответил на проверку${activity.heartbeatAt ? ` · последний ответ ${ageText(activity.heartbeatAt, now)}` : ''}`
+        : request.provider === 'codex' ? 'Ответ на проверку Codex ещё не получен' : 'Провайдер не передаёт проверку соединения'
     : request?.finished ? 'Запрос завершён' : job.stage === 'queued' ? 'Ожидает своей очереди' : 'Активного запроса к модели нет';
 
   return <>
@@ -180,12 +187,25 @@ function JobDetail({ job, connected, onUpdate }: { job: Job; connected: boolean;
       {job.detail && <p className="job-console-detail">{job.detail}</p>}
       <dl className="job-console-metrics">
         <div><dt>Время задачи</dt><dd>{duration ?? '—'}</dd></div>
-        <div><dt>Последнее событие запроса</dt><dd>{ageText(activity?.lastEventAt, now)}</dd></div>
+        <div><dt>Новый текст или сводка</dt><dd>{ageText(activity?.lastContentAt, now)}</dd></div>
+        <div><dt>Служебное событие запроса</dt><dd>{ageText(activity?.lastEventAt, now)}</dd></div>
         {job.total !== undefined && job.total > 0 && <div><dt>Завершено шагов</dt><dd>{job.done ?? 0} / {job.total}</dd></div>}
       </dl>
+      {activeRequest && !hasCurrentText && <p className="job-console-no-result" role="status" aria-live="off">
+        Текст результата ещё не получен — {elapsedText(Math.max(0, now - request.started))}.
+      </p>}
+      {activity?.operation?.message && <div className="job-console-operation">
+        <span>Последнее подтверждённое действие</span>
+        <strong>{activity.operation.message}</strong>
+        <span>Состояние не менялось {elapsedText(Math.max(0, now - activity.operation.since))}</span>
+      </div>}
       {request && <div className="job-console-request">
         <span><strong>{request.agent}</strong> · {request.provider} · {request.model || 'Модель по умолчанию'}</span>
-        <span className={!connected && activeRequest ? 'job-console-stale' : undefined}>{processInfo}{!connected && activeRequest ? ' · данные могут устареть' : ''}</span>
+        <span className={(!connected || activity?.connection?.status === 'unresponsive') && activeRequest ? 'job-console-stale' : undefined}>{processInfo}{!connected && activeRequest ? ' · данные могут устареть' : ''}</span>
+      </div>}
+      {usage && <div className="job-console-usage">
+        <span>Счётчики потока: вход {usage.inputTokens.toLocaleString('ru-RU')} · кэш {usage.cachedInputTokens.toLocaleString('ru-RU')} · выход {usage.outputTokens.toLocaleString('ru-RU')}{usage.reasoningOutputTokens !== undefined ? ` · рассуждения ${usage.reasoningOutputTokens.toLocaleString('ru-RU')}` : ''}</span>
+        <span>Последнее изменение счётчиков: {ageText(usage.at, now)}. Эти числа не измеряют объём написанной сцены.</span>
       </div>}
       {activity?.goal && <div className="job-console-goal">
         <strong>Goal: {GOAL_NAMES[activity.goal.status] ?? activity.goal.status}</strong>
@@ -193,8 +213,8 @@ function JobDetail({ job, connected, onUpdate }: { job: Job; connected: boolean;
           Токены: {activity.goal.tokensUsed?.toLocaleString('ru-RU') ?? '—'}{activity.goal.tokenBudget !== undefined ? ` / ${activity.goal.tokenBudget.toLocaleString('ru-RU')}` : ''}
         </span>}
       </div>}
-      {job.state === 'running' && activeRequest && activity?.lastEventAt && now - activity.lastEventAt >= 60000 && <p className="job-console-quiet">
-        Новых событий провайдера пока нет. Проверка процесса показывает его доступность; по ней нельзя определить, насколько продвинулась модель.
+      {activeRequest && contentSince !== undefined && now - contentSince >= 60000 && <p className="job-console-quiet">
+        Нового текста или публичной сводки нет {elapsedText(Math.max(0, now - contentSince))}. Служебные сообщения и ответ на проверку соединения не подтверждают продвижение текста.
       </p>}
       {job.error && <p className="job-console-error" role="alert">{job.error}</p>}
       {cancelError && <p className="job-console-error" role="alert">{cancelError}</p>}

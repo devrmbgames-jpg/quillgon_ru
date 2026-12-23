@@ -136,6 +136,7 @@ export interface AdapterOptions {
  */
 export class ModelAdapter {
   private readonly budget = new AsyncLocalStorage<{ remaining: number; reserve?: (delta: number) => void }>();
+  private readonly failedUsage = new WeakMap<object, RawResponse>();
 
   withBudget<T>(limit: number, work: () => Promise<T>, reserve?: (delta: number) => void): Promise<T> {
     if (!Number.isFinite(limit) || limit <= 0) throw new Error('No editorial budget remaining');
@@ -194,11 +195,15 @@ export class ModelAdapter {
     if (!execution) return this.attempt(backend, req);
     if (execution?.signal.aborted) throw new ModelCancelledError();
     const requestId = randomUUID();
-    const emit = (event: BackendActivity) => execution?.onActivity({
-      ...event, requestId, at: Date.now(), agent: req.schemaName, scene,
-      provider: req.config.provider, model: req.config.model || 'по умолчанию',
-      format: req.jsonSchema ? 'json' : 'text',
-    });
+    const observed: { usage?: BackendActivity } = {};
+    const emit = (event: BackendActivity) => {
+      if (event.type === 'usage') observed.usage = event;
+      execution.onActivity({
+        ...event, requestId, at: Date.now(), agent: req.schemaName, scene,
+        provider: req.config.provider, model: req.config.model || 'по умолчанию',
+        format: req.jsonSchema ? 'json' : 'text',
+      });
+    };
     emit({ type: 'status', status: 'started', message: `Запрос к ${req.config.provider}: ${req.schemaName}` });
     emit({ type: 'status', message: `Контекст: ${(req.system.length + JSON.stringify(req.messages).length).toLocaleString('ru-RU')} символов. Модель: ${req.config.model || 'по умолчанию'}${req.config.effort ? `; уровень: ${req.config.effort}` : ''}${req.goal ? `; Goal: ${req.goal.tokenBudget.toLocaleString('ru-RU')} токенов` : ''}.` });
     try {
@@ -214,14 +219,25 @@ export class ModelAdapter {
       });
       if (execution?.signal.aborted) throw new ModelCancelledError();
       emit({ type: 'text', text: response.text, append: false });
-      emit({ type: 'usage', inputTokens: response.inputTokens, outputTokens: response.outputTokens, cachedInputTokens: response.cacheReadTokens });
+      // RawResponse excludes separately priced cache tokens; console snapshots use
+      // total input, matching Codex's live cumulative usage notifications.
+      emit({ type: 'usage', inputTokens: response.inputTokens + (response.cacheReadTokens ?? 0) + (req.config.provider === 'anthropic' ? response.cacheWriteTokens ?? 0 : 0), outputTokens: response.outputTokens, cachedInputTokens: response.cacheReadTokens, reasoningOutputTokens: response.reasoningOutputTokens });
       emit({ type: 'status', status: 'completed', message: 'Ответ получен' });
       return response;
     } catch (error) {
       const cancelled = execution?.signal.aborted;
       emit({ type: 'status', status: cancelled ? 'cancelled' : 'failed', message: cancelled ? 'Запрос отменён автором' : (error as Error).message });
-      if (cancelled) throw new ModelCancelledError();
-      throw error;
+      const failure = cancelled ? new ModelCancelledError() : error;
+      const lastUsage = observed.usage;
+      if (req.config.provider === 'codex' && lastUsage && typeof failure === 'object' && failure !== null) {
+        this.failedUsage.set(failure, {
+          text: '', model: req.config.model,
+          inputTokens: Math.max(0, (lastUsage.inputTokens ?? 0) - (lastUsage.cachedInputTokens ?? 0)),
+          outputTokens: lastUsage.outputTokens ?? 0,
+          cacheReadTokens: lastUsage.cachedInputTokens ?? 0,
+        });
+      }
+      throw failure;
     }
   }
 
@@ -245,7 +261,7 @@ export class ModelAdapter {
       try {
         return await this.observedAttempt(backend, req, scene);
       } catch (e) {
-        if (modelExecution()?.signal.aborted) throw new ModelCancelledError();
+        if (modelExecution()?.signal.aborted) throw e instanceof ModelCancelledError ? e : new ModelCancelledError();
         if (n >= this.retries || !isTransient(e)) throw e;
         onRetry?.();
         const base = Math.min(60_000, this.backoff * 4 ** n);
@@ -299,7 +315,7 @@ export class ModelAdapter {
       log(res);
       return res.text;
     } catch (e) {
-      log(null, (e as Error).message);
+      log(typeof e === 'object' && e !== null ? this.failedUsage.get(e) ?? null : null, (e as Error).message);
       throw e;
     }
   }
