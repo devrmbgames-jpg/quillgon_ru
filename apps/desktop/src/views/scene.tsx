@@ -38,6 +38,7 @@ import { factLabel, firstName, keys, loadPref, plural, savePref, isMac } from '.
 import { Avatar, Badge, Button, Chip, Dialog, Empty, Field, StatusBadge, SyncBadge, TagSelect, Working } from '../components/ui';
 import { SceneBeatsEditor } from '../components/scene-beats-editor';
 import { SceneLengthField } from '../components/scene-length-field';
+import { SceneWorkspace } from '../components/scene-workspace';
 import { ProseEditor, bannedRegexes, type EditorApi, type StyleMark } from '../components/prose-editor';
 import { MicButton, useDictation, useHoldToTalk, type DictationTarget } from '../components/dictate';
 import { NotesPanel, NOTE_KIND, ReviseBox } from '../components/notes-panel';
@@ -390,7 +391,7 @@ export function SceneEditor({ id }: { id: string }) {
   const pov = chars.find((c) => c.id === card.pov);
 
   return (
-    <div className={`editor ${focus ? 'focus' : ''} ${inspector ? 'inspector-open' : ''} ${p.life && detail.prose && notesOpen && !focus ? 'notes-open' : ''}`}>
+    <SceneWorkspace inspector={inspector} focus={focus} notesOpen={!!(p.life && detail.prose && notesOpen)}>
       {/* ---------------- card */}
       <aside className="card-pane" id="scene-inspector" aria-label="План сцены" hidden={!inspector || focus}>
         <div className="inspector-title"><span>План сцены</span><Button size="sm" variant="ghost" iconOnly icon={<X />} tip="Закрыть план сцены" onClick={() => { setInspector(false); savePref('sceneInspector', false); }} /></div>
@@ -766,7 +767,7 @@ export function SceneEditor({ id }: { id: string }) {
           <FactReferenceChanges title="Больше не подтверждены черновиком" ids={facts.fact_definitions?.removed} glossary={p.facts} changes={facts.fact_definitions?.details} definitionChange />
         </Dialog>
       )}
-    </div>
+    </SceneWorkspace>
   );
 }
 
