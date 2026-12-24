@@ -31,7 +31,7 @@ describe('ordinary Codex SDK exec bridge', () => {
   beforeEach(() => vi.resetAllMocks());
   afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 
-  it('preserves the original SDK configuration, prompt roles, effort and author signal', async () => {
+  it('uses ChatGPT HTTPS while preserving SDK prompt roles, effort and author signal', async () => {
     vi.stubEnv('QUILLGON_CODEX_PATH', '/fixture/codex');
     const signal = new AbortController().signal;
     const env = { PATH: '/fixture/bin' };
@@ -40,13 +40,36 @@ describe('ordinary Codex SDK exec bridge', () => {
     respond([...started, answer('{"prose":"A public scene."}'), completed]);
     const result = await runCodexExec({ ...request, signal, jsonSchema, onActivity: e => activity.push(e) }, '/fixture/work', env);
     expect(mocks.constructor).toHaveBeenCalledWith({ codexPathOverride: '/fixture/codex', env,
-      config: { forced_login_method: 'chatgpt', model_provider: 'openai', features: { shell_tool: false, apps: false } }, configOverrides: ['mcp_servers={}'] });
+      config: { forced_login_method: 'chatgpt', model_provider: 'quillgon_chatgpt_https', features: { shell_tool: false, apps: false } },
+      configOverrides: [expect.stringMatching(/^model_providers\.quillgon_chatgpt_https=\{.*\}$/), 'mcp_servers={}'] });
     expect(mocks.startThread).toHaveBeenCalledWith({ model: 'test-model', modelReasoningEffort: 'high', workingDirectory: '/fixture/work', skipGitRepoCheck: true, sandboxMode: 'read-only', approvalPolicy: 'never', networkAccessEnabled: false, webSearchMode: 'disabled' });
     expect(mocks.runStreamed).toHaveBeenCalledWith(`${request.system}\n\nUse only the supplied story context. Return the requested JSON; do not use tools or inspect files.\n\nConversation:\n${JSON.stringify(request.messages)}`,
       { signal, outputSchema: expect.objectContaining({ type: 'object', required: ['prose'], additionalProperties: false }) });
     expect(result).toMatchObject({ text: '{"prose":"A public scene."}', model: 'test-model', inputTokens: 700, cacheReadTokens: 300, outputTokens: 100, reasoningOutputTokens: 20 });
     expect(activity).toContainEqual(expect.objectContaining({ type: 'usage', inputTokens: 1000, cachedInputTokens: 300 }));
+    expect(activity).toContainEqual(expect.objectContaining({ type: 'status', status: 'transport', message: expect.stringContaining('Обычный режим Codex: HTTPS / SSE') }));
     expect(activity.some(event => event.type === 'heartbeat' || event.type === 'goal')).toBe(false);
+  });
+
+  it('applies the same subscription HTTPS profile to planner cards without enabling Goal', async () => {
+    const activity: BackendActivity[] = [];
+    const jsonSchema = { type: 'object', properties: { variants: { type: 'array', items: { type: 'string' } } } };
+    respond([...started, answer('{"variants":["A public fixture variant."]}'), completed]);
+    await runCodexExec({ ...request, schemaName: 'planner.cards', jsonSchema, onActivity: e => activity.push(e) }, '/fixture/work', {});
+    const options = mocks.constructor.mock.calls[0][0] as CodexOptions;
+    const profile = options.configOverrides?.find(value => value.startsWith('model_providers.quillgon_chatgpt_https='));
+    expect(profile).toContain('name="OpenAI"');
+    expect(profile).toContain('base_url="https://chatgpt.com/backend-api/codex"');
+    expect(profile).toContain('wire_api="responses"');
+    expect(profile).toContain('requires_openai_auth=true');
+    expect(profile).toContain('supports_websockets=false');
+    expect(profile).toContain('stream_idle_timeout_ms=3600000');
+    expect(profile).toContain('stream_max_retries=2');
+    expect(profile).not.toMatch(/env_key|experimental_bearer_token|api\.openai\.com/);
+    expect(options.config).not.toHaveProperty('features.goals', true);
+    expect(mocks.startThread).toHaveBeenCalledWith(expect.objectContaining({ modelReasoningEffort: 'high' }));
+    expect(mocks.runStreamed).toHaveBeenCalledTimes(1);
+    expect(activity.some(event => event.type === 'goal')).toBe(false);
   });
 
   it('streams changed item snapshots, resets replacements and keeps commentary outside the prose', async () => {

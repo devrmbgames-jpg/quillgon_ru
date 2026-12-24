@@ -7,25 +7,13 @@ import { fileURLToPath } from 'node:url';
 import type { BackendActivity, RawRequest, RawResponse } from './types.js';
 import { BackendError } from './types.js';
 import { nativeSchema } from './schema.js';
+import { CHATGPT_HTTPS_PROVIDER, CHATGPT_HTTPS_PROFILE_OVERRIDE, CHATGPT_HTTPS_STATUS, CHATGPT_SUBSCRIPTION_CONFIG } from './codex-transport.js';
 
 type Wire = Record<string, any>;
 type GoalStatus = 'active' | 'paused' | 'blocked' | 'usageLimited' | 'budgetLimited' | 'complete';
 type Goal = { status: GoalStatus; tokensUsed: number; tokenBudget: number | null };
 
-const CHATGPT_GOAL_PROVIDER = 'quillgon_chatgpt_goal';
-const GOAL_STREAM_IDLE_TIMEOUT_MS = 60 * 60_000;
 type NativeTransportOptions = { modelProvider: string; extraArgs?: readonly string[] };
-
-/** Codex 0.179 reserves built-in provider IDs. A named Responses profile is the
- * supported way to select HTTPS while retaining the native ChatGPT login.
- * A silent Astra response can exceed the built-in five-minute WebSocket idle
- * deadline. This is a per-event read deadline, not a limit on the entire Goal. */
-function goalTransport(): NativeTransportOptions {
-  return {
-    modelProvider: CHATGPT_GOAL_PROVIDER,
-    extraArgs: ['-c', `model_providers.${CHATGPT_GOAL_PROVIDER}={ name="OpenAI", base_url="https://chatgpt.com/backend-api/codex", wire_api="responses", requires_openai_auth=true, supports_websockets=false, stream_idle_timeout_ms=${GOAL_STREAM_IDLE_TIMEOUT_MS}, stream_max_retries=2 }`],
-  };
-}
 
 /** Use the native binary already installed by the SDK, including pnpm's nested layout. */
 function codexCommand(env: Record<string, string>): { file: string; args: string[] } {
@@ -68,13 +56,13 @@ function codexCommand(env: Record<string, string>): { file: string; args: string
 }
 
 /**
- * Internal JSONL transport. Production Goal uses a ChatGPT-only HTTPS profile.
+ * Internal JSONL transport. Production uses the shared ChatGPT-only HTTPS profile.
  * Integration fixtures may inject a separately configured native transport
  * without changing book settings or account state.
  */
 export class CodexAppServerTransport {
   readonly modelProvider: string;
-  readonly chatgptGoal: boolean;
+  readonly chatgptSubscription: boolean;
   private readonly child: ChildProcessWithoutNullStreams;
   private nextId = 0;
   private readonly pending = new Map<number, { resolve: (value: Wire) => void; reject: (error: Error) => void }>();
@@ -87,12 +75,14 @@ export class CodexAppServerTransport {
   onServerRequest: (method: string, params: Wire) => void = () => {};
 
   constructor(cwd: string, env: Record<string, string>, goal: boolean, transport?: NativeTransportOptions) {
-    this.chatgptGoal = goal && transport === undefined;
-    const selected: NativeTransportOptions = transport ?? (goal ? goalTransport() : { modelProvider: 'openai' });
+    this.chatgptSubscription = transport === undefined;
+    const selected: NativeTransportOptions = transport ?? {
+      modelProvider: CHATGPT_HTTPS_PROVIDER, extraArgs: ['-c', CHATGPT_HTTPS_PROFILE_OVERRIDE],
+    };
     this.modelProvider = selected.modelProvider;
     const command = codexCommand(env);
     this.child = spawn(command.file, [...command.args, 'app-server', '--listen', 'stdio://',
-      '-c', 'forced_login_method="chatgpt"', '-c', `model_provider=${JSON.stringify(this.modelProvider)}`,
+      '-c', `forced_login_method=${JSON.stringify(CHATGPT_SUBSCRIPTION_CONFIG.forced_login_method)}`, '-c', `model_provider=${JSON.stringify(this.modelProvider)}`,
       '-c', 'features.shell_tool=false', '-c', 'features.apps=false', '-c', 'features.multi_agent=false',
       '--disable', 'defer_goal_tools', '--disable', 'sleep_tool',
       '-c', 'mcp_servers={}', '-c', 'web_search="disabled"',
@@ -446,14 +436,14 @@ export async function runCodexAppServerWithTransport(req: RawRequest, cwd: strin
     await request('initialize', { clientInfo: { name: 'quillgon', title: 'Quillgon', version: '0.1.0' },
       capabilities: { experimentalApi: false, requestAttestation: false, optOutNotificationMethods: ['item/reasoning/textDelta'] } });
     server.notify('initialized');
-    if (server.chatgptGoal) {
+    if (server.chatgptSubscription) {
       // Check the native account without reading, copying, or modifying credentials.
       // A saved API-key login must never be used by the subscription-only profile.
       const account = await request('account/read', { refreshToken: false });
       if (account.account?.type !== 'chatgpt') {
-        throw new BackendError('Для Goal нужен вход Codex через ChatGPT. Выполните codex login и выберите вход через ChatGPT; запрос к модели не отправлен.', false);
+        throw new BackendError('Для работы нужен вход Codex через ChatGPT. Выполните codex login и выберите вход через ChatGPT; запрос к модели не отправлен.', false);
       }
-      activity({ type: 'status', status: 'transport', message: 'Goal: HTTPS / SSE через подписку ChatGPT. Допустимая пауза между событиями ответа — 60 минут; общего ограничения времени задачи нет.' });
+      activity({ type: 'status', status: 'transport', message: `${req.goal ? 'Goal' : 'Codex'}: ${CHATGPT_HTTPS_STATUS}` });
     }
     // Goal persistence and model reasoning effort are separate controls.
     const effort = req.config.effort;
@@ -476,8 +466,8 @@ export async function runCodexAppServerWithTransport(req: RawRequest, cwd: strin
     });
     threadId = started.thread?.id;
     if (!threadId) throw new Error('Codex app-server не вернул идентификатор потока.');
-    if (server.chatgptGoal && started.modelProvider !== server.modelProvider) {
-      throw new BackendError(`Codex применил провайдера «${started.modelProvider || 'не указан'}» вместо HTTPS-профиля Goal. Проверьте ограничения выбора провайдера в конфигурации Codex; запрос к модели не отправлен.`, false);
+    if (server.chatgptSubscription && started.modelProvider !== server.modelProvider) {
+      throw new BackendError(`Codex применил провайдера «${started.modelProvider || 'не указан'}» вместо HTTPS-профиля ChatGPT. Проверьте ограничения выбора провайдера в конфигурации Codex; запрос к модели не отправлен.`, false);
     }
     model = started.model || model;
     if (req.goal) {

@@ -1,6 +1,7 @@
 import { Codex, type AgentMessageItem, type ThreadItem, type Usage } from '@openai/codex-sdk';
 import { nativeSchema } from './schema.js';
 import { BackendError, type BackendActivity, type RawRequest, type RawResponse } from './types.js';
+import { CHATGPT_HTTPS_PROFILE_OVERRIDE, CHATGPT_HTTPS_STATUS, CHATGPT_SUBSCRIPTION_CONFIG } from './codex-transport.js';
 
 // Some CLI versions omit this counter despite the SDK's current required type.
 type ReportedUsage = Omit<Usage, 'reasoning_output_tokens'> & { reasoning_output_tokens?: number };
@@ -12,8 +13,8 @@ export async function runCodexExec(req: RawRequest, workingDirectory: string, en
   const codex = new Codex({
     ...(process.env.QUILLGON_CODEX_PATH ? { codexPathOverride: process.env.QUILLGON_CODEX_PATH } : {}),
     env,
-    config: { forced_login_method: 'chatgpt', model_provider: 'openai', features: { shell_tool: false, apps: false } },
-    configOverrides: ['mcp_servers={}'],
+    config: { ...CHATGPT_SUBSCRIPTION_CONFIG, features: { shell_tool: false, apps: false } },
+    configOverrides: [CHATGPT_HTTPS_PROFILE_OVERRIDE, 'mcp_servers={}'],
   });
   const thread = codex.startThread({
     ...(req.config.model ? { model: req.config.model } : {}),
@@ -28,6 +29,7 @@ export async function runCodexExec(req: RawRequest, workingDirectory: string, en
   let threadId: string | undefined;
   const activity = (event: BackendActivity) => req.onActivity?.({ ...event, ...(threadId ? { threadId } : {}) });
   activity({ type: 'status', status: 'starting', message: 'Запускаем обычный режим Codex. Ограничения в 15 минут нет.' });
+  activity({ type: 'status', status: 'transport', message: `Обычный режим Codex: ${CHATGPT_HTTPS_STATUS}` });
   const stream = await thread.runStreamed(
     `${req.system}\n\nUse only the supplied story context. ${req.jsonSchema ? 'Return the requested JSON' : 'Return only the requested text'}; do not use tools or inspect files.\n\nConversation:\n${JSON.stringify(req.messages)}`,
     { ...(req.jsonSchema ? { outputSchema: nativeSchema(req.jsonSchema) } : {}), ...(req.signal ? { signal: req.signal } : {}) },

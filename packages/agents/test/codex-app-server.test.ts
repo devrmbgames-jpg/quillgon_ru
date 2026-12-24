@@ -80,7 +80,7 @@ describe('Codex app-server protocol', () => {
     await drain();
     const [file, args, options] = mocked.spawn.mock.calls[0];
     expect(file).toBe('/test/codex-executable');
-    expect(args).toEqual(expect.arrayContaining(['app-server', 'forced_login_method="chatgpt"', 'model_provider="openai"',
+    expect(args).toEqual(expect.arrayContaining(['app-server', 'forced_login_method="chatgpt"', 'model_provider="quillgon_chatgpt_https"',
       'features.shell_tool=false', 'features.apps=false', 'features.multi_agent=false', '--disable', 'defer_goal_tools', 'sleep_tool', 'mcp_servers={}', 'web_search="disabled"', 'show_raw_agent_reasoning=false']));
     expect(options).toMatchObject({ cwd: '/tmp', env: { PATH: '/user/bin' }, shell: false });
     expect(native.calls.find(r => r.method === 'thread/start')?.params).toMatchObject({ approvalPolicy: 'never', sandbox: 'read-only',
@@ -107,16 +107,17 @@ describe('Codex app-server protocol', () => {
     await drain();
     const args = mocked.spawn.mock.calls[0][1] as string[];
     expect(args).toContain('forced_login_method="chatgpt"');
-    expect(args).toContain('model_provider="quillgon_chatgpt_goal"');
-    const profile = args.find(arg => arg.startsWith('model_providers.quillgon_chatgpt_goal='));
+    expect(args).toContain('model_provider="quillgon_chatgpt_https"');
+    const profile = args.find(arg => arg.startsWith('model_providers.quillgon_chatgpt_https='));
     expect(profile).toContain('base_url="https://chatgpt.com/backend-api/codex"');
     expect(profile).toContain('requires_openai_auth=true');
     expect(profile).toContain('supports_websockets=false');
     expect(profile).toContain('stream_idle_timeout_ms=3600000');
+    expect(profile).toContain('stream_max_retries=2');
     expect(profile).not.toMatch(/env_key|experimental_bearer_token|api\.openai\.com/);
     expect(native.calls.find(r => r.method === 'account/read')?.params).toEqual({ refreshToken: false });
     expect(native.calls.find(r => r.method === 'thread/start')?.params).toMatchObject({
-      modelProvider: 'quillgon_chatgpt_goal', config: { model_reasoning_effort: 'high' },
+      modelProvider: 'quillgon_chatgpt_https', config: { model_reasoning_effort: 'high' },
     });
     expect(activity.some(event => event.status === 'transport' && event.message?.includes('HTTPS / SSE'))).toBe(true);
     native.message('answer', 'A completed Goal scene.');
@@ -142,7 +143,7 @@ describe('Codex app-server protocol', () => {
       native.reply(request, { thread: { id: 't1' }, model: 'test-model', modelProvider: 'openai' });
       return true;
     };
-    await expect(runCodexAppServer({ ...base, goal }, '/tmp', {})).rejects.toThrow('вместо HTTPS-профиля Goal');
+    await expect(runCodexAppServer({ ...base, goal }, '/tmp', {})).rejects.toThrow('вместо HTTPS-профиля ChatGPT');
     expect(native.calls.some(r => r.method === 'turn/start')).toBe(false);
     expect(native.killed).toBe(true);
   });
