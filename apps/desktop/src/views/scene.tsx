@@ -321,6 +321,7 @@ export function SceneEditor({ id }: { id: string }) {
 
   const regenerate = (mode: 'minimal' | 'fresh') =>
     withBusy(mode === 'fresh' ? 'Написание заново' : 'Редактура', async () => {
+      if (cardDirty) throw new Error('Сначала сохраните план сцены, чтобы применить выбранный объём и остальные изменения.');
       await saveProseFirst();
       const r = await runJob<{ before: string; after: string }>(`/scenes/${id}/regenerate`, { mode });
       if (mode === 'fresh') return void toast({ kind: 'success', message: 'Сцена переписана по плану' });
@@ -407,6 +408,7 @@ export function SceneEditor({ id }: { id: string }) {
             <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} tip="Удалить сцену" onClick={remove} />
           </div>
           <input className="input title" value={card.title} onChange={(e) => set('title', e.target.value)} aria-label="Название сцены" placeholder="Сцена без названия" />
+          {!p.life && <SceneLengthField value={card.length} onChange={(value) => set('length', value)} disabled={!!busy} />}
           {p.life && (
             <>
               <Field label="Тогда" hint="Что вы знали и чувствовали в тот момент.">
@@ -460,7 +462,6 @@ export function SceneEditor({ id }: { id: string }) {
           <Field label="Что происходит шаг за шагом" hint={closely ? undefined : 'Это ориентир для сцены. Писатель может выбрать другой путь к результату. Следование шагам настраивается в разделе использования планов сцен.'}>
             <SceneBeatsEditor key={id} items={card.beats} onChange={(v) => set('beats', v)} disabled={!!busy} />
           </Field>
-          {!p.life && <SceneLengthField value={card.length} onChange={(value) => set('length', value)} disabled={!!busy} />}
           <Field label="Результат">
             <textarea className="textarea" rows={2} value={card.outcome} onChange={(e) => set('outcome', e.target.value)} style={{ minHeight: 0, fieldSizing: 'content' } as React.CSSProperties} />
           </Field>
@@ -573,7 +574,7 @@ export function SceneEditor({ id }: { id: string }) {
               <Button size="sm" variant="ghost" icon={<Sparkles />} onClick={style} disabled={!!busy || proseLocked}>
                 Отредактировать черновик
               </Button>
-              <Button size="sm" variant="ghost" icon={<RefreshCw />} aria-label="Привести в соответствие с планом" onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked} tip="Изменить только то, что требует новый план">
+              <Button size="sm" variant="ghost" icon={<RefreshCw />} aria-label="Привести в соответствие с планом" onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked || cardDirty} tip={cardDirty ? 'Сначала сохраните план сцены' : 'Изменить только то, что требует новый план'}>
                 <span className="btn-text">Привести в соответствие с планом</span>
               </Button>
               <Button
@@ -597,6 +598,10 @@ export function SceneEditor({ id }: { id: string }) {
           <Button size="sm" variant="ghost" icon={<PanelRight />} aria-expanded={inspector && !focus} aria-controls="scene-inspector" onClick={() => { const next = focus || !inspector; if (focus) setFocus(false); setInspector(next); savePref('sceneInspector', next); }}>План сцены{cardDirty ? ' •' : ''}</Button>
           <Button size="sm" variant="ghost" iconOnly icon={focus ? <Minimize2 /> : <Maximize2 />} tip="Режим концентрации" kbd={keys('.')} onClick={() => setFocus(!focus)} />
         </div>
+        {!p.life && <div className="scene-length-toolbar">
+          <SceneLengthField compact value={card.length} onChange={(value) => set('length', value)} disabled={!!busy} />
+          {cardDirty && <Button size="sm" variant="primary" icon={<Check />} onClick={saveCard} disabled={!!busy}>Сохранить план</Button>}
+        </div>}
         <div className="prose-scroll">
           <div className="prose-column">
             <div className="scene-kicker">{p.structure.acts.flatMap(a => a.chapters).find(c => c.scenes.includes(id))?.title || 'MANUSCRIPT'}<span>СЦЕНА {String(p.scenes.findIndex(s => s.id === id) + 1).padStart(2, '0')}</span></div>
@@ -657,7 +662,7 @@ export function SceneEditor({ id }: { id: string }) {
                   <span className="banner-title">Сверить текст с планом</span>
                   <ReadingDisagreements key={id} scene={id} entries={detail.facts.contradictions} />
                   <div className="btn-row">
-                    <Button size="sm" onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked} icon={<Wand2 />}>
+                    <Button size="sm" onClick={() => regenerate('minimal')} disabled={!!busy || proseLocked || cardDirty} icon={<Wand2 />}>
                       Исправить текст
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => refreshFromText(true)} disabled={!!busy || cardDirty || cardLocked}>
